@@ -1,0 +1,9 @@
+{
+  "schema": "mm-config/1",
+  "no_progress_cycles": 2,
+  "pr_wip_limit": 2,
+  "agent_timeout_minutes": 90,
+  "agent_stall_minutes": 45,
+  "build_timeout_minutes": 30,
+  "min_free_disk_gb": 20
+}

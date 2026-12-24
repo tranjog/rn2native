@@ -1,0 +1,9 @@
+# Signs in with MAESTRO_TEST_EMAIL / MAESTRO_TEST_PASSWORD.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: Initialise_SignInLink
+- extendedWaitUntil:
+    visible:
+      id: Login_Screen
+    timeout: 15000

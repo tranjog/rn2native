@@ -1,0 +1,11 @@
+# App starts and reaches the Today tab.
+# guards: app/screens/initialise.tsx app/screens/today.tsx
+appId: ${APP_ID}
+name: App launches to Today
+tags:
+  - smoke
+---
+- runFlow: ../subflows/launch.yaml
+- assertVisible:
+    id: TodayIndex_Screen
+- takeScreenshot: app-launch

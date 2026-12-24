@@ -1,0 +1,102 @@
+# Parity manifest of the fixture project (synthetic). Format: docs/PARITY_EVALUATION.md §2.
+
+schema: mm-manifest/1
+reference: rn-reference-freeze (0000000)
+
+features:
+  - feature: auth.initialise
+    screens: [Initialise]
+    rn_sources:
+      - reference/rn/app/screens/initialise.tsx
+    risk: high
+    states:
+      - id: auth.initialise.signed-out
+        session: signed-out
+        fixture: none
+      - id: auth.initialise.signed-in
+        session: signed-in
+        fixture: subscriber
+        entry: shared/e2e/flows/app-launch.yaml
+    bug_parity: []
+    status: { ios: accepted, android: accepted }
+
+  - feature: auth.login
+    screens: [Login]
+    rn_sources:
+      - reference/rn/app/screens/login.tsx
+    risk: high
+    states:
+      - id: auth.login.empty
+        session: signed-out
+        fixture: none
+    bug_parity: []
+    status: { ios: accepted, android: accepted }
+
+  - feature: today.index
+    screens: [TodayIndex]
+    rn_sources:
+      - reference/rn/app/screens/today.tsx
+    risk: medium
+    states:
+      - id: today.index.shown
+        session: signed-in
+        fixture: subscriber
+        entry: shared/e2e/flows/app-launch.yaml
+    bug_parity: []
+    status: { ios: accepted, android: accepted }
+
+  - feature: workout.index
+    screens: [Plan, Workout, WorkoutDone]
+    rn_sources:
+      - reference/rn/app/screens/plan.tsx
+      - reference/rn/app/screens/workout.tsx
+      - reference/rn/app/screens/workout-done.tsx
+    risk: medium
+    states:
+      - id: workout.index.started
+        session: signed-in
+        fixture: subscriber
+        entry: shared/e2e/flows/workout-complete.yaml
+    bug_parity: []
+    status: { ios: accepted, android: accepted }
+
+  - feature: app.importer
+    rn_sources:
+      - reference/rn/app/utils/storage/
+    risk: high
+    states:
+      - id: app.importer.fresh-install
+        session: signed-out
+        fixture: none
+    bug_parity: []
+    status: { ios: accepted, android: accepted }
+
+flows:
+  - id: app-launch
+    kind: maestro
+    source: shared/e2e/flows/app-launch.yaml
+    fixture: none
+    screens: [TodayIndex]
+    rn_guards:
+      - app/screens/initialise.tsx
+      - app/screens/today.tsx
+    requires: [auth.initialise, today.index]
+    guards: []
+    checks: []
+    human: { ios: accepted, android: accepted }
+
+  - id: workout-complete
+    kind: maestro
+    source: shared/e2e/flows/workout-complete.yaml
+    fixture: subscriber
+    screens: [TodayIndex, Plan, Workout, WorkoutDone]
+    rn_guards:
+      - app/screens/plan.tsx
+      - app/screens/workout.tsx
+      - app/screens/workout-done.tsx
+    requires: [today.index, workout.index]
+    guards: []
+    checks: []
+    human: { ios: accepted, android: accepted }
+
+retired: []

@@ -1,0 +1,21 @@
+{
+  "name": "rn2native",
+  "version": "0.1.0",
+  "description": "Ports a React Native app to SwiftUI and Jetpack Compose with AI agents, checkpoint by checkpoint, gated on parity with the running RN app.",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "rn2native": "bin/rn2native"
+  },
+  "files": ["bin", "libexec", "src", "templates", "skills", "defaults", "docs", "project-kit", "apollo-ios/Package.swift", "apollo-ios/Package.resolved", "apollo-ios/Sources"],
+  "scripts": {
+    "test": "cd test/fixture-project && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --test-reporter=dot \"../../src/**/*.test.ts\""
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@babel/parser": "8.1.0",
+    "yaml": "2.9.1"
+  }
+}

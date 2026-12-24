@@ -1,7 +1,9 @@
 .DS_Store
 node_modules/
-tooling/node_modules/
-tooling/apollo-ios/.build/
+node_modules/
+apollo-ios/.build/
 apollo-ios/.build/
 .env
 .env.*
+test/fixture-project/evidence/
+test/fixture-project/.worktrees/

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Checks docs/parity-manifest.yaml and drafts entries for uncovered screens and flows.
+#
+#   rn2native manifest check [--complete]
+#   rn2native manifest draft [<area> ...]
+set -euo pipefail
+
+tool="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"
+exec node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$tool/src/parity/manifest.ts" "$@"

@@ -1,0 +1,2 @@
+# Paths in reference/rn that agent worktrees never receive. One per line.
+app/config/config.json
