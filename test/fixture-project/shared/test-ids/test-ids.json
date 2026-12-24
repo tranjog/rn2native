@@ -1,0 +1,22 @@
+{
+  "format": "mm-test-ids/1",
+  "source": { "commit": "0000000000000000000000000000000000000000", "repo": "example-rn-app" },
+  "ids": {
+    "Initialise": { "Screen": "Initialise_Screen", "SignInLink": "Initialise_SignInLink" },
+    "Login": { "Screen": "Login_Screen" },
+    "TodayIndex": { "Screen": "TodayIndex_Screen", "Card": "TodayIndex_Card" },
+    "Plan": { "Screen": "Plan_Screen", "StartButton": "Plan_StartButton" },
+    "Workout": { "Screen": "Workout_Screen", "SwipeArea": "Workout_SwipeArea" },
+    "WorkoutDone": { "Screen": "WorkoutDone_Screen", "ContinueButton": "WorkoutDone_ContinueButton" },
+    "TabBar": { "Today": "TabBar_Today" }
+  },
+  "listItems": {},
+  "screens": {
+    "Initialise": { "file": "app/screens/initialise.tsx", "id": "Initialise_Screen", "routes": ["initialise"] },
+    "Login": { "file": "app/screens/login.tsx", "id": "Login_Screen", "routes": ["login"] },
+    "TodayIndex": { "file": "app/screens/today.tsx", "id": "TodayIndex_Screen", "routes": ["todayIndex"] },
+    "Plan": { "file": "app/screens/plan.tsx", "id": "Plan_Screen", "routes": ["plan"] },
+    "Workout": { "file": "app/screens/workout.tsx", "id": "Workout_Screen", "routes": ["workout"] },
+    "WorkoutDone": { "file": "app/screens/workout-done.tsx", "id": "WorkoutDone_Screen", "routes": ["workoutDone"] }
+  }
+}

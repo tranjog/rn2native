@@ -1,0 +1,19 @@
+# Launches the app and waits for the Today tab, signing in first when signed out.
+appId: ${APP_ID}
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: TabBar_Today
+    timeout: 120000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: Initialise_SignInLink
+    file: sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: TabBar_Today
+    timeout: 120000

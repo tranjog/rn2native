@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Generates native sources and resources from shared/.
+#
+#   rn2native gen [--check] [swift|kotlin|apollo-ios ...]   committed outputs; --check fails on stale ones
+#   rn2native gen assets <ios|android> <out-dir>              build-time asset sync (not committed)
+#
+# apollo-ios builds apollo-ios with SwiftPM on first use, so it needs macOS and Xcode.
+set -euo pipefail
+
+tool="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"
+node=(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON)
+
+if [[ "${1:-}" == "assets" ]]; then
+  shift
+  exec "${node[@]}" "$tool/src/generators/platform/asset-sync.ts" "$@"
+fi
+exec "${node[@]}" "$tool/src/generators/platform/index.ts" "$@"

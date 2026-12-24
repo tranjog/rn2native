@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Creates feature modules from templates (`mm scaffold list|apply`).
+#
+#   rn2native scaffold list
+#   rn2native scaffold apply <template> <feature> --platform ios|android|both
+#
+# Prints one mm-result/1 object. See src/scaffolder/scaffold.ts.
+set -euo pipefail
+tool="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"
+exec node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$tool/src/scaffolder/scaffold.ts" "$@"

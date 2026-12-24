@@ -1,9 +1,0 @@
-#!/usr/bin/env bash
-# Checks docs/parity-manifest.yaml and drafts entries for uncovered screens and flows.
-#
-#   tooling/manifest check [--complete]
-#   tooling/manifest draft [<area> ...]
-set -euo pipefail
-
-root="$(cd "$(dirname "$0")/.." && pwd)"
-exec node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$root/tooling/parity/manifest.ts" "$@"
