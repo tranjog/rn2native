@@ -1,0 +1,18 @@
+import MMTestSupport
+import Testing
+
+@testable import __Name__Feature
+
+/// `mm feature render __feature__ --platform ios` runs this with MM_RENDER_DIR (and MM_RENDER_STATES) set.
+@MainActor
+struct __Name__Snapshots {
+    static let states: [String: __Name__Model.State] = [
+        "initial": .init(),
+        "appeared": .init(appeared: true),
+    ]
+
+    @Test func rendersEveryState() throws {
+        let images = try Render.states(Self.states) { __Name__Screen(state: $0) { _ in } }
+        #expect(!images.isEmpty)
+    }
+}

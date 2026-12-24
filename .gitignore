@@ -1,0 +1,7 @@
+.DS_Store
+node_modules/
+tooling/node_modules/
+tooling/apollo-ios/.build/
+apollo-ios/.build/
+.env
+.env.*

@@ -1,0 +1,26 @@
+#!/usr/bin/env node
+// Prints the session token of the RN Maestro test account, read from a booted simulator or emulator
+// where the RN app is signed in. Only for introspecting the signed-in GraphQL schema:
+//
+//   MM_GRAPHQL_TOKEN="$(tooling/user-token)" tooling/sync-reference
+//   tooling/user-token android[:<serial>] | ios[:<udid>]     (default: ios)
+//
+// Refuses accounts not flagged isTestUser. Never echo, log or commit the output.
+import { readMmkv } from "../reference/rn/bin/lib/mmkv-reader.mjs";
+import { parseDevice, pullMmkv } from "../reference/rn/bin/lib/device-files.mjs";
+
+const fail = (message) => {
+  console.error(`user-token: ${message}`);
+  process.exit(1);
+};
+const file = pullMmkv(parseDevice(process.argv[2] ?? "ios"));
+if (!file) fail("no RN app storage on the device; install the RN app and sign in with the test account");
+const mmkv = readMmkv(file);
+const token = mmkv.user_token?.value;
+if (!token) fail("the RN app is signed out");
+let user;
+try {
+  user = JSON.parse(mmkv.root?.value ?? "").user;
+} catch {}
+if (user?.isTestUser !== true) fail("the signed-in account is not a test user");
+process.stdout.write(token);

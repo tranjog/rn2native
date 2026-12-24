@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Static checks for Swift and Kotlin: swift-format, ktlint and its Compose rules today, more from #5 and #11.
+#
+#   tooling/lint [swift|kotlin ...] [--changed] [--fix]
+#
+# Prints one mm-result/1 object. See tooling/linters/lint.ts.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+exec node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$root/tooling/linters/lint.ts" "$@"

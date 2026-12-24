@@ -1,0 +1,140 @@
+{
+  "schema": "mm-checks/1",
+  "_doc": "Local checks (#64), read by tooling/mm ci and so by the pre-push hook. A check runs only when a changed file matches `paths` and not `ignore` (node:path matchesGlob). `tiers`: push runs on every push, pr when a PR is opened, updated or readied. The commands are in tooling/mmcli/ci.ts.",
+  "checks": [
+    {
+      "id": "generated",
+      "title": "Generated Swift and Kotlin match shared/",
+      "tiers": ["push", "pr"],
+      "paths": [
+        "shared/assets/**",
+        "shared/config/**",
+        "shared/content/**",
+        "shared/design/**",
+        "shared/strings/**",
+        "shared/test-ids/**",
+        "tooling/gen",
+        "tooling/generators/**",
+        "ios/Modules/Sources/*/Generated/**",
+        "android/*/src/main/**/generated/**",
+        "android/core/src/main/res/**"
+      ],
+      "ignore": [
+        "**/*.md"
+      ]
+    },
+    {
+      "id": "manifest",
+      "title": "Parity manifest matches the reference",
+      "tiers": ["push", "pr"],
+      "paths": [
+        "docs/parity-manifest.yaml",
+        "reference/rn",
+        "shared/test-ids/**",
+        "shared/e2e/**",
+        "tooling/manifest",
+        "tooling/parity/manifest.ts",
+        "tooling/package-lock.json"
+      ]
+    },
+    {
+      "id": "tooling-tests",
+      "title": "Tooling tests (parity, linters, scaffolder, mm)",
+      "tiers": ["push", "pr"],
+      "paths": [
+        "tooling/**",
+        "shared/e2e/flows/**",
+        "ios/Modules/Package.swift",
+        "ios/Modules/Sources/AppShell/FeatureRegistry.swift",
+        "android/app/src/main/kotlin/com/mobilitymanual/mobility/shell/FeatureRegistry.kt"
+      ],
+      "ignore": [
+        "tooling/**/*.md"
+      ]
+    },
+    {
+      "id": "lint-swift",
+      "title": "Swift lint (swift-format, SwiftLint; pr: its analyzer rules)",
+      "tiers": ["push", "pr"],
+      "paths": [
+        "**/*.swift",
+        ".swift-format",
+        ".swiftlint.yml",
+        ".swiftlint-analyze.yml",
+        "ios/MobilityManual.xcodeproj/**",
+        "mise.toml",
+        "tooling/lint",
+        "tooling/linters/**",
+        "tooling/scaffold",
+        "tooling/scaffolder/**",
+        "tooling/templates/**"
+      ],
+      "ignore": [
+        "**/*.md",
+        "tooling/**/*.test.ts"
+      ]
+    },
+    {
+      "id": "lint-kotlin",
+      "title": "Kotlin lint (ktlint, Konsist; pr: Android Lint)",
+      "tiers": ["push", "pr"],
+      "paths": [
+        "**/*.kt",
+        "**/*.kts",
+        ".editorconfig",
+        "mise.toml",
+        "android/gradle/libs.versions.toml",
+        "android/lint.xml",
+        "android/**/src/**/*.xml",
+        "tooling/lint",
+        "tooling/linters/**",
+        "tooling/scaffold",
+        "tooling/scaffolder/**",
+        "tooling/templates/**"
+      ],
+      "ignore": [
+        "**/*.md",
+        "tooling/**/*.test.ts"
+      ]
+    },
+    {
+      "id": "ios",
+      "title": "iOS: Apollo output, module tests, app build",
+      "tiers": ["pr"],
+      "paths": [
+        "ios/**",
+        "shared/**",
+        "tooling/gen",
+        "tooling/generators/**",
+        "tooling/apollo-ios/**",
+        "tooling/scaffold",
+        "tooling/scaffolder/**",
+        "tooling/templates/**"
+      ],
+      "ignore": [
+        "**/*.md",
+        "tooling/**/*.test.ts",
+        "shared/e2e/flows/**"
+      ]
+    },
+    {
+      "id": "android",
+      "title": "Android: assemble and unit tests",
+      "tiers": ["pr"],
+      "paths": [
+        "android/**",
+        "shared/**",
+        "tooling/gen",
+        "tooling/generators/**",
+        "tooling/scaffold",
+        "tooling/scaffolder/**",
+        "tooling/templates/**"
+      ],
+      "ignore": [
+        "**/*.md",
+        "tooling/**/*.test.ts",
+        "shared/e2e/flows/**"
+      ]
+    }
+  ]
+}

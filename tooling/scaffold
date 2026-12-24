@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Creates feature modules from tooling/templates (`mm scaffold list|apply`).
+#
+#   tooling/scaffold list
+#   tooling/scaffold apply <template> <feature> --platform ios|android|both
+#
+# Prints one mm-result/1 object. See tooling/scaffolder/scaffold.ts.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+exec node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$root/tooling/scaffolder/scaffold.ts" "$@"

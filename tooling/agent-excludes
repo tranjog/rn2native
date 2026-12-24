@@ -1,0 +1,4 @@
+# Paths in reference/rn that agent worktrees never receive (TOOLING_CONTRACT §7). One per line.
+app/config/config.json
+# Keystore passwords in plain text (flagged in RN #59); agents must never read or send them.
+android/app/build.gradle

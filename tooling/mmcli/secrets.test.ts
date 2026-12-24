@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import { Stop } from "./result.ts";
+import { configSecrets, injectedStatus, parseSettings, requireInjected, setSetting, xcconfigValue } from "./secrets.ts";
+
+/** A fake checkout with the injected keys and the RN reference's config.json. */
+const checkout = (rn: Record<string, string> = { adapty_sdk_key: "public_live_abc", graphql_bearer_token: "Bearer x/y" }) => {
+  const root = mkdtempSync(join(tmpdir(), "mm-secrets-"));
+  mkdirSync(join(root, "shared/config"), { recursive: true });
+  writeFileSync(join(root, "shared/config/production.json"), JSON.stringify({ injected: ["adapty_sdk_key", "graphql_bearer_token"] }));
+  mkdirSync(join(root, "reference/rn/app/config"), { recursive: true });
+  writeFileSync(join(root, "reference/rn/app/config/config.json"), JSON.stringify(rn));
+  mkdirSync(join(root, "android"), { recursive: true });
+  return { root, env: { GRADLE_USER_HOME: join(root, "gradle-home") } };
+};
+
+test("settings files parse and update in place, keeping other lines", () => {
+  assert.equal(parseSettings("// c\nMM_A = 1\nMM_B =\n").get("MM_B"), "");
+  const text = "org.gradle.jvmargs=-Xmx4g\nmm.adapty_sdk_key=old\n";
+  assert.equal(setSetting(text, "mm.adapty_sdk_key", "mm.adapty_sdk_key=new"), "org.gradle.jvmargs=-Xmx4g\nmm.adapty_sdk_key=new\n");
+  assert.equal(setSetting("a=1", "mm.k", "mm.k=v"), "a=1\nmm.k=v\n");
+  assert.equal(xcconfigValue("Bearer a/b"), "Bearer a$()/b");
+});
+
+test("a build without the injected values is BLOCKED, naming the keys and never a value", () => {
+  const { root, env } = checkout();
+  assert.deepEqual(injectedStatus("ios", { root, env }), { adapty_sdk_key: false, graphql_bearer_token: false });
+  assert.throws(() => requireInjected("android", { root, env }), (e) => e instanceof Stop && e.failure.id === "config-missing" && /adapty_sdk_key, graphql_bearer_token/.test(e.failure.message));
+  assert.deepEqual(injectedStatus("android", { root, env: { ...env, MM_ADAPTY_SDK_KEY: "k", MM_GRAPHQL_BEARER_TOKEN: "t" } }), { adapty_sdk_key: true, graphql_bearer_token: true }, "environment variables count on Android");
+});
+
+test("mm config secrets writes the RN values to both places, idempotently, without returning them", () => {
+  const { root, env } = checkout();
+  mkdirSync(env.GRADLE_USER_HOME, { recursive: true });
+  writeFileSync(join(env.GRADLE_USER_HOME, "gradle.properties"), "org.gradle.daemon=true\n");
+  const first = configSecrets(env, root);
+  assert.equal(first.status, "PASS");
+  assert.ok(!JSON.stringify(first).includes("public_live_abc") && !JSON.stringify(first).includes("Bearer"), "the result holds no value");
+  const again = configSecrets(env, root);
+  assert.deepEqual(again.data.ios, { adapty_sdk_key: true, graphql_bearer_token: true });
+  const xcconfig = readFileSync(join(root, "ios/Config/Secrets.xcconfig"), "utf8");
+  assert.equal(xcconfig, "MM_ADAPTY_SDK_KEY = public_live_abc\nMM_GRAPHQL_BEARER_TOKEN = Bearer x$()/y\n", "the second run changed nothing");
+  assert.equal(readFileSync(join(env.GRADLE_USER_HOME, "gradle.properties"), "utf8"), "org.gradle.daemon=true\nmm.adapty_sdk_key=public_live_abc\nmm.graphql_bearer_token=Bearer x/y\n");
+  assert.doesNotThrow(() => requireInjected("ios", { root, env }));
+});
+
+test("worktrees link the main checkout's git-ignored secrets, even before they're written", async () => {
+  const { linkShared } = await import("./worktree.ts");
+  const main = mkdtempSync(join(tmpdir(), "mm-main-"));
+  const worktree = mkdtempSync(join(tmpdir(), "mm-wt-"));
+  linkShared(main, worktree);
+  linkShared(main, worktree);
+  mkdirSync(join(main, "ios/Config"), { recursive: true });
+  writeFileSync(join(main, "ios/Config/Secrets.xcconfig"), "MM_ADAPTY_SDK_KEY = k\n");
+  assert.equal(readFileSync(join(worktree, "ios/Config/Secrets.xcconfig"), "utf8"), "MM_ADAPTY_SDK_KEY = k\n", "written later in main, seen in the worktree");
+});
+
+test("a command run inside a feature worktree links the shared files there", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { featureRoot } = await import("./worktree.ts");
+  const { withoutRepoVars } = await import("./util.ts");
+  const main = mkdtempSync(join(tmpdir(), "mm-main-"));
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: withoutRepoVars(process.env) });
+  git(main, "init", "-q", "-b", "main");
+  git(main, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "--allow-empty", "-m", "main");
+  const worktree = join(main, ".worktrees/x.y");
+  git(main, "worktree", "add", "-q", "-b", "feature/x.y", worktree);
+  mkdirSync(join(main, "ios/Config"), { recursive: true });
+  writeFileSync(join(main, "ios/Config/Secrets.xcconfig"), "MM_ADAPTY_SDK_KEY = k\n");
+  assert.equal(featureRoot("x.y", worktree), worktree);
+  assert.equal(readFileSync(join(worktree, "ios/Config/Secrets.xcconfig"), "utf8"), "MM_ADAPTY_SDK_KEY = k\n");
+});

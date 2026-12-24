@@ -1,0 +1,76 @@
+{
+  "schema": "mm-agents/1",
+  "harness": {
+    "command": [
+      "pi",
+      "--model",
+      "{model}",
+      "--skill",
+      "{skill}",
+      "--no-skills",
+      "--no-extensions",
+      "--no-mcp",
+      "--tools",
+      "{tools}",
+      "--session-dir",
+      "{dir}",
+      "--print",
+      "--",
+      "/skill:{name} {prompt}"
+    ]
+  },
+  "tools": {
+    "write": "read,bash,edit,write",
+    "read-only": "read,grep,find,ls"
+  },
+  "roles": {
+    "worker": {
+      "model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+      "tools": "write"
+    },
+    "reasoner": {
+      "model": "openrouter/z-ai/glm-5.3-flash",
+      "tools": "write"
+    },
+    "reviewer": {
+      "model": "openrouter/z-ai/glm-5.3-flash",
+      "tools": "read-only"
+    },
+    "reviewer-high-risk": {
+      "model": "openrouter/meta/muse-ember-1.1",
+      "tools": "read-only"
+    },
+    "vision": {
+      "model": "openrouter/meta/muse-ember-1.1",
+      "tools": "read-only"
+    },
+    "panel-proposer": {
+      "model": "openrouter/meta/muse-ember-1.1",
+      "tools": "read-only"
+    },
+    "panel-voter-a": {
+      "model": "openrouter/z-ai/glm-5.3-flash",
+      "tools": "read-only"
+    },
+    "panel-voter-b": {
+      "model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+      "tools": "read-only"
+    },
+    "panel-writer": {
+      "model": "openrouter/z-ai/glm-5.3-flash",
+      "tools": "write"
+    }
+  },
+  "skills": {
+    "mm-plan": "reasoner",
+    "mm-tests": "reasoner",
+    "mm-port": "worker",
+    "mm-scaffold": "worker",
+    "mm-device": "worker",
+    "mm-visual": "worker",
+    "mm-review": "reviewer",
+    "mm-harvest": "reasoner",
+    "mm-vision": "vision",
+    "mm-panel": "panel-proposer"
+  }
+}
