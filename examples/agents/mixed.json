@@ -1,0 +1,71 @@
+{
+  "schema": "rn2native-agents/2",
+  "default_adapter": "claude",
+  "adapters": {
+    "cursor": {
+      "command": [
+        "cursor-agent",
+        "-p",
+        "--model",
+        "{model}",
+        "--output-format",
+        "text",
+        "{task}"
+      ],
+      "enforcement": "none"
+    }
+  },
+  "roles": {
+    "worker": {
+      "model": "claude-sonnet-5-6",
+      "tools": "write"
+    },
+    "reasoner": {
+      "model": "claude-opus-5-6",
+      "tools": "write"
+    },
+    "reviewer": {
+      "model": "<codex model>",
+      "tools": "read-only",
+      "adapter": "codex"
+    },
+    "reviewer-high-risk": {
+      "model": "claude-opus-5-6",
+      "tools": "read-only"
+    },
+    "vision": {
+      "model": "claude-sonnet-5-6",
+      "tools": "read-only"
+    },
+    "panel-proposer": {
+      "model": "claude-opus-5-6",
+      "tools": "read-only"
+    },
+    "panel-voter-a": {
+      "model": "<codex model>",
+      "tools": "read-only",
+      "adapter": "codex"
+    },
+    "panel-voter-b": {
+      "model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+      "tools": "read-only",
+      "adapter": "pi"
+    },
+    "panel-writer": {
+      "model": "claude-sonnet-5-6",
+      "tools": "write"
+    }
+  },
+  "skills": {
+    "port-plan": "reasoner",
+    "port-tests": "reasoner",
+    "port-implement": "worker",
+    "port-scaffold": "worker",
+    "port-device": "worker",
+    "port-visual": "worker",
+    "port-review": "reviewer",
+    "port-harvest": "reasoner",
+    "port-vision": "vision",
+    "port-panel": "panel-proposer"
+  }
+}

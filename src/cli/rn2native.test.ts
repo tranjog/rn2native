@@ -58,9 +58,10 @@ test("options, flags and positionals parse; unknown options are usage errors", (
 
 test("roles resolve from the skill, placeholders and unmapped skills are BLOCKED", () => {
   const port = resolve(agents, "port-implement", undefined, "go");
-  assert.deepEqual([port.role, port.model, port.provider, port.tools], ["worker", "openrouter/deepseek/deepseek-v4.1-flash", "openrouter", "read,bash,edit,write"]);
-  assert.ok(port.command.at(-1) === "go" && port.command.some((part) => part.endsWith("skills/port-implement")));
-  assert.equal(resolve(agents, "port-implement", "reviewer", "go").tools, "read,grep,find,ls", "--role overrides the skill's role");
+  assert.deepEqual([port.role, port.adapter, port.model, port.provider, port.tools], ["worker", "harness", "openrouter/deepseek/deepseek-v4.1-flash", "openrouter", "write"]);
+  assert.ok(port.command.at(-1) === "go" && port.command.some((part) => part.endsWith("skills/port-implement")) && port.command.includes("read,bash,edit,write"));
+  const review = resolve(agents, "port-implement", "reviewer", "go");
+  assert.ok(review.tools === "read-only" && review.command.includes("read,grep,find,ls"), "--role overrides the skill's role");
   const blocked = (skill: string) => {
     try {
       resolve(agents, skill, undefined, "go");
