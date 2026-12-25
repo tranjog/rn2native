@@ -34,7 +34,7 @@ test("steps follow the pipeline: per checkpoint iOS then Android, repairs withou
 });
 
 test("the next action is the first missing fact, with who takes it and the command", () => {
-  assert.equal(nextAction(facts({ planned: null })).next.command, 'rn2native agent run --skill mm-plan --prompt "a.b"');
+  assert.equal(nextAction(facts({ planned: null })).next.command, 'rn2native agent run --skill port-plan --prompt "a.b"');
   assert.equal(nextAction(facts({ scaffolded: null })).next.input, "a.b both");
   assert.deepEqual(nextAction(facts()).next.input, "a.b skeleton ios");
   const capture = nextAction(facts({ tested: { "skeleton/ios": "t1" } })).next;
@@ -69,7 +69,7 @@ test("an accepted feature runs a repair checkpoint added after its PR opened, th
   const done = { tested: { "skeleton/ios": "t", "skeleton/android": "t" }, captured: { "skeleton/ios": true }, committed: { "skeleton/ios": "c", "skeleton/android": "c", "fix/android": "c" } };
   // Accepted and pushed: nothing left.
   assert.equal(nextAction(facts({ ...done, accepted: true, pr: "https://x/pull/1" })).next.who, "none");
-  // A repair checkpoint `mm pr feedback` added once the PR opened (accepted on the branch) runs.
+  // A repair checkpoint `rn2native pr feedback` added once the PR opened (accepted on the branch) runs.
   const repair = nextAction(facts({ ...done, accepted: true, pr: "https://x/pull/1", committed: { "skeleton/ios": "c", "skeleton/android": "c" } })).next;
   assert.deepEqual([repair.step, repair.input], ["port", "a.b fix android"]);
   // Committed but not pushed: the PR step runs again, to push it to the open PR.

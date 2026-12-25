@@ -1,6 +1,6 @@
-// mm plan discard <feature>
+// rn2native plan discard <feature>
 //
-// Throws a feature's unpublished work away so `mm plan start` starts clean (#41): the worktree
+// Throws a feature's unpublished work away so `rn2native plan start` starts clean (#41): the worktree
 // (its reference export made writable first, since git can't remove a read-only tree), git's record
 // of it, the branch `feature/<feature>`, and the feature's no_progress and run records in the main
 // checkout. Refused once the work is public: the branch on origin, or an open PR. Owner-run, at a
@@ -44,11 +44,11 @@ export const discardFeature = (main: string, feature: string, others: string[]):
     if (deleted.status !== 0) throw new Stop("INFRA", { id: "branch-delete-failed", message: deleted.stderr.trim() || `git branch -D ${branch} failed` });
     removed.push(`branch ${branch}`);
   }
-  const progress = join(main, "evidence/.mm/progress");
+  const progress = join(main, "evidence/.rn2native/progress");
   if (existsSync(progress))
     for (const name of featureProgress(readdirSync(progress), feature, others)) {
       rmSync(join(progress, name));
-      removed.push(`evidence/.mm/progress/${name}`);
+      removed.push(`evidence/.rn2native/progress/${name}`);
     }
   const runs = join(main, "evidence/runs");
   if (existsSync(runs))
@@ -74,8 +74,8 @@ const published = (main: string, feature: string): Published => {
 const ownerAtTTY = () => Boolean(process.stdin.isTTY && process.stdout.isTTY) && !process.env[HANDOFF_ENV];
 
 export const planDiscard = (feature: string, tty = ownerAtTTY()): Result => {
-  if (!feature) throw new UsageError("mm plan discard <feature>");
-  if (!tty) throw new Stop("BLOCKED", { id: "owner-only", message: "mm plan discard deletes a feature's work: the owner runs it at a terminal" });
+  if (!feature) throw new UsageError("rn2native plan discard <feature>");
+  if (!tty) throw new Stop("BLOCKED", { id: "owner-only", message: "rn2native plan discard deletes a feature's work: the owner runs it at a terminal" });
   const manifest = loadManifest(ROOT);
   findFeature(manifest, feature);
   const main = mainRoot();

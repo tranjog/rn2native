@@ -1,5 +1,5 @@
 ---
-name: mm-port
+name: port-implement
 description: Implement one approved native checkpoint on iOS or Android and drive it through the parity gates. Use to port, implement or repair a checkpoint.
 ---
 Input: `<feature> <checkpoint> <ios|android> [device]`
@@ -14,10 +14,10 @@ Input: `<feature> <checkpoint> <ios|android> [device]`
    - `FAIL` with gate `journey`: repair from `failures[]`. A `state-diff` in `content`, `progress` or `selection` means the feature hasn't reported what RN's stores hold: report it through `environment.parity` (`ParityReport`) where RN's screen loads it.
    - `FAIL` with gate `review`: fix each `finding` in the code. If the reference, the plan or native's own design already settles a finding, don't write code for it: run `rn2native finding answer <run_id> <finding_id> --note "<one line, at most 300 characters>" --ref <path:line>`, citing the line that settles it, then rerun step 5. The next review reads the answer. A `disputed-finding` (the reviewer restated it after your answer): escalate `review-dispute`. A finding with `needs`: escalate `protected-change`. `data.review.noted` (minor findings, and later reviews' findings outside the changes) doesn't fail the gate; leave them for the owner.
    - `INVALID` with gate `review`: escalate `infra`.
-   - `INFRA`: follow `../mm-device/SKILL.md`, then rerun step 5.
-   - `BLOCKED` with `unknown-app`, `app-mismatch` or `device-unavailable`: follow `../mm-device/SKILL.md` with another device, then return to step 2 with it.
-   - `BLOCKED` otherwise (such as `reference-uncaptured`, which `mm run` captures before running you again): stop and report it.
-7. On `PASS`, run `rn2native checkpoint commit <run_id>` before anything else; a later change needs a new gate. On `BLOCKED` with `gate-stale`, return to step 5. A checkpoint that is already committed gets a repair commit (`data.repair: true`): the way to land a fix to it, such as a review note acted on afterwards. If `data.next_checkpoint` is `null`, run `rn2native pr open <run_id>`; `BLOCKED` with `other-platform-pending` means this platform is done. `FAIL` with `check-failed` means the local checks (`mm ci`) failed; each failure names its log. Report the result and stop. Never merge a PR or push to `main`. Never run `git push`, `git commit` or `git stash` yourself: `mm` commits and pushes (`checkpoint commit`, `escalate`, `pr open`), and the worktree's uncommitted work is the next run's.
+   - `INFRA`: follow `../port-device/SKILL.md`, then rerun step 5.
+   - `BLOCKED` with `unknown-app`, `app-mismatch` or `device-unavailable`: follow `../port-device/SKILL.md` with another device, then return to step 2 with it.
+   - `BLOCKED` otherwise (such as `reference-uncaptured`, which `rn2native run` captures before running you again): stop and report it.
+7. On `PASS`, run `rn2native checkpoint commit <run_id>` before anything else; a later change needs a new gate. On `BLOCKED` with `gate-stale`, return to step 5. A checkpoint that is already committed gets a repair commit (`data.repair: true`): the way to land a fix to it, such as a review note acted on afterwards. If `data.next_checkpoint` is `null`, run `rn2native pr open <run_id>`; `BLOCKED` with `other-platform-pending` means this platform is done. `FAIL` with `check-failed` means the local checks (`rn2native ci`) failed; each failure names its log. Report the result and stop. Never merge a PR or push to `main`. Never run `git push`, `git commit` or `git stash` yourself: `rn2native` commits and pushes (`checkpoint commit`, `escalate`, `pr open`), and the worktree's uncommitted work is the next run's.
 
 ## Stop
 
@@ -31,5 +31,5 @@ Run `rn2native escalate <run_id> --reason <code> --note "<one line, at most 300 
 - `architecture`: needs a dependency or shared foundation change that no `writes` line grants
 - `high-risk`: needs an auth, purchase identity or durable-data decision the plan does not record
 - `review-dispute`: a finding conflicts with the reference, the plan or another finding, or the reviewer restated it after your answer
-- `infra`: `INFRA` remains after `mm-device`
+- `infra`: `INFRA` remains after `port-device`
 - `no-progress`: `data.no_progress` is `true`

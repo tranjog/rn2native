@@ -13,7 +13,7 @@ const FLOW = "shared/e2e/checkpoints/a.b/skeleton.yaml";
 
 const option = (id: string, action: "relock" | "plan" | "port", files: string[]) => ({ id, action, title: `option ${id}`, change: `do ${id}`, files, keeps_checks: true, why: "rn.tsx:1" });
 const proposal = (recommended = "A") => ({
-  schema: "mm-panel/1",
+  schema: "rn2native-panel/1",
   kind: "proposal",
   summary: "the test pins the wrong copy",
   options: [option("A", "relock", [LOCKED]), option("B", "port", [])],
@@ -43,20 +43,20 @@ test("a proposal's options change only what their action allows", () => {
   assert.match(errors, /option C: a port option changes no protected file/);
   assert.match(errors, /option D: action is relock, plan or port/);
   assert.match(errors, /recommended names one of the options/);
-  assert.match(validateProposal(null, "a.b", locked).errors[0], /no mm-panel\/1 proposal/);
+  assert.match(validateProposal(null, "a.b", locked).errors[0], /no rn2native-panel\/1 proposal/);
 });
 
 test("the panel's JSON is the last of its kind in the output", () => {
-  const out = `thinking {not json}\n${JSON.stringify({ schema: "mm-panel/1", kind: "vote", vote: "A", why: "x", concerns: "" })}\ndone`;
+  const out = `thinking {not json}\n${JSON.stringify({ schema: "rn2native-panel/1", kind: "vote", vote: "A", why: "x", concerns: "" })}\ndone`;
   assert.equal((extractPanel(out, "vote") as { vote: string }).vote, "A");
   assert.equal(extractPanel(out, "proposal"), null);
 });
 
 /** A feature worktree with a lock, an escalated run and fake panel dependencies. */
 const fixture = (answers: Record<string, string[]>, opts: { writes?: string[]; relock?: Result } = {}) => {
-  const root = mkdtempSync(join(tmpdir(), "mm-panel-"));
+  const root = mkdtempSync(join(tmpdir(), "port-panel-"));
   mkdirSync(join(root, "plans"), { recursive: true });
-  writeFileSync(join(root, "plans/a.b.lock"), JSON.stringify({ schema: "mm-lock/1", feature: "a.b", plan: null, tests: { "skeleton/ios": { files: { [LOCKED]: "h", [FLOW]: "h" }, tests: [], flow: FLOW, locked_at: "" } } }));
+  writeFileSync(join(root, "plans/a.b.lock"), JSON.stringify({ schema: "rn2native-lock/1", feature: "a.b", plan: null, tests: { "skeleton/ios": { files: { [LOCKED]: "h", [FLOW]: "h" }, tests: [], flow: FLOW, locked_at: "" } } }));
   const calls: string[] = [];
   const restored: string[] = [];
   const committed: string[][] = [];
@@ -83,7 +83,7 @@ const fixture = (answers: Record<string, string[]>, opts: { writes?: string[]; r
   return { root, deps, escalation, calls, restored, committed, comments };
 };
 
-const vote = (v: string) => JSON.stringify({ schema: "mm-panel/1", kind: "vote", vote: v, why: "rn.tsx:2", concerns: "" });
+const vote = (v: string) => JSON.stringify({ schema: "rn2native-panel/1", kind: "vote", vote: v, why: "rn.tsx:2", concerns: "" });
 
 test("a panel call its provider rate-limited waits and asks again, not as an attempt", () => {
   const f = fixture({ [PROPOSER]: [JSON.stringify(proposal())], [VOTERS[0]]: [vote("A")], [VOTERS[1]]: [vote("A")] });
@@ -116,7 +116,7 @@ test("a settled relock: proposal, two votes, the writer's change relocked, the c
   assert.deepEqual(f.restored, ["ios/Modules/Sources/Features/AB/ABModel.swift"]);
   const [choice] = readChoices(f.root, "a.b");
   assert.deepEqual([choice.id, choice.chosen, choice.rule, choice.commits], ["skeleton-ios-1", "A", "majority", ["abc1234def"]]);
-  assert.deepEqual(f.committed, [["plans/a.b.choices", "MM-Choice: a.b/skeleton/ios skeleton-ios-1"]]);
+  assert.deepEqual(f.committed, [["plans/a.b.choices", "Port-Choice: a.b/skeleton/ios skeleton-ios-1"]]);
   assert.deepEqual(f.comments, ["https://example.invalid/pr/9"]);
   assert.match(guidanceFor([choice], "skeleton", "ios"), /skeleton-ios-1 \(protected-change: the test pins RN's old copy\): relock — option A/);
   assert.equal(guidanceFor([choice], "skeleton", "android"), "");
@@ -126,8 +126,8 @@ test("a tests step's escalation: the packet says so, and a port choice guides th
   const f = fixture({ [PROPOSER]: [JSON.stringify(proposal("B"))], [VOTERS[0]]: [vote("B")], [VOTERS[1]]: [vote("B")] });
   const out = settle(f.root, "a.b", { ...f.escalation, reason: "bug-parity", note: "RN never opens the guide that way", step: "tests" }, f.deps);
   assert.equal(out.settled, true);
-  const panels = readdirSync(join(f.root, "evidence/.mm/panel"));
-  const packet = JSON.parse(readFileSync(join(f.root, "evidence/.mm/panel", panels[0], "packet.json"), "utf8"));
+  const panels = readdirSync(join(f.root, "evidence/.rn2native/panel"));
+  const packet = JSON.parse(readFileSync(join(f.root, "evidence/.rn2native/panel", panels[0], "packet.json"), "utf8"));
   assert.equal(packet.step, "tests");
   assert.ok(!f.calls.some((c) => c.startsWith(WRITER) || c.startsWith("relock")));
   const [choice] = readChoices(f.root, "a.b");
@@ -135,8 +135,8 @@ test("a tests step's escalation: the packet says so, and a port choice guides th
   // A port step's packet says port; an unlocked file in a relock points at guidance instead.
   const g = fixture({ [PROPOSER]: [JSON.stringify(proposal("B"))], [VOTERS[0]]: [vote("B")], [VOTERS[1]]: [vote("B")] });
   settle(g.root, "a.b", g.escalation, g.deps);
-  const gp = readdirSync(join(g.root, "evidence/.mm/panel"));
-  assert.equal(JSON.parse(readFileSync(join(g.root, "evidence/.mm/panel", gp[0], "packet.json"), "utf8")).step, "port");
+  const gp = readdirSync(join(g.root, "evidence/.rn2native/panel"));
+  assert.equal(JSON.parse(readFileSync(join(g.root, "evidence/.rn2native/panel", gp[0], "packet.json"), "utf8")).step, "port");
   const unlocked = { ...proposal("A"), options: [option("A", "relock", ["shared/e2e/checkpoints/a.b/new.yaml"])] };
   assert.match(validateProposal(unlocked, "a.b", new Set([LOCKED])).errors.join("\n"), /still writing .* takes a port option/);
 });
@@ -165,7 +165,7 @@ test("the panel doesn't settle what needs the owner, an invalid proposal, or a f
   assert.equal((settle(untouched.root, "a.b", untouched.escalation, untouched.deps) as { failures: Array<{ id: string }> }).failures[0].id, "panel-unapplied");
 });
 
-// mm run --parallel: both lanes escalate the same gap in the plan they share. The other lane's
+// rn2native run --parallel: both lanes escalate the same gap in the plan they share. The other lane's
 // panel committed the plan fix first, so this panel's writer finds nothing to change.
 const PLAN = "plans/a.b.md";
 const planProposal = { ...proposal(), options: [option("A", "plan", [PLAN]), option("B", "port", [])] };
@@ -179,7 +179,7 @@ const siblingChoice = (platform: string, action: "plan" | "port", commits: strin
   votes: [],
   commits,
 });
-const withChoices = (root: string, choices: object[]) => writeFileSync(join(root, "plans/a.b.choices"), JSON.stringify({ schema: "mm-choices/1", feature: "a.b", choices }));
+const withChoices = (root: string, choices: object[]) => writeFileSync(join(root, "plans/a.b.choices"), JSON.stringify({ schema: "rn2native-choices/1", feature: "a.b", choices }));
 
 test("a plan choice the other lane's panel already committed counts as applied", () => {
   const f = fixture({ [PROPOSER]: [JSON.stringify(planProposal)], [VOTERS[0]]: [vote("A")], [VOTERS[1]]: [vote("A")] }, { writes: [] });
@@ -221,14 +221,14 @@ test("a choice the other lane records while the panel runs is kept", () => {
 test("after MAX_CHOICES_PER_SCOPE choices on a checkpoint, its next escalation is the owner's", () => {
   const f = fixture({});
   const earlier = Array.from({ length: MAX_CHOICES_PER_SCOPE }, (_, i) => ({ id: `skeleton-ios-${i + 1}`, checkpoint: "skeleton", platform: "ios", escalation: {}, options: [], votes: [] }));
-  writeFileSync(join(f.root, "plans/a.b.choices"), JSON.stringify({ schema: "mm-choices/1", feature: "a.b", choices: earlier }));
+  writeFileSync(join(f.root, "plans/a.b.choices"), JSON.stringify({ schema: "rn2native-choices/1", feature: "a.b", choices: earlier }));
   const out = settle(f.root, "a.b", f.escalation, f.deps);
   assert.equal(out.settled ? "" : out.failures[0].id, "panel-exhausted");
   assert.deepEqual(f.calls, []);
 });
 
 test("the escalation comes from the agent step's handoff and its run's escalation.json", () => {
-  const root = mkdtempSync(join(tmpdir(), "mm-panel-"));
+  const root = mkdtempSync(join(tmpdir(), "port-panel-"));
   mkdirSync(join(root, "evidence/runs/r1"), { recursive: true });
   writeFileSync(join(root, "evidence/runs/r1/escalation.json"), JSON.stringify({ checkpoint: "skeleton", platform: "android", reason: "architecture", note: "needs Shell.kt" }));
   const out = result("agent run", "BLOCKED", [{ id: "escalated", message: "the skill escalated (architecture): https://github.com/o/r/pull/7" }], { handoff: { run_id: "r1" } });
@@ -248,14 +248,14 @@ test("in a lane, the writer's stray files go back, but never the other lane's wo
   assert.equal(otherLane(ios, "ios", "ios"), false);
   assert.equal(otherLane("plans/a.b.md", "ios", "ios"), false);
 
-  const prior = process.env.MM_LANE;
-  process.env.MM_LANE = "ios";
+  const prior = process.env.RN2NATIVE_LANE;
+  process.env.RN2NATIVE_LANE = "ios";
   try {
     const f = fixture({ [PROPOSER]: [JSON.stringify(proposal())], [VOTERS[0]]: [vote("A")], [VOTERS[1]]: [vote("A")] }, { writes: [LOCKED, ios, android] });
     assert.equal(settle(f.root, "a.b", f.escalation, f.deps).settled, true);
     assert.deepEqual(f.restored, [ios]);
   } finally {
-    if (prior === undefined) delete process.env.MM_LANE;
-    else process.env.MM_LANE = prior;
+    if (prior === undefined) delete process.env.RN2NATIVE_LANE;
+    else process.env.RN2NATIVE_LANE = prior;
   }
 });

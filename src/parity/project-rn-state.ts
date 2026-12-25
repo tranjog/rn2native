@@ -1,5 +1,5 @@
 // Projects the RN parity probe's state.json (route + MST store snapshots) to the semantic state
-// in state-schema.json (mm-parity-state/1). Native probes emit that state directly, so this
+// in state-schema.json (rn2native-parity-state/1). Native probes emit that state directly, so this
 // mapping is what makes RN and native comparable. It's reviewed like a test: changing it needs
 // owner approval (docs/PARITY_EVALUATION.md §3.3).
 //
@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 type Json = Record<string, any>;
 
 export type ParityState = {
-  schema: "mm-parity-state/1";
+  schema: "rn2native-parity-state/1";
   route: string | null;
   session: { signedIn: boolean; userId: number; accessLevel: string; isTestUser: boolean };
   access: { manuals: Record<string, boolean>; protocols: Record<string, boolean> };
@@ -151,7 +151,7 @@ export const projectRnState = (probe: Json): ParityState => {
   const latest: Json | null = assessment.latestResult ?? null;
 
   return {
-    schema: "mm-parity-state/1",
+    schema: "rn2native-parity-state/1",
     route: probe.route?.current ?? null,
     session: {
       signedIn: num(user.id) > 0,
@@ -228,15 +228,15 @@ export const projectRnState = (probe: Json): ParityState => {
 // --- Persisted state ----------------------------------------------------------------------
 
 export type ParityPersisted = {
-  schema: "mm-parity-persisted/1";
+  schema: "rn2native-parity-persisted/1";
   /** One entry per stored progress file (RN: MMKV `user_progress_<id>`), by user id. */
   users: Record<string, ProgressSummary & { shownAppGuide: boolean; shownExerciseGuide: boolean }>;
 };
 
 /**
- * Projects storage after a journey (bin/dump-legacy-fixture's mm-legacy-state/1) to what the
+ * Projects storage after a journey (bin/dump-legacy-fixture's rn2native-legacy-state/1) to what the
  * persisted-state comparator checks: the progress the app wrote, not what it holds in memory.
- * Native probes emit mm-parity-persisted/1 directly from their own storage.
+ * Native probes emit rn2native-parity-persisted/1 directly from their own storage.
  */
 export const projectRnPersisted = (dump: Json): ParityPersisted => {
   const users: ParityPersisted["users"] = {};
@@ -261,7 +261,7 @@ export const projectRnPersisted = (dump: Json): ParityPersisted => {
       shownExerciseGuide: bool(file.user?.shownExerciseGuide),
     };
   }
-  return { schema: "mm-parity-persisted/1", users };
+  return { schema: "rn2native-parity-persisted/1", users };
 };
 
 if (import.meta.main) {

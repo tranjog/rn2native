@@ -1,4 +1,4 @@
-// mm agent run --skill <name> [--role <role>] --prompt <text>
+// rn2native agent run --skill <name> [--role <role>] --prompt <text>
 //
 // Starts one pi worker for a skill (TOOLING_CONTRACT §2). The role comes from `skills` in
 // .rn2native/agents.json unless --role overrides it (only the review gate does); model and tools come
@@ -15,7 +15,7 @@ import { ROOT, config, parseArgs, run, stamp, writeArtifact } from "./util.ts";
 import { TOOL, configFile } from "../home.ts";
 
 export type AgentsConfig = {
-  schema: "mm-agents/1";
+  schema: "rn2native-agents/1";
   harness: { command: string[] };
   tools: Record<string, string>;
   roles: Record<string, { model?: string; tools?: string; transport?: string }>;
@@ -29,7 +29,7 @@ export type AgentsConfig = {
  */
 export const DEFAULT_STALL_MINUTES = 45;
 
-export const loadAgents = (path = process.env.MM_AGENTS_CONFIG ?? configFile("agents.json")): AgentsConfig => JSON.parse(readFileSync(path, "utf8"));
+export const loadAgents = (path = process.env.RN2NATIVE_AGENTS_CONFIG ?? configFile("agents.json")): AgentsConfig => JSON.parse(readFileSync(path, "utf8"));
 
 /** A role is unset while its model is empty or a placeholder such as `<model>` or `TODO`. */
 export const isPlaceholder = (model: string | undefined) => !model || /^<.*>$|TODO|TBD|placeholder/i.test(model);
@@ -74,12 +74,12 @@ export const waitRateLimit = (retry: number): void => {
   spawnSync("sleep", [String(60 * 2 ** retry)]);
 };
 
-/** `cwd` is where the worker runs (the feature's worktree for reviews); by default the checkout mm runs from. */
+/** `cwd` is where the worker runs (the feature's worktree for reviews); by default the checkout rn2native runs from. */
 export const agentRun = (args: string[], cwd = ROOT): Result => {
   const { options } = parseArgs(args, ["skill", "role", "prompt", "attach"]);
-  if (!options.skill || !options.prompt) throw new UsageError("mm agent run --skill <name> [--role <role>] --prompt <text> [--attach <file,...>]");
-  // A lane of `mm run --parallel` (MM_LANE) names its platform: both lanes may start the same skill in one second.
-  const dir = join("evidence/agent", `${stamp()}-${options.skill}${process.env.MM_LANE ? `-${process.env.MM_LANE}` : ""}`);
+  if (!options.skill || !options.prompt) throw new UsageError("rn2native agent run --skill <name> [--role <role>] --prompt <text> [--attach <file,...>]");
+  // A lane of `rn2native run --parallel` (RN2NATIVE_LANE) names its platform: both lanes may start the same skill in one second.
+  const dir = join("evidence/agent", `${stamp()}-${options.skill}${process.env.RN2NATIVE_LANE ? `-${process.env.RN2NATIVE_LANE}` : ""}`);
   const absolute = join(ROOT, dir);
   const attachments = options.attach ? options.attach.split(",").filter(Boolean) : [];
   const resolved = resolve(loadAgents(), options.skill, options.role, options.prompt, absolute, attachments);

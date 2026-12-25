@@ -68,7 +68,7 @@ test("flows, launch and build paths", () => {
   assert.equal(flowFixture("# fixture: subscriber\nappId: x\n---\n- launchApp\n"), "subscriber");
   assert.equal(flowFixture("appId: x\n---\n# fixture: later\n"), null);
   assert.match(launchFlow("com.mobilitymanual.live"), /id: "TabBar_Today\|Initialise_Screen\|Login_Screen"\n {4}timeout: 120000/);
-  assert.equal(nativeArtifact("ios", "e2e"), "ios/build/mm/e2e/Build/Products/Debug-iphonesimulator/MobilityManual.app");
+  assert.equal(nativeArtifact("ios", "e2e"), "ios/build/rn2native/e2e/Build/Products/Debug-iphonesimulator/MobilityManual.app");
   assert.equal(nativeArtifact("android", "release"), "android/app/build/outputs/apk/release/app-release-unsigned.apk");
   assert.equal(localTime(new Date(2026, 10, 7, 8, 5, 9)), "2026-11-07 08:05:09");
 });

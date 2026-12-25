@@ -15,7 +15,7 @@ import kotlin.time.Clock
 
 /**
  * The same cases as `__Name__Model.Action` on iOS, capitalized (AND-ARCH-002). Serializable under the
- * iOS case names, so `mm feature drive` sends the same JSON to both platforms (AND-ARCH-003).
+ * iOS case names, so `rn2native feature drive` sends the same JSON to both platforms (AND-ARCH-003).
  */
 @Serializable
 sealed interface __Name__Action {
@@ -24,7 +24,7 @@ sealed interface __Name__Action {
     data object OnAppear : __Name__Action
 }
 
-/** A value: serializable, so `mm feature drive` and `mm feature render` can read and write it (AND-ARCH-003). */
+/** A value: serializable, so `rn2native feature drive` and `rn2native feature render` can read and write it (AND-ARCH-003). */
 @Serializable
 data class __Name__State(
     val appeared: Boolean = false,
@@ -49,7 +49,7 @@ class __Name__ViewModel(
     private val mutableState = MutableStateFlow(initial)
     val state: StateFlow<__Name__State> = mutableState.asStateFlow()
 
-    /** Handles one action. Join the returned job to wait for its effects (tests, `mm feature drive`). */
+    /** Handles one action. Join the returned job to wait for its effects (tests, `rn2native feature drive`). */
     fun send(action: __Name__Action): Job =
         viewModelScope.launch {
             when (action) {

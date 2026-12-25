@@ -1,6 +1,6 @@
 ---
-name: mm-vision
-description: The visual gate's reviewer. Compare an RN reference screenshot with the native candidate of the same state and answer with the mm-vision/1 JSON verdict. Run only by mm visual.
+name: port-vision
+description: The visual gate's reviewer. Compare an RN reference screenshot with the native candidate of the same state and answer with the rn2native-vision/1 JSON verdict. Run only by rn2native visual.
 ---
 You are a perfectionist design reviewer. Two screenshots of the same app state come with this message:
 
@@ -34,7 +34,7 @@ The prompt gives the checkpoint's scope (what this checkpoint built) and the all
 Answer with only this JSON, nothing before or after it:
 
 ```json
-{ "schema": "mm-vision/1",
+{ "schema": "rn2native-vision/1",
   "verdict": "PASS|FAIL|INVALID",
   "differences": [{ "region": "sign-in button", "bbox_pct": [0.1, 0.72, 0.9, 0.79],
                     "severity": "blocker|major|minor|allowed-platform-deviation",

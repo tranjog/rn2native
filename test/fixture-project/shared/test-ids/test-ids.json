@@ -1,5 +1,5 @@
 {
-  "format": "mm-test-ids/1",
+  "format": "rn2native-test-ids/1",
   "source": { "commit": "0000000000000000000000000000000000000000", "repo": "example-rn-app" },
   "ids": {
     "Initialise": { "Screen": "Initialise_Screen", "SignInLink": "Initialise_SignInLink" },

@@ -1,8 +1,8 @@
-// mm gate <feature> <checkpoint> <ios|android> [--through <gate>] (TOOLING_CONTRACT §3).
+// rn2native gate <feature> <checkpoint> <ios|android> [--through <gate>] (TOOLING_CONTRACT §3).
 //
 // Runs integrity → behavior → journey → review for the scope's latest `checkpoint start`, stops at
 // the first gate that doesn't pass, and records each run in evidence/runs/<run-id>/gates.jsonl so
-// `mm checkpoint commit` can tell that a full gate passed on the tree it commits.
+// `rn2native checkpoint commit` can tell that a full gate passed on the tree it commits.
 // The visual gate runs report-only while .rn2native/visual.json says `blocking: false` (§5).
 // A cycle on a tree an earlier cycle of the run already passed the behavior or journey gate on
 // reuses that result instead of running it again (reusableCycle): the gate's artifacts are copied
@@ -33,7 +33,7 @@ const PILOT_SKIPS: Gate[] = [];
 
 /**
  * A run's record (evidence/runs/<run-id>/run.json). `checkpoint start` records the full scope and
- * device; plan, tests and scaffold runs record what they have, so `mm escalate` works from them.
+ * device; plan, tests and scaffold runs record what they have, so `rn2native escalate` works from them.
  */
 export type RunKind = "checkpoint" | "plan" | "tests" | "scaffold";
 export type RunRecord = { run_id: string; kind?: RunKind; feature: string; checkpoint: string; platform: Platform; device: string; write: string[]; read: string[]; started_at: string };
@@ -143,8 +143,8 @@ export const changedSinceMain = (root: string): string[] => {
 
 /**
  * Protected paths the branch changed: another feature's files, unless the plan's `writes` lines
- * grant them (that feature's main sources only), and protected paths. The feature's own lock may change only in `mm plan check`,
- * `mm tests lock` and `mm tests relock` commits (their trailers), the manifest only in `mm pr open` commits, and
+ * grant them (that feature's main sources only), and protected paths. The feature's own lock may change only in `rn2native plan check`,
+ * `rn2native tests lock` and `rn2native tests relock` commits (their trailers), the manifest only in `rn2native pr open` commits, and
  * Package.swift only by scaffolding this feature.
  */
 export const protectedChanges = (root: string, feature: string, changed: string[]): Failure[] => {
@@ -166,13 +166,13 @@ export const protectedChanges = (root: string, feature: string, changed: string[
       continue;
     }
     if (!PROTECTED.some((pattern) => pattern.test(path))) continue;
-    if (path === lock && !uncommitted.has(path) && onlyMmCommits(root, base, lock, /^MM-(Plan|Tests|Tests-Relock): /m)) continue;
-    // The owner's bug decisions (#38): only `mm decision approve` commits.
-    if (path === `plans/${feature}.decisions` && !uncommitted.has(path) && onlyMmCommits(root, base, path, /^MM-Decision: /m)) continue;
-    // The panel's choices (panel.ts): only `mm run`'s MM-Choice commits.
-    if (path === `plans/${feature}.choices` && !uncommitted.has(path) && onlyMmCommits(root, base, path, /^MM-Choice: /m)) continue;
-    // `mm pr open` records the feature's acceptance in the manifest (§8).
-    if (path === "docs/parity-manifest.yaml" && !uncommitted.has(path) && onlyMmCommits(root, base, path, /^MM-PR: /m)) continue;
+    if (path === lock && !uncommitted.has(path) && onlyMmCommits(root, base, lock, /^Port-(Plan|Tests|Tests-Relock): /m)) continue;
+    // The owner's bug decisions (#38): only `rn2native decision approve` commits.
+    if (path === `plans/${feature}.decisions` && !uncommitted.has(path) && onlyMmCommits(root, base, path, /^Port-Decision: /m)) continue;
+    // The panel's choices (panel.ts): only `rn2native run`'s Port-Choice commits.
+    if (path === `plans/${feature}.choices` && !uncommitted.has(path) && onlyMmCommits(root, base, path, /^Port-Choice: /m)) continue;
+    // `rn2native pr open` records the feature's acceptance in the manifest (§8).
+    if (path === "docs/parity-manifest.yaml" && !uncommitted.has(path) && onlyMmCommits(root, base, path, /^Port-PR: /m)) continue;
     if (path === "ios/Modules/Package.swift" && scaffoldedOnly(root, base, feature)) continue;
     failures.push({ id: "protected-path", message: `${path} is protected (TOOLING_CONTRACT §7): escalate protected-change instead`, file: path });
   }
@@ -180,7 +180,7 @@ export const protectedChanges = (root: string, feature: string, changed: string[
 };
 
 /**
- * The branch's commits (merges aside) with no `MM-` trailer: work committed outside `mm`, which
+ * The branch's commits (merges aside) with no `Port-` trailer: work committed outside `rn2native`, which
  * AGENTS.md rules out on a feature branch. Reported for the owner, not failed: a hand merge of main
  * or an owner's fix can be fine, and the owner judges it in the PR.
  */
@@ -188,12 +188,12 @@ export const commitsOutsideMm = (root: string): Array<{ sha: string; subject: st
   git(root, "log", "--no-merges", "--format=%h%x00%s%x00%B%x01", `${branchBase(root)}..HEAD`)
     .stdout.split("\x01")
     .map((entry) => entry.trim().split("\x00"))
-    .filter(([sha, , body]) => sha && !/^MM-[A-Za-z-]+: /m.test(body ?? ""))
+    .filter(([sha, , body]) => sha && !/^Port-[A-Za-z-]+: /m.test(body ?? ""))
     .map(([sha, subject]) => ({ sha, subject }));
 
 /**
- * Every commit since `base` that touched `path` carries a trailer `mm` writes. Merges are left out,
- * as in commitsOutsideMm: `mm feature sync` brings main's own changes to the path through a merge
+ * Every commit since `base` that touched `path` carries a trailer `rn2native` writes. Merges are left out,
+ * as in commitsOutsideMm: `rn2native feature sync` brings main's own changes to the path through a merge
  * with no trailer (a manifest that main's PRs accepted features into).
  */
 const onlyMmCommits = (root: string, base: string, path: string, trailer: RegExp) =>
@@ -223,11 +223,11 @@ export const lockedHashes = (lock: Lock): Map<string, { key: string; hash: strin
 };
 
 /**
- * Every locked test file still has the hash its latest lock recorded. In a lane of `mm run --parallel`
- * (MM_LANE), the other platform's locked files are that lane's: its tests agent may be adding a later
+ * Every locked test file still has the hash its latest lock recorded. In a lane of `rn2native run --parallel`
+ * (RN2NATIVE_LANE), the other platform's locked files are that lane's: its tests agent may be adding a later
  * checkpoint's tests to them right now, and its own gate checks them.
  */
-export const lockedTestChanges = (root: string, feature: string, lane = process.env.MM_LANE): Failure[] =>
+export const lockedTestChanges = (root: string, feature: string, lane = process.env.RN2NATIVE_LANE): Failure[] =>
   [...lockedHashes(readLock(root, feature))].flatMap(([file, { key, hash }]) => {
     if (lane && file.startsWith(`${lane === "ios" ? "android" : "ios"}/`)) return [];
     if (!existsSync(join(root, file))) return [{ id: "test-lock", message: `${file} (locked for ${key}) is gone`, file }];
@@ -274,13 +274,13 @@ const lint = (scope: GateScope): GateOutcome => {
 };
 
 export const integrityGate = (scope: GateScope): GateOutcome => {
-  // The checkout is read under the repo lock: the other lane of `mm run --parallel` writes the lock,
+  // The checkout is read under the repo lock: the other lane of `rn2native run --parallel` writes the lock,
   // the plan and the decisions and choices files and commits them under it, so this never sees one
   // written but not yet committed (#342).
   const failures: Failure[] = withRepoLock(scope.root, () => {
     const found: Failure[] = [];
     if (!planChecked(scope.root, scope.feature))
-      found.push({ id: "plan-hash", message: `${planPath(scope.feature)} changed since mm plan check recorded its hash`, file: planPath(scope.feature) });
+      found.push({ id: "plan-hash", message: `${planPath(scope.feature)} changed since rn2native plan check recorded its hash`, file: planPath(scope.feature) });
     found.push(...lockedTestChanges(scope.root, scope.feature));
     const current = checkpointsOf(scope.root, scope.feature).find((c) => c.name === scope.checkpoint);
     if (current && !isRepair(current) && !readLock(scope.root, scope.feature).tests[scopeKey(scope.checkpoint, scope.platform)])
@@ -338,7 +338,7 @@ type GateRecord = {
   failures_total: number;
   tree: string;
   at: string;
-  /** The tooling the gates ran with (mm's own checkout), so a tooling change runs them again. */
+  /** The tooling the gates ran with (rn2native's own checkout), so a tooling change runs them again. */
   tooling?: string;
   /** What the journey compared against besides the tree (journeyKey). */
   journey_key?: string;
@@ -427,7 +427,7 @@ const runners = (): Partial<Record<Gate, (scope: GateScope) => GateOutcome>> => 
 });
 
 export const gate = (args: string[]): Result => {
-  const usage = `mm gate <feature> <checkpoint> <ios|android> [--through ${GATES.join("|")}]`;
+  const usage = `rn2native gate <feature> <checkpoint> <ios|android> [--through ${GATES.join("|")}]`;
   const { options, positional } = parseArgs(args, ["through"]);
   if (positional.length !== 3) throw new UsageError(usage);
   const [named, checkpoint, platformName] = positional;
@@ -436,7 +436,7 @@ export const gate = (args: string[]): Result => {
   const through = (options.through ?? "review") as Gate;
   if (!GATES.includes(through)) throw new UsageError(usage);
   const root = featureRoot(feature);
-  if (!existsSync(join(root, planPath(feature)))) throw new Stop("BLOCKED", { id: "plan-unchecked", message: `${planPath(feature)} doesn't exist: follow mm-plan first` });
+  if (!existsSync(join(root, planPath(feature)))) throw new Stop("BLOCKED", { id: "plan-unchecked", message: `${planPath(feature)} doesn't exist: follow port-plan first` });
   if (!checkpointsOf(root, feature).some((cp) => cp.name === checkpoint))
     throw new Stop("BLOCKED", { id: "checkpoint-unknown", message: `${checkpoint} isn't a checkpoint in ${planPath(feature)}` });
   const started = latestRun(root, feature, checkpoint, platform);

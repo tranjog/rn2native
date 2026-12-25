@@ -1,4 +1,4 @@
-// mm evidence prune [--older-than <days>] [--apply]
+// rn2native evidence prune [--older-than <days>] [--apply]
 //
 // Lists, and with --apply deletes, the main checkout's old stamped evidence: the agent, app, ci,
 // device, render, drive and scaffold logs that each command writes under a `<stamp>-…` name. Kept:
@@ -14,7 +14,7 @@ import { type Result, Stop, UsageError, result } from "./result.ts";
 import { parseArgs, run } from "./util.ts";
 import { mainRoot } from "./worktree.ts";
 
-const USAGE = "mm evidence prune [--older-than <days>] [--apply]";
+const USAGE = "rn2native evidence prune [--older-than <days>] [--apply]";
 const DEFAULT_DAYS = 14;
 const STAMP = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/;
 const KEPT = new Set(["rn-reference", "runs"]);
@@ -67,7 +67,7 @@ export const prune = (args: string[], tty = ownerAtTTY(), now = new Date()): Res
   const days = options["older-than"] === undefined ? DEFAULT_DAYS : Number(options["older-than"]);
   if (positional.length || !Number.isInteger(days) || days < 1) throw new UsageError(USAGE);
   const apply = flags.has("apply");
-  if (apply && !tty) throw new Stop("BLOCKED", { id: "owner-only", message: "mm evidence prune --apply deletes evidence: the owner runs it at a terminal" });
+  if (apply && !tty) throw new Stop("BLOCKED", { id: "owner-only", message: "rn2native evidence prune --apply deletes evidence: the owner runs it at a terminal" });
   const root = mainRoot();
   const tracked = run("git", ["ls-files", "evidence"], { cwd: root, timeoutMinutes: 1 }).stdout.split("\n").filter(Boolean);
   const cutoff = new Date(now.getTime() - days * 86_400_000);

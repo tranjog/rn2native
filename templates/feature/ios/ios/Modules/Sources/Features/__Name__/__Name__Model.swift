@@ -8,12 +8,12 @@ import Observation
 @MainActor
 @Observable
 public final class __Name__Model {
-    /// Codable, so `mm feature drive` can send actions as JSON: `{"onAppear": {}}` (IOS-ARCH-003).
+    /// Codable, so `rn2native feature drive` can send actions as JSON: `{"onAppear": {}}` (IOS-ARCH-003).
     public enum Action: Codable, Equatable, Sendable {
         case onAppear
     }
 
-    /// A value: Codable, so `mm feature drive` and `mm feature render` can read and write it (IOS-ARCH-003).
+    /// A value: Codable, so `rn2native feature drive` and `rn2native feature render` can read and write it (IOS-ARCH-003).
     public struct State: Codable, Equatable, Sendable {
         public var appeared: Bool
 
@@ -44,7 +44,7 @@ public final class __Name__Model {
         self.dependencies = dependencies
     }
 
-    /// Handles one action. Await the returned task to wait for its effects (tests, `mm feature drive`).
+    /// Handles one action. Await the returned task to wait for its effects (tests, `rn2native feature drive`).
     @discardableResult
     public func send(_ action: Action) -> Task<Void, Never> {
         switch action {

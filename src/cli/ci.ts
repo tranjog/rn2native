@@ -1,4 +1,4 @@
-// mm ci [--tier push|pr] [--base <rev>] [--update-pr] (#64, TOOLING_CONTRACT §2).
+// rn2native ci [--tier push|pr] [--base <rev>] [--update-pr] (#64, TOOLING_CONTRACT §2).
 //
 // The checks GitHub Actions used to run, run locally. .rn2native/checks.json lists them with the
 // paths each one reads; a check runs only when the branch (merge base with origin/main..HEAD)
@@ -6,12 +6,12 @@
 // commit of the branch, with none of its paths changed since, isn't run again.
 //
 // Tiers: `push` (the pre-push hook on a branch without an open PR) runs the quick checks and lints
-// changed files; `pr` (mm pr open, and the hook when the branch has an open PR) adds the full lint
+// changed files; `pr` (rn2native pr open, and the hook when the branch has an open PR) adds the full lint
 // and the iOS and Android builds. Those scaffold a throwaway feature, so the templates are built
 // and linted too, in a detached worktree (.worktrees/ci) that keeps its build output between runs.
 //
-// Each run is recorded in <git-common-dir>/mm/ci/<commit>.json. `--update-pr` writes the checklist
-// into the open PR's body, between the mm-ci markers (.github/pull_request_template.md).
+// Each run is recorded in <git-common-dir>/rn2native/ci/<commit>.json. `--update-pr` writes the checklist
+// into the open PR's body, between the rn2native-ci markers (.github/pull_request_template.md).
 
 import { ghRun } from "./gh.ts";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -28,11 +28,11 @@ const rank = (tier: Tier) => TIERS.indexOf(tier);
 
 export type CheckDef = { id: string; title: string; tiers: Tier[]; paths: string[]; ignore?: string[] };
 export type Entry = { id: string; title: string; tier: Tier; status: "passed" | "failed" | "skipped" | "not-run"; at?: string; reason?: string; artifact?: string; ms?: number };
-export type CiRecord = { schema: "mm-ci/1"; commit: string; base: string; tier: Tier; at: string; checks: Entry[]; tools: Record<string, string> };
+export type CiRecord = { schema: "rn2native-ci/1"; commit: string; base: string; tier: Tier; at: string; checks: Entry[]; tools: Record<string, string> };
 
 export const CHECKS_FILE = ".rn2native/checks.json";
-export const START = "<!-- mm-ci:start -->";
-export const END = "<!-- mm-ci:end -->";
+export const START = "<!-- rn2native-ci:start -->";
+export const END = "<!-- rn2native-ci:end -->";
 
 export const loadChecks = (root: string): CheckDef[] => JSON.parse(readFileSync(configFile("checks.json", root), "utf8")).checks;
 
@@ -68,7 +68,7 @@ const line = (check: CheckDef, entry: Entry | undefined, commit: string): string
   return `- [x] ${check.title}: passed${where}`;
 };
 
-/** The PR's checklist, between the mm-ci markers. Without a record, every box is open. */
+/** The PR's checklist, between the rn2native-ci markers. Without a record, every box is open. */
 export const renderChecklist = (checks: CheckDef[], record: CiRecord | null, commit: string): string => {
   const header = record
     ? `\`rn2native ci --tier ${record.tier}\` on \`${short(record.commit)}\`${record.commit === commit ? "" : ` (the PR head is \`${short(commit)}\`; run it again)`}, ${record.at.replace(/:\d\d\.\d+Z$/, "Z").replace("T", " ")}.`
@@ -97,7 +97,7 @@ export const withChecklist = (body: string, checklist: string): string => {
 const git = (cwd: string, ...args: string[]) => run("git", args, { cwd, timeoutMinutes: 5 });
 const lines = (step: Run) => step.stdout.split("\n").filter(Boolean);
 
-export const recordDir = (root: string) => join(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.trim(), "mm/ci");
+export const recordDir = (root: string) => join(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.trim(), "rn2native/ci");
 export const readRecord = (root: string, commit: string): CiRecord | null => {
   const path = join(recordDir(root), `${commit}.json`);
   return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as CiRecord) : null;
@@ -120,7 +120,7 @@ const runSteps = (steps: Step[]): Outcome => {
   return { ok: true, log };
 };
 
-/** rn2native lint prints mm-result/1; its findings become the reason. */
+/** rn2native lint prints rn2native-result/1; its findings become the reason. */
 const lintStep = (cwd: string, args: string[]): Outcome => {
   const r = run(tool("lint"), args, { cwd });
   const log = `$ rn2native lint ${args.join(" ")}  (in ${cwd})\n${r.stdout}\n${r.stderr}\n`;
@@ -222,15 +222,15 @@ const alive = (pid: number) => {
 };
 
 /**
- * Runs `body` holding mm ci's lock, shared by the repo's worktrees; BLOCKED `ci-busy` while another
- * process holds it. mm run's cleanup takes it too, to remove .worktrees/ci (host.ts removeCi).
+ * Runs `body` holding rn2native ci's lock, shared by the repo's worktrees; BLOCKED `ci-busy` while another
+ * process holds it. rn2native run's cleanup takes it too, to remove .worktrees/ci (host.ts removeCi).
  */
 export const withLock = <T>(root: string, body: () => T): T => {
   const path = join(recordDir(root), "lock");
   mkdirSync(join(recordDir(root)), { recursive: true });
   if (existsSync(path)) {
     const pid = Number(readFileSync(path, "utf8"));
-    if (pid && pid !== process.pid && alive(pid)) throw new Stop("BLOCKED", { id: "ci-busy", message: `rn2native ci is already running, or mm run is removing its worktree (pid ${pid})` });
+    if (pid && pid !== process.pid && alive(pid)) throw new Stop("BLOCKED", { id: "ci-busy", message: `rn2native ci is already running, or rn2native run is removing its worktree (pid ${pid})` });
   }
   writeFileSync(path, String(process.pid));
   try {
@@ -276,24 +276,24 @@ export const ciRun = (root: string, options: CiOptions): Result => {
         continue;
       }
       if (decision.action === "reuse") {
-        process.stderr.write(`mm ci: ${check.id}: passed at ${short(decision.entry.at!)}, no relevant changes since\n`);
+        process.stderr.write(`rn2native ci: ${check.id}: passed at ${short(decision.entry.at!)}, no relevant changes since\n`);
         out.push(decision.entry);
         continue;
       }
-      process.stderr.write(`mm ci: ${check.id}: running\n`);
+      process.stderr.write(`rn2native ci: ${check.id}: running\n`);
       const started = Date.now();
       const outcome = runCheck(check.id, options.tier, root, worktree);
       const artifact = join(dir, `${check.id}.log`);
       writeArtifact(join(root, artifact), outcome.log);
       const ms = Date.now() - started;
-      process.stderr.write(`mm ci: ${check.id}: ${outcome.ok ? "passed" : "FAILED"} (${Math.round(ms / 1000)}s)\n`);
+      process.stderr.write(`rn2native ci: ${check.id}: ${outcome.ok ? "passed" : "FAILED"} (${Math.round(ms / 1000)}s)\n`);
       out.push({ ...head, status: outcome.ok ? "passed" : "failed", at: commit, ms, artifact, ...(outcome.reason ? { reason: outcome.reason } : {}) });
       failed ||= !outcome.ok;
     }
     return out;
   });
 
-  const record: CiRecord = { schema: "mm-ci/1", commit, base, tier: options.tier, at: new Date().toISOString(), checks: entries, tools: { node: process.version } };
+  const record: CiRecord = { schema: "rn2native-ci/1", commit, base, tier: options.tier, at: new Date().toISOString(), checks: entries, tools: { node: process.version } };
   const recordPath = join(recordDir(root), `${commit}.json`);
   // A pr-tier pass for this commit isn't replaced by a later push-tier run.
   const existing = readRecord(root, commit);
@@ -322,7 +322,7 @@ const updatePr = (root: string, checks: CheckDef[], record: CiRecord): string | 
 };
 
 export const ci = (args: string[]): Result => {
-  const usage = "mm ci [--tier push|pr] [--base <rev>] [--update-pr]";
+  const usage = "rn2native ci [--tier push|pr] [--base <rev>] [--update-pr]";
   const { options, flags, positional } = parseArgs(args, ["tier", "base"], ["update-pr"]);
   if (positional.length) throw new UsageError(usage);
   const tier = (options.tier ?? "pr") as Tier;

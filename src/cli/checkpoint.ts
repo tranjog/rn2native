@@ -1,4 +1,4 @@
-// mm checkpoint start <feature> <checkpoint> <platform> --device <id> (TOOLING_CONTRACT §2, §8).
+// rn2native checkpoint start <feature> <checkpoint> <platform> --device <id> (TOOLING_CONTRACT §2, §8).
 
 import { ghRun } from "./gh.ts";
 import { existsSync, readFileSync } from "node:fs";
@@ -14,11 +14,11 @@ import { parseScope } from "./tests.ts";
 import { config, parseArgs, run, stamp, writeArtifact } from "./util.ts";
 import { branchFor } from "./worktree.ts";
 
-/** The trailer `mm checkpoint commit` writes; a checkpoint is committed when the branch's history has it. */
-export const checkpointTrailer = (feature: string, checkpoint: string, platform: string) => `MM-Checkpoint: ${feature}/${checkpoint}/${platform}`;
+/** The trailer `rn2native checkpoint commit` writes; a checkpoint is committed when the branch's history has it. */
+export const checkpointTrailer = (feature: string, checkpoint: string, platform: string) => `Port-Checkpoint: ${feature}/${checkpoint}/${platform}`;
 
 /** A later fix to a committed checkpoint (`checkpoint commit` on a committed scope); never counts as the checkpoint's commit. */
-export const repairTrailer = (feature: string, checkpoint: string, platform: string) => `MM-Checkpoint-Repair: ${feature}/${checkpoint}/${platform}`;
+export const repairTrailer = (feature: string, checkpoint: string, platform: string) => `Port-Checkpoint-Repair: ${feature}/${checkpoint}/${platform}`;
 
 /**
  * The whole history, not only main..HEAD: once the feature's PR is merged, its checkpoint commits are
@@ -36,14 +36,14 @@ export const openFeaturePrs = (root: string, feature: string): string[] => {
     .filter((head) => head.startsWith("feature/") && head !== branchFor(feature));
 };
 
-/** Gate feedback for a scope, written by gates and `mm pr feedback` (empty until those run). */
+/** Gate feedback for a scope, written by gates and `rn2native pr feedback` (empty until those run). */
 const feedbackFor = (root: string, feature: string, checkpoint: string, platform: string): unknown[] => {
-  const path = join(root, "evidence/.mm/feedback", `${feature}__${checkpoint}__${platform}.json`);
+  const path = join(root, "evidence/.rn2native/feedback", `${feature}__${checkpoint}__${platform}.json`);
   return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : [];
 };
 
 export const checkpointStart = (args: string[]): Result => {
-  const usage = "mm checkpoint start <feature> <checkpoint> <ios|android> --device <id>";
+  const usage = "rn2native checkpoint start <feature> <checkpoint> <ios|android> --device <id>";
   const { options, positional } = parseArgs(args, ["device"]);
   if (!options.device) throw new UsageError(usage);
   const scope = parseScope(positional, usage);
@@ -52,9 +52,9 @@ export const checkpointStart = (args: string[]): Result => {
   const plan = checkpointsOf(root, feature);
   const current = plan.find((c) => c.name === checkpoint)!;
   if (!appliesTo(current, platform)) throw new Stop("BLOCKED", { id: "checkpoint-not-for-platform", message: `${checkpoint} has no work on ${platform}` });
-  // Repair checkpoints (mm pr feedback) have no tests of their own; the locked ones still run.
+  // Repair checkpoints (rn2native pr feedback) have no tests of their own; the locked ones still run.
   if (!isRepair(current) && !lock.tests[scopeKey(checkpoint, platform)])
-    throw new Stop("BLOCKED", { id: "tests-unlocked", message: `tests for ${checkpoint} on ${platform} aren't locked: follow mm-tests first` });
+    throw new Stop("BLOCKED", { id: "tests-unlocked", message: `tests for ${checkpoint} on ${platform} aren't locked: follow port-tests first` });
   const order = plan.filter((c) => appliesTo(c, platform)).map((c) => c.name);
   const previous = order[order.indexOf(checkpoint) - 1];
   if (previous && !isCommitted(root, feature, previous, platform))
@@ -93,7 +93,7 @@ export const checkpoint = (args: string[]): Result => {
   const [sub, ...rest] = args;
   if (sub === "start") return checkpointStart(rest);
   if (sub === "commit") return checkpointCommit(rest);
-  throw new UsageError("mm checkpoint start <feature> <checkpoint> <ios|android> --device <id> | mm checkpoint commit <run-id>");
+  throw new UsageError("rn2native checkpoint start <feature> <checkpoint> <ios|android> --device <id> | rn2native checkpoint commit <run-id>");
 };
 
 export { featurePaths };

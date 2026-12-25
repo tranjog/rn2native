@@ -1,6 +1,6 @@
 {
   "description": "Synthetic progress for the fixture project's test account: one plan started, no workouts done.",
-  "format": "mm-legacy-state/1",
+  "format": "rn2native-legacy-state/1",
   "mmkv": {
     "user_progress_1": { "type": "string", "value": "{\"plans\":[{\"id\":1,\"started\":true}]}" }
   }

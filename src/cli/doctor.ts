@@ -1,4 +1,4 @@
-// mm doctor: the tools mm needs, their versions and the versions required.
+// rn2native doctor: the tools rn2native needs, their versions and the versions required.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,7 +18,7 @@ export type Tool = {
   /** Required version prefix, or null for any. */
   required: string | null;
   hint: string;
-  /** A speed-up mm falls back from when it's missing: reported, but not a failure. */
+  /** A speed-up rn2native falls back from when it's missing: reported, but not a failure. */
   optional?: true;
 };
 
@@ -32,10 +32,10 @@ export const tools = (pins = misePins()): Tool[] => [
   { name: "node", needed_for: "tooling", probe: ["node", "--version"], version: /v(\d+\.\d+\.\d+)/, required: pins.node ?? null, hint: "mise install" },
   { name: "mise", needed_for: "tool pins", probe: ["mise", "--version"], version: /^(\d+\.\d+\.\d+)/, required: null, hint: "brew install mise" },
   { name: "git", needed_for: "worktrees, PRs", probe: ["git", "--version"], version: /(\d+\.\d+\.\d+)/, required: null, hint: "xcode-select --install" },
-  { name: "gh", needed_for: "mm pr", probe: ["gh", "--version"], version: /(\d+\.\d+\.\d+)/, required: null, hint: "brew install gh, then gh auth login" },
+  { name: "gh", needed_for: "rn2native pr", probe: ["gh", "--version"], version: /(\d+\.\d+\.\d+)/, required: null, hint: "brew install gh, then gh auth login" },
   { name: "ktlint", needed_for: "rn2native lint", probe: viaMise("ktlint", "--version"), version: /(\d+\.\d+\.\d+)/, required: pins.ktlint ?? null, hint: "mise install" },
   { name: "swiftlint", needed_for: "rn2native lint", probe: viaMise("swiftlint", "version"), version: /(\d+\.\d+\.\d+)/, required: pins.swiftlint ?? null, hint: "mise install" },
-  // mm ci's Swift lint and builds use this toolchain; swift-format comes with it.
+  // rn2native ci's Swift lint and builds use this toolchain; swift-format comes with it.
   { name: "swift", needed_for: "iOS builds, swift-format", probe: ["swift", "--version"], version: /Swift version (\d+\.\d+(?:\.\d+)?)/, required: "6.4", hint: "install Xcode 27" },
   { name: "xcodebuild", needed_for: "iOS app builds", probe: ["xcodebuild", "-version"], version: /Xcode (\d+\.\d+(?:\.\d+)?)/, required: "27", hint: "install Xcode 27" },
   { name: "java", needed_for: "Android builds, ktlint", probe: ["java", "-version"], version: /version "(\d+[.\d]*)/, required: "17", hint: "brew install openjdk@17" },
@@ -44,7 +44,7 @@ export const tools = (pins = misePins()): Tool[] => [
   // The iOS secrets mask reads idb's accessibility tree (under 1 s) before `maestro hierarchy` (~15 s).
   { name: "idb", needed_for: "fast iOS secrets masks", probe: ["uv", "tool", "list"], version: /fb-idb v(\d+\.\d+\.\d+)/, required: null, hint: "uv tool install fb-idb", optional: true },
   { name: "idb_companion", needed_for: "fast iOS secrets masks", probe: ["idb_companion", "--version"], version: /"build_date":"([^"]+)"/, required: null, hint: "brew install facebook/fb/idb-companion", optional: true },
-  { name: "pi", needed_for: "mm agent run", probe: ["pi", "--version"], version: /(\d+\.\d+\.\d+)/, required: null, hint: "install the pi harness (.rn2native/agents.json)" },
+  { name: "pi", needed_for: "rn2native agent run", probe: ["pi", "--version"], version: /(\d+\.\d+\.\d+)/, required: null, hint: "install the pi harness (.rn2native/agents.json)" },
 ];
 
 /** A version satisfies a required prefix when it equals it or continues it with a dot. */

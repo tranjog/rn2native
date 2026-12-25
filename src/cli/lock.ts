@@ -1,5 +1,5 @@
-// plans/<feature>.lock: the checked plan's hash and each scope's locked test files (mm-lock/1).
-// Protected: only rn2native writes it; `mm tests relock` is human-only.
+// plans/<feature>.lock: the checked plan's hash and each scope's locked test files (rn2native-lock/1).
+// Protected: only rn2native writes it; `rn2native tests relock` is human-only.
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -12,10 +12,10 @@ export type TestLock = {
   flow: string | null;
   locked_at: string;
   review?: { rounds: number; findings: Array<{ severity: string; rule: string | null; problem: string; locations: string[] }> };
-  /** The owner's changes to the locked files (`mm tests relock`). */
+  /** The owner's changes to the locked files (`rn2native tests relock`). */
   relocks?: Array<{ at: string; reason: string; files: string[]; added?: string[]; removed?: string[] }>;
 };
-export type Lock = { schema: "mm-lock/1"; feature: string; plan: { sha256: string; checked_at: string } | null; tests: Record<string, TestLock> };
+export type Lock = { schema: "rn2native-lock/1"; feature: string; plan: { sha256: string; checked_at: string } | null; tests: Record<string, TestLock> };
 
 export const sha256 = (content: string | Buffer) => createHash("sha256").update(content).digest("hex");
 export const fileHash = (path: string) => sha256(readFileSync(path));
@@ -25,7 +25,7 @@ export const planPath = (feature: string) => `plans/${feature}.md`;
 
 export const readLock = (root: string, feature: string): Lock => {
   const path = join(root, lockPath(feature));
-  return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : { schema: "mm-lock/1", feature, plan: null, tests: {} };
+  return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : { schema: "rn2native-lock/1", feature, plan: null, tests: {} };
 };
 
 export const writeLock = (root: string, lock: Lock) => writeFileSync(join(root, lockPath(lock.feature)), `${JSON.stringify(lock, null, 2)}\n`);

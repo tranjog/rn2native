@@ -45,17 +45,17 @@ test("pr feedback appends a numbered repair checkpoint that plan check accepts",
 
 test("harvest proposals account for every comment and every changed file", () => {
   const comments = [{ id: 1 }, { id: 2 }];
-  const good = { schema: "mm-harvest/1", proposals: [{ comment: 1, decision: "rule", files: ["AGENTS.md"], summary: "s" }, { comment: 2, decision: "no-rule", files: [], summary: "PR-specific" }] };
+  const good = { schema: "rn2native-harvest/1", proposals: [{ comment: 1, decision: "rule", files: ["AGENTS.md"], summary: "s" }, { comment: 2, decision: "no-rule", files: [], summary: "PR-specific" }] };
   assert.deepEqual(validateProposals(good, comments, ["AGENTS.md"]).errors, []);
   assert.ok(validateProposals(good, comments, ["AGENTS.md", ".rn2native/config.json"]).errors.some((e) => e.includes("outside")));
   assert.ok(validateProposals(good, comments, ["AGENTS.md", "docs/architecture-ios.md"]).errors.some((e) => e.includes("no proposal names it")));
   assert.ok(validateProposals({ ...good, proposals: [good.proposals[0]] }, comments, ["AGENTS.md"]).errors.some((e) => e.includes("comment 2 has no proposal")));
   assert.ok(validateProposals({ ...good, proposals: [{ ...good.proposals[0], files: [] }, good.proposals[1]] }, comments, ["AGENTS.md"]).errors.length);
   assert.ok(validateProposals(null, comments, []).errors.length);
-  assert.deepEqual(validateProposals(good, comments, ["skills/mm-port/SKILL.md", "AGENTS.md"].slice(1)).errors, []);
+  assert.deepEqual(validateProposals(good, comments, ["skills/port-implement/SKILL.md", "AGENTS.md"].slice(1)).errors, []);
 });
 
-test("mm's own posts aren't feedback: escalations, the PR, and the panel's settled choices", () => {
+test("rn2native's own posts aren't feedback: escalations, the PR, and the panel's settled choices", () => {
   assert.ok(MM_SIGNATURE.test("Run x.\n\n🤖 Opened by `rn2native escalate`; only the owner merges."));
   assert.ok(MM_SIGNATURE.test("Settled by the panel (`t-ios-1`, A:3, majority): **Do A** (relock). The run goes on; confirm it in the PR's Panel choices."));
   assert.ok(MM_SIGNATURE.test("Settled by the panel (`t-ios-1`, A:3, majority): **Do A** (relock).\n\n🤖 Posted by `rn2native run`'s panel."));

@@ -1,7 +1,7 @@
-// mm status <feature>
+// rn2native status <feature>
 //
 // Where a feature stands, read from its branch rather than from anyone's memory (#45): each step's
-// fact (the plan hash, the MM-Scaffold, MM-Tests and MM-Checkpoint commits, the RN captures, the PR),
+// fact (the plan hash, the Port-Scaffold, Port-Tests and Port-Checkpoint commits, the RN captures, the PR),
 // the next action and who takes it (an agent with its skill and input, or the owner with the exact
 // command), and the feature's escalations. Read-only.
 
@@ -43,7 +43,7 @@ export type Facts = {
   committed: Record<string, string | null>;
   lastRun: string | null;
   pr: string | null;
-  /** Whether the branch has commits its remote branch lacks (mm pr open pushes them). */
+  /** Whether the branch has commits its remote branch lacks (rn2native pr open pushes them). */
   unpushed?: boolean;
   /** The plan's bug decisions the owner hasn't approved yet: built as proposed, collected for the owner (#38). */
   pendingDecisions?: Array<{ id: string; proposed: string; behavior: string; ref: string }>;
@@ -78,11 +78,11 @@ export const nextAction = (facts: Facts): { steps: Step[]; next: Next } => {
         steps.push({ step: "port", checkpoint: cp.name, platform, done: !!facts.committed[key], fact: facts.committed[key] ?? null });
       }
     // Open (or accepted) and pushed: a repair checkpoint committed after the PR opened leaves the
-    // branch ahead of its remote, and mm pr open pushes it to the open PR.
+    // branch ahead of its remote, and rn2native pr open pushes it to the open PR.
     steps.push({ step: "pr", done: (!!facts.pr || facts.accepted) && !facts.unpushed, fact: facts.pr ?? (facts.accepted ? "accepted in the manifest" : null) });
   }
   const todo = steps.find((s) => !s.done);
-  // Accepted: done, unless its plan has steps left, such as a repair checkpoint from `mm pr feedback`
+  // Accepted: done, unless its plan has steps left, such as a repair checkpoint from `rn2native pr feedback`
   // added after the PR opened (which marks the feature accepted on its branch).
   if (facts.accepted && (!facts.planned || !todo)) return { steps, next: { who: "none", step: null, command: null, reason: `${f} is accepted` } };
   if (!todo) return { steps, next: { who: "none", step: null, command: null, reason: `${f}'s PR is open: the owner reviews and merges it` } };
@@ -90,11 +90,11 @@ export const nextAction = (facts: Facts): { steps: Step[]; next: Next } => {
   const scope = `${f} ${todo.checkpoint} ${todo.platform}`;
   switch (todo.step) {
     case "plan":
-      return { steps, next: agent("plan", "mm-plan", f, "no checked plan") };
+      return { steps, next: agent("plan", "port-plan", f, "no checked plan") };
     case "scaffold":
-      return { steps, next: agent("scaffold", "mm-scaffold", `${f} both`, "no feature module") };
+      return { steps, next: agent("scaffold", "port-scaffold", `${f} both`, "no feature module") };
     case "tests":
-      return { steps, next: agent("tests", "mm-tests", scope, "no locked tests", at) };
+      return { steps, next: agent("tests", "port-tests", scope, "no locked tests", at) };
     case "reference": {
       const device = facts.referenceDevices?.[todo.platform!] ?? null;
       return {
@@ -104,12 +104,12 @@ export const nextAction = (facts: Facts): { steps: Step[]; next: Next } => {
           step: "reference",
           ...at,
           command: `rn2native reference capture ${f} ${todo.checkpoint} --device ${device ?? `<${todo.platform} device with the RN E2E build>`}`,
-          reason: device ? "the checkpoint flow has no RN capture: mm run captures it on the RN reference device" : "the checkpoint flow has no RN capture, and .rn2native/config.json names no RN reference device",
+          reason: device ? "the checkpoint flow has no RN capture: rn2native run captures it on the RN reference device" : "the checkpoint flow has no RN capture, and .rn2native/config.json names no RN reference device",
         },
       };
     }
     case "port":
-      return { steps, next: agent("port", "mm-port", scope, "not committed", at) };
+      return { steps, next: agent("port", "port-implement", scope, "not committed", at) };
     case "pr":
       return {
         steps,
@@ -125,14 +125,14 @@ export const nextAction = (facts: Facts): { steps: Step[]; next: Next } => {
 const git = (root: string, ...args: string[]) => run("git", args, { cwd: root, timeoutMinutes: 2 });
 
 /**
- * Each `MM-` trailer line in HEAD's history, with the short commit that wrote it (the newest). The
+ * Each `Port-` trailer line in HEAD's history, with the short commit that wrote it (the newest). The
  * trailers name their feature, and a merged feature's are on main, not only on its branch.
  */
 const trailers = (root: string): Map<string, string> => {
   const found = new Map<string, string>();
-  for (const entry of git(root, "log", "--grep=^MM-", "--format=%h%x00%B%x01", "HEAD").stdout.split("\x01")) {
+  for (const entry of git(root, "log", "--grep=^Port-", "--format=%h%x00%B%x01", "HEAD").stdout.split("\x01")) {
     const [sha, body] = entry.trim().split("\x00");
-    for (const line of (body ?? "").split("\n")) if (line.startsWith("MM-") && !found.has(line.trim())) found.set(line.trim(), sha);
+    for (const line of (body ?? "").split("\n")) if (line.startsWith("Port-") && !found.has(line.trim())) found.set(line.trim(), sha);
   }
   return found;
 };
@@ -181,10 +181,10 @@ export const collectFacts = (root: string | null, feature: string, accepted: boo
   const empty: Facts = { feature, accepted, planned: null, scaffolded: null, checkpoints: [], tested: {}, flows: {}, captured: {}, committed: {}, lastRun: null, pr: null };
   if (!root) return empty;
   const marks = trailers(root);
-  const planned = planChecked(root, feature) ? (marks.get(`MM-Plan: ${feature}`) ?? planPath(feature)) : null;
+  const planned = planChecked(root, feature) ? (marks.get(`Port-Plan: ${feature}`) ?? planPath(feature)) : null;
   if (!planned) return { ...empty, pr: openPrUrl(root, feature) };
   const modules = PLATFORMS.every((p) => existsSync(join(root, featurePaths(feature, p).module)));
-  const scaffolded = marks.get(`MM-Scaffold: ${feature}`) ?? (modules ? "module exists" : null);
+  const scaffolded = marks.get(`Port-Scaffold: ${feature}`) ?? (modules ? "module exists" : null);
   const lock = readLock(root, feature);
   const plan: Checkpoint[] = checkpointsOf(root, feature);
   const approved = readDecisions(root, feature);
@@ -198,7 +198,7 @@ export const collectFacts = (root: string | null, feature: string, accepted: boo
     for (const platform of platforms) {
       const key = scopeKey(cp.name, platform);
       const locked = lock.tests[key];
-      facts.tested[key] = locked ? (marks.get(`MM-Tests: ${feature}/${key}`) ?? lockPath(feature)) : null;
+      facts.tested[key] = locked ? (marks.get(`Port-Tests: ${feature}/${key}`) ?? lockPath(feature)) : null;
       const flow = checkpointFlow(root, feature, cp.name, locked);
       facts.flows[key] = !!flow;
       facts.captured[key] = !!flow && capturedCurrent(referenceDir(root, platform, { id: flow, feature, checkpoint: cp.name }), join(root, flow));
@@ -227,7 +227,7 @@ export const readState = (feature: string): { root: string | null; facts: Facts 
 
 export const status = (args: string[]): Result => {
   const [feature, ...rest] = args;
-  if (!feature || rest.length) throw new UsageError("mm status <feature>");
+  if (!feature || rest.length) throw new UsageError("rn2native status <feature>");
   const { root, facts } = readState(feature);
   const { steps, next } = nextAction(facts);
   // Entry paths (#115): the states reached through screens other, unported features own.

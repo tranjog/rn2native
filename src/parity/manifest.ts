@@ -22,7 +22,7 @@ import { ROOT } from "../home.ts";
 const MANIFEST = "docs/parity-manifest.yaml";
 const FLOWS_DIR = "shared/e2e/flows";
 const FIXTURES_DIR = "shared/e2e/fixtures";
-const SCHEMA = "mm-manifest/1";
+const SCHEMA = "rn2native-manifest/1";
 
 const STATUS = ["pending", "in-progress", "accepted", "retired"];
 const HUMAN = ["pending", "accepted"];

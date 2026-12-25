@@ -1,10 +1,10 @@
-// rn2native scaffold: creates feature modules from templates (#5). `mm scaffold list|apply`
-// (TOOLING_CONTRACT §2) runs this; `mm scaffold verify` builds and tests the result.
+// rn2native scaffold: creates feature modules from templates (#5). `rn2native scaffold list|apply`
+// (TOOLING_CONTRACT §2) runs this; `rn2native scaffold verify` builds and tests the result.
 //
 //   rn2native scaffold list
 //   rn2native scaffold apply <template> <feature> --platform ios|android|both
 //
-// <feature> is a docs/parity-manifest.yaml feature id, such as today.index. Prints one mm-result/1
+// <feature> is a docs/parity-manifest.yaml feature id, such as today.index. Prints one rn2native-result/1
 // object: data.write[] lists every path created or changed, data.manual_steps[] what's left.
 // Exit 0 PASS, 4 BLOCKED (the module exists), 64 usage (INVALID status).
 
@@ -15,14 +15,14 @@ import { ROOT, TOOL } from "../home.ts";
 
 const TEMPLATES = join(TOOL, "templates");
 export const PACKAGE_SWIFT = "ios/Modules/Package.swift";
-export const MARKER = "// mm-scaffold: features";
+export const MARKER = "// port-scaffold: features";
 /** Where the app shell looks up which feature draws a route. */
 export const REGISTRY: Record<Platform, string> = {
   ios: "ios/Modules/Sources/AppShell/FeatureRegistry.swift",
   android: "android/app/src/main/kotlin/com/mobilitymanual/mobility/shell/FeatureRegistry.kt",
 };
-export const IMPORTS = "// mm-scaffold: imports";
-export const ROUTES = "// mm-scaffold: routes";
+export const IMPORTS = "// port-scaffold: imports";
+export const ROUTES = "// port-scaffold: routes";
 
 export type Platform = "ios" | "android";
 
@@ -74,7 +74,7 @@ export const addSwiftFeature = (manifest: string, name: string): string => {
 
 /** The RN routes of a feature's screens: manifest `screens` → shared/test-ids `screens[].routes`. */
 export const featureRoutes = (feature: string, root = ROOT): string[] => {
-  // No YAML parser: mm ci scaffolds in .worktrees/ci, which has no tooling packages. `screens` is a flow list on
+  // No YAML parser: rn2native ci scaffolds in .worktrees/ci, which has no tooling packages. `screens` is a flow list on
   // one line of the feature's entry (rn2native manifest check keeps it so).
   const manifest = readFileSync(join(root, "docs/parity-manifest.yaml"), "utf8");
   const start = manifest.indexOf(`\n  - feature: ${feature}\n`);
@@ -98,7 +98,7 @@ export const addRoutes = (registry: string, platform: Platform, values: ReturnTy
 
 /**
  * Adds imports and cases (each a whole `case`/`when` branch, first line to last) to a FeatureRegistry,
- * in the form the platform's formatter leaves: `addRoutes` for one feature, `mm feature sync` for the
+ * in the form the platform's formatter leaves: `addRoutes` for one feature, `rn2native feature sync` for the
  * features one side of a merge added.
  */
 export const addEntries = (registry: string, platform: Platform, importLines: string[], caseBlocks: string[]): string => {
@@ -134,7 +134,7 @@ export const listTemplates = () =>
 
 /**
  * Writes the template's files for `platforms` and registers the iOS target. Refuses if any file exists.
- * `routes` stands in for the manifest's, for a feature the manifest doesn't have: `mm ci` scaffolds
+ * `routes` stands in for the manifest's, for a feature the manifest doesn't have: `rn2native ci` scaffolds
  * one with routes so lint and the builds cover the registry code.
  */
 export const apply = (template: string, feature: string, platforms: Platform[], routes = featureRoutes(feature)): ScaffoldOutcome => {
@@ -177,11 +177,11 @@ if (import.meta.main) {
   const [command, ...args] = process.argv.slice(2);
   const print = (status: string, failures: object[], data: object, exit: number): never => {
     console.log(
-      JSON.stringify({ schema: "mm-result/1", command: `scaffold ${command ?? ""}`.trim(), status, failures, failures_total: failures.length, artifacts: null, data }, null, 2),
+      JSON.stringify({ schema: "rn2native-result/1", command: `scaffold ${command ?? ""}`.trim(), status, failures, failures_total: failures.length, artifacts: null, data }, null, 2),
     );
     process.exit(exit);
   };
-  const usage = "rn2native scaffold list | apply <template> <feature> --platform ios|android|both [--routes <a,b> (a feature not in the manifest; mm ci)]";
+  const usage = "rn2native scaffold list | apply <template> <feature> --platform ios|android|both [--routes <a,b> (a feature not in the manifest; rn2native ci)]";
 
   if (command === "list") print("PASS", [], { templates: listTemplates() }, 0);
 

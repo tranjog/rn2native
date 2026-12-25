@@ -1,4 +1,4 @@
-// Maestro's command names, for `mm tests check` (checkFlow's `flow-command`): Maestro refuses a
+// Maestro's command names, for `rn2native tests check` (checkFlow's `flow-command`): Maestro refuses a
 // flow with an unknown command before running any step, so a flow locked with one can never be
 // captured or pass (auth.login sign-in-request locked `- delay: 1000`, 2026-11-22). A command
 // Maestro adds needs adding here before a flow may use it.

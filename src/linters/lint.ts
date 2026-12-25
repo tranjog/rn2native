@@ -1,14 +1,14 @@
 // rn2native lint: the one entry point for static checks: swift-format, ktlint + Compose rules (#10),
-// and the architecture rules (#5): SwiftLint custom rules and Konsist tests (docs/architecture-*.md). `mm ci` (and so the pre-push hook)
-// and `mm gate integrity` call it; #5 and #11 add their tools to TOOLS below.
+// and the architecture rules (#5): SwiftLint custom rules and Konsist tests (docs/architecture-*.md). `rn2native ci` (and so the pre-push hook)
+// and `rn2native gate integrity` call it; #5 and #11 add their tools to TOOLS below.
 //
 //   rn2native lint [swift|kotlin ...] [--changed] [--fix]
-//   rn2native lint [swift|kotlin ...] --slow     (Android Lint, SwiftLint's analyzer rules; mm ci's pr tier)
+//   rn2native lint [swift|kotlin ...] --slow     (Android Lint, SwiftLint's analyzer rules; rn2native ci's pr tier)
 //   rn2native lint swift --sweep                 (Periphery dead code; the drift sweeps)
 //
 // --changed lints only files changed since the merge base with origin/main (committed or not).
 // --fix rewrites files with the formatters instead of reporting.
-// Prints one mm-result/1 object (TOOLING_CONTRACT §1): exit 0 PASS, 1 FAIL (findings),
+// Prints one rn2native-result/1 object (TOOLING_CONTRACT §1): exit 0 PASS, 1 FAIL (findings),
 // 4 BLOCKED (a tool is missing; the message says how to install it), 64 usage.
 //
 // Generated code is never linted: change shared/ and regenerate instead (AGENTS.md).
@@ -50,7 +50,7 @@ type Tool = {
   lint: (files: string[]) => Finding[];
   fix: (files: string[]) => void;
   /**
-   * Tools that need a build run only on request (#11), over the whole tree: "slow" with --slow (mm ci's
+   * Tools that need a build run only on request (#11), over the whole tree: "slow" with --slow (rn2native ci's
    * pr tier), "sweep" with --sweep (the drift sweeps). Others run by default, on push too.
    */
   stage?: "slow" | "sweep";
@@ -388,7 +388,7 @@ if (import.meta.main) {
   const print = (status: string, failures: object[], data: object, exit: number): never => {
     console.log(
       JSON.stringify(
-        { schema: "mm-result/1", command: "lint", status, failures: failures.slice(0, MAX_FAILURES), failures_total: failures.length, artifacts: null, data },
+        { schema: "rn2native-result/1", command: "lint", status, failures: failures.slice(0, MAX_FAILURES), failures_total: failures.length, artifacts: null, data },
         null,
         2,
       ),
@@ -400,9 +400,9 @@ if (import.meta.main) {
   if (unknown.length) print("INVALID", [{ id: "usage", message: `${usage} (unknown: ${unknown.join(" ")})` }], {}, 64);
 
   const languages = (["swift", "kotlin"] as const).filter((language) => args.includes(language));
-  // A lane of `mm run --parallel` (MM_LANE) lints its own platform only: the other lane's work in the
+  // A lane of `rn2native run --parallel` (RN2NATIVE_LANE) lints its own platform only: the other lane's work in the
   // shared worktree is in progress, and isn't this lane's to fix.
-  const lane = process.env.MM_LANE === "ios" ? "swift" : process.env.MM_LANE === "android" ? "kotlin" : null;
+  const lane = process.env.RN2NATIVE_LANE === "ios" ? "swift" : process.env.RN2NATIVE_LANE === "android" ? "kotlin" : null;
   const selected = languages.length ? languages : lane ? [lane as Language] : (["swift", "kotlin"] as Language[]);
   // Everything git knows or would add: tracked files plus untracked ones that aren't ignored.
   const candidates = args.includes("--changed") ? changedFiles() : git("ls-files", "--cached", "--others", "--exclude-standard");

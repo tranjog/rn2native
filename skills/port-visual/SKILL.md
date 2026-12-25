@@ -1,5 +1,5 @@
 ---
-name: mm-visual
+name: port-visual
 description: Run the visual parity check for a checkpoint and act on its verdict. Use for screenshot comparison, visual diffs, or visual-gate FAIL and INVALID results.
 ---
 While `.rn2native/visual.json` says `blocking: false`, the visual gate is report-only: it always passes and the owner judges what it notes in review. Then don't act on it. This skill applies once it blocks.
@@ -16,7 +16,7 @@ Input: `<feature> <checkpoint> <ios|android>`
 | `INVALID` | `state-mismatch` | Recapture once. If it repeats, run `rn2native gate <input> --through journey` and repair that |
 | `FAIL` | `visual-difference` | Apply the rules below |
 | `FAIL` | `a11y-diff` | Add the missing or wrong label or role, within the checkpoint's write paths |
-| `INFRA` | any | Follow `../mm-device/SKILL.md` |
+| `INFRA` | any | Follow `../port-device/SKILL.md` |
 
 ## `visual-difference` rules
 

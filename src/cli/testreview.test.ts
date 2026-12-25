@@ -20,8 +20,8 @@ test("first-round findings fail the check; findings in the second review are acc
 
 test("a test finding must cite one of the test rules", () => {
   const rules = new Set(Object.keys(TEST_RULES));
-  assert.deepEqual(validateReview({ schema: "mm-review/1", findings: [finding] }, rules, () => false).errors, []);
-  const uncited = validateReview({ schema: "mm-review/1", findings: [{ ...finding, rule: "IOS-ARCH-001" }] }, rules, () => false);
+  assert.deepEqual(validateReview({ schema: "rn2native-review/1", findings: [finding] }, rules, () => false).errors, []);
+  const uncited = validateReview({ schema: "rn2native-review/1", findings: [{ ...finding, rule: "IOS-ARCH-001" }] }, rules, () => false);
   assert.equal(uncited.errors.length, 1);
 });
 

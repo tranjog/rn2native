@@ -1,12 +1,12 @@
 ---
-name: mm-plan
+name: port-plan
 description: Derive the ordered parity checkpoints for one feature from the frozen React Native reference. Use to plan a feature port or list its checkpoints, behaviors and edge cases.
 ---
 Input: `<feature>`
 
 1. Run `rn2native plan start <feature>`. On non-zero exit, stop and report it. Work in `data.worktree`.
 2. Read `data.read`.
-3. If source does not settle a behavior, observe the reference by following `../mm-device/SKILL.md` with `--app rn`, then run `rn2native probe pull --device <id> --app rn`.
+3. If source does not settle a behavior, observe the reference by following `../port-device/SKILL.md` with `--app rn`, then run `rn2native probe pull --device <id> --app rn`.
 4. Write `data.plan_path`, using only this format:
 
    ```markdown

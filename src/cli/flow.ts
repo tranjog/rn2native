@@ -1,4 +1,4 @@
-// mm flow run <flow> --device <id> --app rn|native [--record] (TOOLING_CONTRACT §2).
+// rn2native flow run <flow> --device <id> --app rn|native [--record] (TOOLING_CONTRACT §2).
 //
 // Seeds the flow's fixture (merged, with the parity clock), then runs it with Maestro, its debug
 // output, screenshots and report in the run's own directory. Maestro 2.11 picks the driver port per
@@ -28,7 +28,7 @@ const ANDROID_RECORD_SECONDS = 180;
 
 /** A flow id in shared/e2e/flows, or a path to a flow file (checkpoint flows). */
 export const resolveFlow = (flow: string): string => {
-  const path = /\.ya?ml$/.test(flow) ? resolve(process.env.MM_CALLER_CWD ?? ROOT, flow) : join(ROOT, FLOWS_DIR, `${flow}.yaml`);
+  const path = /\.ya?ml$/.test(flow) ? resolve(process.env.RN2NATIVE_CALLER_CWD ?? ROOT, flow) : join(ROOT, FLOWS_DIR, `${flow}.yaml`);
   if (!existsSync(path)) throw new Stop("BLOCKED", { id: "unknown-flow", message: `no flow ${flow} (an id in ${FLOWS_DIR}/ or a .yaml path)` });
   return path;
 };
@@ -136,7 +136,7 @@ const pngs = (root: string, dir: string): string[] =>
 // --- Command ------------------------------------------------------------------------------
 
 const flowRun = (args: string[]): Result => {
-  const usage = "mm flow run <flow> --device <id> --app rn|native [--record] [--access <level|json>] [--backup empty] [--clock <iso>]";
+  const usage = "rn2native flow run <flow> --device <id> --app rn|native [--record] [--access <level|json>] [--backup empty] [--clock <iso>]";
   const { options, flags, positional } = parseArgs(args, ["device", "app", "access", "backup", "clock"], ["record"]);
   const [flow] = positional;
   if (!flow || positional.length !== 1 || !options.device || !["rn", "native"].includes(options.app ?? "")) throw new UsageError(usage);
@@ -174,6 +174,6 @@ const flowRun = (args: string[]): Result => {
 export const flowCommand = (args: string[]): Result => {
   const [sub, ...rest] = args;
   if (sub === "run") return flowRun(rest);
-  if (sub === "status" || sub === "packet") throw new Stop("BLOCKED", { id: "not-implemented", message: `mm flow ${sub} isn't built yet (#6)` });
-  throw new UsageError("mm flow run <flow> --device <id> --app rn|native [--record]");
+  if (sub === "status" || sub === "packet") throw new Stop("BLOCKED", { id: "not-implemented", message: `rn2native flow ${sub} isn't built yet (#6)` });
+  throw new UsageError("rn2native flow run <flow> --device <id> --app rn|native [--record]");
 };

@@ -3,7 +3,7 @@ package com.mobilitymanual.mobility.shell
 import androidx.compose.runtime.Composable
 import com.mobilitymanual.core.AppEnvironment
 import com.mobilitymanual.core.AppRoute
-// mm-scaffold: imports
+// port-scaffold: imports
 
 /**
  * Which feature draws each route. `rn2native scaffold apply feature` adds a branch for each route of
@@ -12,7 +12,7 @@ import com.mobilitymanual.core.AppRoute
 object FeatureRegistry {
     fun content(route: AppRoute): (@Composable (AppEnvironment) -> Unit)? =
         when (route.name) {
-            // mm-scaffold: routes
+            // port-scaffold: routes
             else -> null
         }
 }

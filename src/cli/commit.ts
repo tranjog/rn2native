@@ -1,11 +1,11 @@
-// mm evidence summarize <run-id> and mm checkpoint commit <run-id> (TOOLING_CONTRACT §2).
+// rn2native evidence summarize <run-id> and rn2native checkpoint commit <run-id> (TOOLING_CONTRACT §2).
 //
 // The summary is the one committed piece of a checkpoint's evidence (.gitignore keeps
 // evidence/**/summary.md): the scope, the gate runs and the final gate's result. Everything it
 // links to stays local. `checkpoint commit` needs a full gate (through review) that passed on the
 // platform's current tree, and commits only that platform's paths plus the summary: both
 // platforms share the worktree, and the other one may be mid-checkpoint. On a checkpoint that is
-// already committed, the same gate rules give a repair commit (`MM-Checkpoint-Repair:`), which
+// already committed, the same gate rules give a repair commit (`Port-Checkpoint-Repair:`), which
 // replaces the summary with the repair run's and never counts as the checkpoint's commit.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -122,7 +122,7 @@ export const writeSummary = (root: string, run: RunRecord, repair = false): stri
 export const evidence = (args: string[]): Result => {
   const [sub, runId, ...rest] = args;
   if (sub === "prune") return prune(args.slice(1));
-  if (sub !== "summarize" || !runId || rest.length) throw new UsageError("mm evidence summarize <run-id> | mm evidence prune [--older-than <days>] [--apply]");
+  if (sub !== "summarize" || !runId || rest.length) throw new UsageError("rn2native evidence summarize <run-id> | rn2native evidence prune [--older-than <days>] [--apply]");
   const { root, run } = findRun(runId);
   const path = writeSummary(root, run);
   return result("evidence summarize", "PASS", [], { summary_path: path, worktree: root }, { run_id: runId });
@@ -143,7 +143,7 @@ const treeChanged = (root: string, path: string): boolean =>
 
 export const checkpointCommit = (args: string[]): Result => {
   const [runId, ...rest] = args;
-  if (!runId || rest.length) throw new UsageError("mm checkpoint commit <run-id>");
+  if (!runId || rest.length) throw new UsageError("rn2native checkpoint commit <run-id>");
   const { root, run } = findRun(runId);
   const { feature, checkpoint, platform } = run;
   const repair = isCommitted(root, feature, checkpoint, platform);

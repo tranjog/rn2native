@@ -1,8 +1,8 @@
-// mm run <feature> [--platform ios|android|both] [--until <step>] [--max-steps <n>] [--dry-run]
+// rn2native run <feature> [--platform ios|android|both] [--until <step>] [--max-steps <n>] [--dry-run]
 //
-// Chains the pipeline (#45): reads the feature's state from its branch (mm status), takes the next
+// Chains the pipeline (#45): reads the feature's state from its branch (rn2native status), takes the next
 // action, and reads the state again, until the PR is open or the owner is needed. Agent steps run
-// through `mm agent run` in a fresh process, judged by their verified handoff (#36). An owner step
+// through `rn2native agent run` in a fresh process, judged by their verified handoff (#36). An owner step
 // stops with BLOCKED awaiting-owner and the exact command; re-running after it continues where it
 // stopped, since every step's fact is on the branch. A step whose fact doesn't appear after two
 // tries stops with BLOCKED no-progress. A step that failed for its device (deviceTrouble) gets the
@@ -26,8 +26,8 @@
 // captures its journey compares with that have no screens (for the visual gate). Before each step it
 // shuts down the devices of the platform that step doesn't use (both, for plan, scaffold and the PR),
 // and every device when it stops: the step boots what it needs, and idle devices only fill swap.
-// Before all that it clears the last runs' Maestro debug output, and mm ci's worktree unless that
-// holds a build of this feature's branch or an mm ci is using it (host.ts cleanBeforeFeature).
+// Before all that it clears the last runs' Maestro debug output, and rn2native ci's worktree unless that
+// holds a build of this feature's branch or an rn2native ci is using it (host.ts cleanBeforeFeature).
 
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
@@ -65,7 +65,7 @@ export type RunOptions = {
   until: StepName | null;
   maxSteps: number;
   dryRun: boolean;
-  /** A lane of `mm run --parallel`: the other platform's lane runs beside it, so its devices are left alone. */
+  /** A lane of `rn2native run --parallel`: the other platform's lane runs beside it, so its devices are left alone. */
   lane?: boolean;
   /** The next feature's plan, run beside another feature's lanes (`--ahead`): it uses no device and shuts none down. */
   ahead?: boolean;
@@ -74,13 +74,13 @@ export type RunDeps = {
   facts: () => Facts;
   agent: (next: Next) => Result;
   prOpen: (runId: string) => Result;
-  /** `mm reference capture <args>` on the platform's RN reference device (rnref.ts). */
+  /** `rn2native reference capture <args>` on the platform's RN reference device (rnref.ts). */
   capture: (args: string[], platform: "ios" | "android") => Result;
   /** Cold-restarts the device `next` ran on; the device's id, or null when it can't. */
   recover?: (next: Next) => string | null;
   /**
    * The RN captures a port step's journey compares with that have no screen at some capture point
-   * (taken before the runner kept screens, #158), as `mm reference capture` arguments.
+   * (taken before the runner kept screens, #158), as `rn2native reference capture` arguments.
    */
   screenless?: (next: Next) => string[][];
   /** Shuts down a platform's idle devices (shutdownPlatform); the ids it shut down. */
@@ -101,14 +101,14 @@ export type RunDeps = {
    * is left (the Android lane's lock, deferred until iOS locks the shared flow: tests.ts deferredLock).
    */
   deferredLock?: (next: Next) => boolean;
-  /** `mm tests lock` for the step's scope, run by the lane itself. */
+  /** `rn2native tests lock` for the step's scope, run by the lane itself. */
   lockTests?: (next: Next) => Result;
   /** Waits until the screen is unlocked and the network answers (host.ts waitUntilReady); whether it got there. */
   waitUntilReady?: () => boolean;
   /** Frees disk when it's low before a step the machine failed runs again (host.ts freeDisk). */
   freeDisk?: () => void;
   /**
-   * `mm checkpoint commit` for a port step whose worker stalled or ran out of time after a full gate
+   * `rn2native checkpoint commit` for a port step whose worker stalled or ran out of time after a full gate
    * passed on its current tree; null when the checkpoint is committed already or never started.
    */
   commitPassed?: (next: Next) => Result | null;
@@ -127,7 +127,7 @@ export const lacksScreens = (dir: string): boolean =>
     (name) => /^\d\d-/.test(name) && existsSync(join(dir, name, "state.json")) && !existsSync(join(dir, name, "screen.png")) && !existsSync(join(dir, name, "screen-error.txt")),
   );
 
-/** The journey's flows for a port step whose RN capture lacks screens (lacksScreens): `mm reference capture` arguments. */
+/** The journey's flows for a port step whose RN capture lacks screens (lacksScreens): `rn2native reference capture` arguments. */
 export const screenlessCaptures = (root: string, feature: string, checkpoint: string, platform: "ios" | "android"): string[][] =>
   journeyFlows({ root, feature, checkpoint, platform })
     .filter((f) => lacksScreens(f.reference))
@@ -168,7 +168,7 @@ export const stallTrouble = (outcome: Result): boolean => outcome.status === "IN
 export const deviceTrouble = (outcome: Result): boolean =>
   outcome.status !== "PASS" && outcome.failures.some((f) => DEVICE_FAILURES.has(f.id) || (f.id === "escalated" && /\(infra\)/.test(f.message)));
 
-/** The captures a gate found missing (journey's reference-uncaptured): `mm reference capture` arguments and platform. */
+/** The captures a gate found missing (journey's reference-uncaptured): `rn2native reference capture` arguments and platform. */
 export const missingCaptures = (failures: Failure[]): Array<{ args: string[]; platform: "ios" | "android" }> =>
   failures.flatMap((f) => {
     const m = f.id === "reference-uncaptured" ? /on (ios|android) at .*reference capture (.+?) --device/.exec(f.message) : null;
@@ -197,7 +197,7 @@ export const nextFor = (facts: Facts, platforms: RunOptions["platforms"]): Next 
   const both = platforms.length === 2;
   const scoped = both ? facts : { ...facts, checkpoints: facts.checkpoints.map((cp) => ({ ...cp, platforms: cp.platforms.filter((p) => platforms.includes(p)) })) };
   const { next } = nextAction(scoped);
-  // One platform done: the PR waits for the other (mm pr open would say other-platform-pending).
+  // One platform done: the PR waits for the other (rn2native pr open would say other-platform-pending).
   if (!both && next.step === "pr") return { who: "none", step: null, command: null, reason: `every checkpoint is committed on ${platforms[0]}` };
   return next;
 };
@@ -364,11 +364,11 @@ export const runLoop = (feature: string, options: RunOptions, deps: RunDeps): { 
       return stop(owner ? "BLOCKED" : outcome.status, owner ? [{ id: "awaiting-owner", message: `${key}: the owner's call` }, ...outcome.failures] : outcome.failures, next, `${key} returned ${outcome.status}`);
     }
   }
-  return stop("BLOCKED", [{ id: "max-steps", message: `stopped after ${options.maxSteps} steps; run mm run again to continue` }], null, "max steps");
+  return stop("BLOCKED", [{ id: "max-steps", message: `stopped after ${options.maxSteps} steps; run rn2native run again to continue` }], null, "max steps");
 };
 
 /**
- * `mm feature sync` when the feature's branch lacks main's head; null when it has no worktree yet
+ * `rn2native feature sync` when the feature's branch lacks main's head; null when it has no worktree yet
  * or is up to date. A sync that fails (a conflict) is returned, not thrown.
  */
 const runGit = (args: string[], cwd: string) => runProcess("git", args, { cwd, timeoutMinutes: 2 });
@@ -413,7 +413,7 @@ const MODEL_HOST = "https://openrouter.ai/api/v1/models";
 const GITHUB_HOST = "https://api.github.com";
 
 export const runCommand = (args: string[]): Result => {
-  const usage = "mm run <feature> [--platform ios|android|both] [--until plan|scaffold|tests|reference|port|pr] [--max-steps <n>] [--parallel] [--dry-run]";
+  const usage = "rn2native run <feature> [--platform ios|android|both] [--until plan|scaffold|tests|reference|port|pr] [--max-steps <n>] [--parallel] [--dry-run]";
   const { options, flags, positional } = parseArgs(args, ["platform", "until", "max-steps"], ["dry-run", "parallel", "lane", "ahead"]);
   const [feature] = positional;
   if (positional.length !== 1) throw new UsageError(usage);
@@ -444,7 +444,7 @@ export const runCommand = (args: string[]): Result => {
   // merge it in first, while no step runs. A failed sync is reported and the run goes on as before.
   // A lane leaves that to the parallel run that started it, which synced before the lanes split.
   const topLevel = !(flags.has("dry-run") || flags.has("lane") || flags.has("ahead"));
-  // Before the feature's steps: last runs' Maestro debug output, and mm ci's worktree unless it holds
+  // Before the feature's steps: last runs' Maestro debug output, and rn2native ci's worktree unless it holds
   // this feature's build (host.ts cleanBeforeFeature). Lanes and --ahead leave it to the run that started them.
   const cleanup = topLevel ? cleanBeforeFeature(feature) : null;
   const synced = topLevel ? syncMain(feature) : null;
@@ -459,7 +459,7 @@ export const runCommand = (args: string[]): Result => {
 };
 
 /**
- * In a lane of `mm run --parallel`: the Android lane's tests agent works beside the iOS lane's, which
+ * In a lane of `rn2native run --parallel`: the Android lane's tests agent works beside the iOS lane's, which
  * writes the checkpoint's shared flow (tests.ts ownsShared), and defers its lock until that flow is
  * locked. Only that lock waits: for the iOS lane to lock the checkpoint's tests. Null when it can go.
  */
@@ -472,9 +472,9 @@ export const laneHold = (next: Next, facts: Facts, deferred: boolean): string | 
 
 const LANE_POLL_MS = 60_000;
 
-/** Waits a minute for the other lane (MM_LANE_SIBLING, its pid); false once it has exited. */
+/** Waits a minute for the other lane (RN2NATIVE_LANE_SIBLING, its pid); false once it has exited. */
 const waitForLane = (): boolean => {
-  const sibling = Number(process.env.MM_LANE_SIBLING);
+  const sibling = Number(process.env.RN2NATIVE_LANE_SIBLING);
   const alive = () => {
     try {
       return sibling > 0 && (process.kill(sibling, 0), true);
@@ -490,7 +490,7 @@ const waitForLane = (): boolean => {
 const deferredFor = (feature: string, next: Next) =>
   next.step === "tests" && !!next.checkpoint && !!next.platform && deferredLock(featureRoot(feature), feature, next.checkpoint, next.platform as Platform);
 
-/** `mm tests lock` for the step's scope, as a result (its BLOCKED refusals included). */
+/** `rn2native tests lock` for the step's scope, as a result (its BLOCKED refusals included). */
 const testsLockCommand = (feature: string, next: Next): Result => {
   try {
     return testsLock([feature, next.checkpoint!, next.platform!]);
@@ -500,7 +500,7 @@ const testsLockCommand = (feature: string, next: Next): Result => {
   }
 };
 
-/** `mm checkpoint commit` on the scope's latest run, for a worker that stopped after its full gate passed (RunDeps.commitPassed). */
+/** `rn2native checkpoint commit` on the scope's latest run, for a worker that stopped after its full gate passed (RunDeps.commitPassed). */
 const passedCommit = (feature: string, next: Next): Result | null => {
   if (!next.checkpoint || !next.platform) return null;
   const root = featureRoot(feature);
@@ -543,10 +543,10 @@ const liveAheadFeature = (current: string): string | null => {
 type LaneOutcome = { status: Status; failures: Failure[]; data: Record<string, unknown> };
 
 /**
- * `mm run --parallel`: the plan and the scaffold as usual, then an iOS and an Android lane at once
- * (`mm run --platform <p> --lane` each, one worktree, one device each), then the PR once both have
+ * `rn2native run --parallel`: the plan and the scaffold as usual, then an iOS and an Android lane at once
+ * (`rn2native run --platform <p> --lane` each, one worktree, one device each), then the PR once both have
  * committed every checkpoint. The lanes' git commits take the repository's index lock (repolock.ts),
- * their lints and agent evidence keep to their platform (MM_LANE), and neither shuts down the other's
+ * their lints and agent evidence keep to their platform (RN2NATIVE_LANE), and neither shuts down the other's
  * devices. The first lane to stop on something else than PASS is the run's outcome.
  */
 const parallelRun = (feature: string, options: { until: StepName | null; maxSteps: number }): LaneOutcome => {
@@ -555,7 +555,7 @@ const parallelRun = (feature: string, options: { until: StepName | null; maxStep
   const headOnly = options.until !== null && STEPS.indexOf(options.until) <= STEPS.indexOf("scaffold");
   const head = runLoop(feature, { platforms: both, until: headOnly ? options.until : "scaffold", maxSteps: options.maxSteps, dryRun: false }, liveDeps(feature));
   if (head.status !== "PASS" || headOnly) return { ...head, data: { ...head.data, parallel: { head: head.data } } };
-  const dir = join(ROOT, "evidence/.mm/lanes");
+  const dir = join(ROOT, "evidence/.rn2native/lanes");
   mkdirSync(dir, { recursive: true });
   const out = (p: string) => join(dir, `${feature}-${p}.json`);
   const laneArgs = ["--max-steps", String(options.maxSteps), ...(options.until ? ["--until", options.until] : [])].join(" ");
@@ -565,9 +565,9 @@ const parallelRun = (feature: string, options: { until: StepName | null; maxStep
   // One shell runs both lanes and reaps them (`wait`); the Android lane knows the iOS lane's pid.
   const script = [
     ...(ahead ? ['"$0" run "$4" --until plan --ahead > "$5" 2> "$5.log" &', "AHEAD=$!"] : []),
-    `MM_LANE=ios "$0" run "$1" --platform ios --lane ${laneArgs} > "$2" 2> "$2.log" &`,
+    `RN2NATIVE_LANE=ios "$0" run "$1" --platform ios --lane ${laneArgs} > "$2" 2> "$2.log" &`,
     "IOS=$!",
-    `MM_LANE=android MM_LANE_SIBLING=$IOS "$0" run "$1" --platform android --lane ${laneArgs} > "$3" 2> "$3.log"`,
+    `RN2NATIVE_LANE=android RN2NATIVE_LANE_SIBLING=$IOS "$0" run "$1" --platform android --lane ${laneArgs} > "$3" 2> "$3.log"`,
     "wait $IOS",
     ...(ahead ? ["wait $AHEAD"] : []),
   ].join("\n");

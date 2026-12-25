@@ -55,7 +55,7 @@ and PR template a project copies in.
 |---|---|
 | `bin/rn2native` | The entry point |
 | `libexec/` | Helpers it dispatches to (`gen`, `lint`, `manifest`, `parity`, `scaffold`, `sync-reference`, `user-token`) |
-| `src/cli/` | Commands (one mm-result/1 object per run) |
+| `src/cli/` | Commands (one rn2native-result/1 object per run) |
 | `src/parity/` | Maestro runner, RN/native state and screen comparison, the parity manifest |
 | `src/generators/` | `shared/` → Swift and Kotlin (strings, tokens, assets, config, GraphQL) |
 | `src/scaffolder/`, `templates/` | Feature module scaffolding |

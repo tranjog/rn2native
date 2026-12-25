@@ -1,4 +1,4 @@
-// mm-result/1 (TOOLING_CONTRACT §1): stdout is exactly one JSON object; logs go to `artifacts`.
+// rn2native-result/1 (TOOLING_CONTRACT §1): stdout is exactly one JSON object; logs go to `artifacts`.
 
 export type Status = "PASS" | "FAIL" | "INVALID" | "INFRA" | "BLOCKED";
 export const EXIT: Record<Status, number> = { PASS: 0, FAIL: 1, INVALID: 2, INFRA: 3, BLOCKED: 4 };
@@ -8,7 +8,7 @@ export const MAX_FAILURES = 20;
 export type Failure = { id: string; message: string; file?: string; line?: number; artifact?: string; [key: string]: unknown };
 
 export type Result = {
-  schema: "mm-result/1";
+  schema: "rn2native-result/1";
   command: string;
   status: Status;
   failures: Failure[];
@@ -25,7 +25,7 @@ export const result = (
   data: Record<string, unknown> = {},
   extra: { artifacts?: string | null; run_id?: string; gate?: string } = {},
 ): Result => ({
-  schema: "mm-result/1",
+  schema: "rn2native-result/1",
   command,
   status,
   ...(extra.run_id ? { run_id: extra.run_id } : {}),
@@ -36,7 +36,7 @@ export const result = (
   data,
 });
 
-/** Thrown by a command to stop with a usage error (exit 64); stdout still carries mm-result/1. */
+/** Thrown by a command to stop with a usage error (exit 64); stdout still carries rn2native-result/1. */
 export class UsageError extends Error {}
 
 /** Thrown to stop with a status and one failure, e.g. BLOCKED role-unset. */

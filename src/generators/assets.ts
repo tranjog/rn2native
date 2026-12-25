@@ -72,7 +72,7 @@ export const assets: Generator = {
         source,
       };
     }
-    output.set("manifest.json", json({ format: "mm-assets/1", assets: manifest }));
+    output.set("manifest.json", json({ format: "rn2native-assets/1", assets: manifest }));
     return output;
   },
 };

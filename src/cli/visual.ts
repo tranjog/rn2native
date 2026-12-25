@@ -1,4 +1,4 @@
-// The visual gate and `mm visual run <feature> <checkpoint> <ios|android>` (TOOLING_CONTRACT §5).
+// The visual gate and `rn2native visual run <feature> <checkpoint> <ios|android>` (TOOLING_CONTRACT §5).
 //
 // For each capture point the journey gate ran, the native screen is paired with the RN reference's
 // screen of the same point (`screen.png`, written by the parity runner, src/parity/screen.ts):
@@ -8,8 +8,8 @@
 //      neither blank (ImageMagick);
 //   3. the status bar and every element that held an account secret are blacked out;
 //   4. side-by-side and heatmap images are written, with the normalized RMSE distance;
-//   5. the pair and the checkpoint's scope go to the `vision` role (the mm-vision skill), whose
-//      mm-vision/1 JSON is validated, with one retry;
+//   5. the pair and the checkpoint's scope go to the `vision` role (the port-vision skill), whose
+//      rn2native-vision/1 JSON is validated, with one retry;
 //   6. the verdict policy: blocker and major differences fail, minor ones are noted, allowed
 //      platform deviations are ignored.
 //
@@ -34,7 +34,7 @@ import { featureRoot, mainRoot } from "./worktree.ts";
 import { configFile } from "../home.ts";
 
 type VisualConfig = {
-  schema: "mm-visual/1";
+  schema: "rn2native-visual/1";
   blocking: boolean;
   mask: Record<string, { top: number; bottom: number }>;
   blank_stddev: number;
@@ -67,7 +67,7 @@ export const extractVerdict = (output: string): unknown => {
   }
 };
 
-/** Checks an mm-vision/1 answer; `errors` is empty when it holds. */
+/** Checks an rn2native-vision/1 answer; `errors` is empty when it holds. */
 export const validateVerdict = (value: unknown): { verdict: Verdict | null; errors: string[] } => {
   const errors: string[] = [];
   const v = value as Partial<Verdict> | null;
@@ -102,7 +102,7 @@ export const magick = (args: string[]) => run("magick", args, { timeoutMinutes: 
 export const deviceMismatch = (ref: [number, number], cand: [number, number]): string | null =>
   ref[0] === cand[0] && ref[1] === cand[1]
     ? null
-    : `native's screen is ${cand[0]}x${cand[1]}, the RN reference's ${ref[0]}x${ref[1]}: run the checkpoint on a device of the reference's model (mm device list puts it first)`;
+    : `native's screen is ${cand[0]}x${cand[1]}, the RN reference's ${ref[0]}x${ref[1]}: run the checkpoint on a device of the reference's model (rn2native device list puts it first)`;
 
 export const size = (path: string): [number, number] | null => {
   const out = magick(["identify", "-format", "%w %h", path]);
@@ -250,7 +250,7 @@ export type Asked = { verdict: Verdict; cached: boolean } | { status: "INVALID" 
 
 /**
  * Asks the vision role about `reference.png` and `candidate.png` (paths from `at`), validating its
- * mm-vision/1 answer with one retry. With `cache`, an identical pair (same pixels, prompt and model)
+ * rn2native-vision/1 answer with one retry. With `cache`, an identical pair (same pixels, prompt and model)
  * reuses an earlier verdict, as a repair cycle reruns the journey on screens it didn't change.
  */
 export const askVision = (root: string, at: (name: string) => string, prompt: string, options: { cache: boolean }): Asked => {
@@ -264,7 +264,7 @@ export const askVision = (root: string, at: (name: string) => string, prompt: st
   for (let attempt = 1; attempt <= 2; attempt++) {
     let agent: Result;
     try {
-      agent = agentRun(["--skill", "mm-vision", "--prompt", ask, "--attach", `${at("reference.png")},${at("candidate.png")}`], root);
+      agent = agentRun(["--skill", "port-vision", "--prompt", ask, "--attach", `${at("reference.png")},${at("candidate.png")}`], root);
     } catch (error) {
       // The prompt failed the redaction check (Stop): nothing was sent.
       if (error instanceof Stop) return { status: "BLOCKED", reason: error.failure.id };
@@ -278,7 +278,7 @@ export const askVision = (root: string, at: (name: string) => string, prompt: st
       if (key) writeArtifact(cache, JSON.stringify(checked.verdict, null, 2));
       return { verdict: checked.verdict, cached: false };
     }
-    ask = `${prompt}\n\nYour previous answer was rejected: ${checked.errors.join("; ")}. Answer again with only the mm-vision/1 JSON.`;
+    ask = `${prompt}\n\nYour previous answer was rejected: ${checked.errors.join("; ")}. Answer again with only the rn2native-vision/1 JSON.`;
   }
   return { status: "INVALID", reason: "reviewer-invalid" };
 };
@@ -308,7 +308,7 @@ export const visualGate = (scope: GateScope): GateOutcome => {
     return {
       status: "PASS",
       failures: [],
-      data: { visual: { pairs: [], unpaired: found.unpaired, note: "no capture point has a screen on both sides (an RN capture from before screenshots: retake it with mm reference capture --replace)" } },
+      data: { visual: { pairs: [], unpaired: found.unpaired, note: "no capture point has a screen on both sides (an RN capture from before screenshots: retake it with rn2native reference capture --replace)" } },
     };
   const results = found.pairs.map((pair) => judgePair(scope, pair, config));
   const noted = results.flatMap((r) => notedOf(r, config.blocking));
@@ -332,10 +332,10 @@ export const visualGate = (scope: GateScope): GateOutcome => {
   return { status: failures.length ? "FAIL" : "PASS", failures, data };
 };
 
-/** `mm visual run`: the gate on the checkpoint's latest run, from that run's last journey. */
+/** `rn2native visual run`: the gate on the checkpoint's latest run, from that run's last journey. */
 export const visualRun = (args: string[]): Result => {
   const { positional } = parseArgs(args, []);
-  if (positional.length !== 3) throw new UsageError("mm visual run <feature> <checkpoint> <ios|android>");
+  if (positional.length !== 3) throw new UsageError("rn2native visual run <feature> <checkpoint> <ios|android>");
   const [feature, checkpoint, platform] = positional as [string, string, "ios" | "android"];
   // The checkpoint's runs and journey output live in the feature's worktree.
   const root = featureRoot(feature);

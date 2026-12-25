@@ -1,5 +1,5 @@
 {
-  "format": "mm-config/1",
+  "format": "rn2native-config/1",
   "injected": ["api_token"],
   "values": {
     "api_endpoint": "https://api.example.invalid/graphql",

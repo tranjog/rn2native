@@ -5,7 +5,7 @@ import Testing
 
 @testable import __Name__Feature
 
-/// `mm feature drive __feature__ --platform ios` runs this with MM_DRIVE_ACTIONS and MM_DRIVE_OUT set;
+/// `rn2native feature drive __feature__ --platform ios` runs this with RN2NATIVE_DRIVE_ACTIONS and RN2NATIVE_DRIVE_OUT set;
 /// otherwise it does nothing.
 @MainActor
 struct __Name__Drive {

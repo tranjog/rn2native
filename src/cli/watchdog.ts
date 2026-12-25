@@ -6,7 +6,7 @@
 // an agent worker that slept overnight ran for hours past `agent_timeout_minutes` (2026-11-22).
 // This checks Date.now() instead, and at the deadline stops the command and every process under
 // it (the gates and builds a worker started), exiting 124 as timeout(1) does. Processes that left
-// the tree, such as an emulator `mm device prepare` started with `nohup … &` or a Gradle daemon,
+// the tree, such as an emulator `rn2native device prepare` started with `nohup … &` or a Gradle daemon,
 // are re-parented already and keep running. On macOS it holds `caffeinate -i` while it runs, so
 // idle sleep doesn't stall the worker mid-request (and `-s`, system sleep while on power). The
 // command's stdio is inherited, so the caller captures it as if it ran the command itself.

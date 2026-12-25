@@ -27,7 +27,7 @@ const auth = {
 
 test("the seeded session is what RN's login screen stores", () => {
   const fixture = sessionFixture(auth, { shownAppGuide: true, shownExerciseGuide: false });
-  assert.equal(fixture.format, "mm-legacy-state/1");
+  assert.equal(fixture.format, "rn2native-legacy-state/1");
   assert.equal(fixture.mmkv.user_token.value, "JWT header.payload.signature");
   assert.equal(fixture.mmkv.refresh_token.value, "refresh-1");
   assert.equal(fixture.mmkv.user_email.value, "test-user@example.com");

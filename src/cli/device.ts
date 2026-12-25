@@ -1,8 +1,8 @@
-// mm device list|prepare|doctor|release|hierarchy|screenshot|logs (TOOLING_CONTRACT §2).
+// rn2native device list|prepare|doctor|release|hierarchy|screenshot|logs (TOOLING_CONTRACT §2).
 //
 // Devices are named explicitly, never picked: an iOS simulator by UDID, an Android emulator by AVD
 // name (or its emulator-<port> serial once booted). A device lock in the main checkout's
-// evidence/.mm/locks/ keeps two runs off one device; the holder is MM_RUN_ID, or "local".
+// evidence/.rn2native/locks/ keeps two runs off one device; the holder is RN2NATIVE_RUN_ID, or "local".
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -28,9 +28,9 @@ const BOOT_MINUTES = 5;
 /**
  * A cold boot every time: `-no-snapshot` neither loads nor saves a Quick Boot snapshot. Loading one
  * brings back whatever the AVD held when it was taken (an old app with another signature, its data),
- * so a booted emulator would no longer match what `mm` installed.
+ * so a booted emulator would no longer match what `rn2native` installed.
  *
- * `-gpu host` renders on the Mac's GPU. Started in the background as `mm` starts it, the AVD's
+ * `-gpu host` renders on the Mac's GPU. Started in the background as `rn2native` starts it, the AVD's
  * `hw.gpu.mode=auto` fell back to SwiftShader, the CPU renderer: 97% of frames janky at a 69ms
  * median (2026-12-02), so every animation stepped where RN's runs smooth.
  */
@@ -120,8 +120,8 @@ export const toolId = (id: string): string => {
 // --- Locks --------------------------------------------------------------------------------
 
 export type Lock = { device: string; holder: string; taken_at: string };
-export const holder = () => process.env.MM_RUN_ID ?? "local";
-const lockFile = (id: string) => join(mainRoot(), "evidence/.mm/locks", `${fileKey(id)}.json`);
+export const holder = () => process.env.RN2NATIVE_RUN_ID ?? "local";
+const lockFile = (id: string) => join(mainRoot(), "evidence/.rn2native/locks", `${fileKey(id)}.json`);
 const readDeviceLock = (id: string): Lock | null => (existsSync(lockFile(id)) ? JSON.parse(readFileSync(lockFile(id), "utf8")) : null);
 
 /** A lock older than the agent timeout belongs to a run that's gone. */
@@ -145,9 +145,9 @@ const takeLock = (id: string) => {
 export const deviceDir = (id: string) => join("evidence/devices", fileKey(id));
 export const rel = (path: string) => relative(ROOT, path);
 
-/** What `mm app install` last put on a device, so flows know which app they drive. */
+/** What `rn2native app install` last put on a device, so flows know which app they drive. */
 export type Installed = { app: "rn" | "native"; variant: string; path: string; installed_at: string };
-const installedFile = (id: string) => join(mainRoot(), "evidence/.mm/devices", `${fileKey(id)}.json`);
+const installedFile = (id: string) => join(mainRoot(), "evidence/.rn2native/devices", `${fileKey(id)}.json`);
 export const readInstalled = (id: string): Installed | null => (existsSync(installedFile(id)) ? JSON.parse(readFileSync(installedFile(id), "utf8")) : null);
 export const writeInstalled = (id: string, installed: Installed) => writeArtifact(installedFile(id), JSON.stringify(installed, null, 2));
 
@@ -196,7 +196,7 @@ const list = (args: string[]): Result => {
 const prepare = (args: string[]): Result => {
   const { options, flags } = parseArgs(args, ["platform", "device"], ["restart"]);
   const [platform] = platformArg(options.platform);
-  const usage = "mm device prepare --platform ios|android --device <id> [--restart]";
+  const usage = "rn2native device prepare --platform ios|android --device <id> [--restart]";
   if (!options.device) throw new UsageError(usage);
   if (platformOf(options.device) !== platform) throw new UsageError(`${options.device} isn't an ${platform} device id`);
   // --restart: a long-running emulator that has slowed down (frames taking seconds, taps dropped)
@@ -313,7 +313,7 @@ export const ensureOnline = (id: string): { name: "network"; ok: boolean; repair
 const doctor = (args: string[]): Result => {
   const { options } = parseArgs(args, ["platform", "device"]);
   const [platform] = platformArg(options.platform);
-  if (!options.device) throw new UsageError("mm device doctor --platform ios|android --device <id>");
+  if (!options.device) throw new UsageError("rn2native device doctor --platform ios|android --device <id>");
   checkLock(options.device);
   const checks: Array<{ name: string; ok: boolean; repaired?: boolean; message?: string }> = [];
   if (platform === "android") {
@@ -343,7 +343,7 @@ const doctor = (args: string[]): Result => {
 /**
  * Shuts down the platform's booted devices that no other run holds (a `taken` lock): the iPhone
  * simulators, or the emulators (`emu kill`). Each step boots what it needs again (`boot`), so
- * `mm run` uses this to free the memory of a platform its next step doesn't use: iOS simulators
+ * `rn2native run` uses this to free the memory of a platform its next step doesn't use: iOS simulators
  * beside the emulator and Gradle filled swap and slowed Android captures (2026-11-21, -23, -25).
  * The ids it shut down.
  */
@@ -368,7 +368,7 @@ export const releaseLock = (id: string): boolean => {
 
 const release = (args: string[]): Result => {
   const { options } = parseArgs(args, ["device"]);
-  if (!options.device) throw new UsageError("mm device release --device <id>");
+  if (!options.device) throw new UsageError("rn2native device release --device <id>");
   const lock = readDeviceLock(options.device);
   const state = lockState(lock, holder(), Date.now(), config().agent_timeout_minutes);
   if (state === "taken") throw new Stop("BLOCKED", { id: "lock-not-held", message: `${options.device} is locked by ${lock!.holder}, not this run (${holder()})` });
@@ -378,7 +378,7 @@ const release = (args: string[]): Result => {
 
 const hierarchy = (args: string[]): Result => {
   const { options } = parseArgs(args, ["device"]);
-  if (!options.device) throw new UsageError("mm device hierarchy --device <id>");
+  if (!options.device) throw new UsageError("rn2native device hierarchy --device <id>");
   checkLock(options.device);
   const tree = maestroAlive(toolId(options.device));
   if (tree.status !== 0) throw infra("driver-failed", failed(tree, "maestro hierarchy"));
@@ -404,7 +404,7 @@ export const screenshot = (id: string, path: string) => {
 
 const screenshotCommand = (args: string[]): Result => {
   const { options } = parseArgs(args, ["device", "name"]);
-  if (!options.device || !options.name) throw new UsageError("mm device screenshot --device <id> --name <name>");
+  if (!options.device || !options.name) throw new UsageError("rn2native device screenshot --device <id> --name <name>");
   if (!NAME.test(options.name)) throw new UsageError("--name is letters, digits, dots, dashes and underscores");
   checkLock(options.device);
   const path = join(ROOT, deviceDir(options.device), `${stamp()}-${options.name}.png`);
@@ -421,7 +421,7 @@ export const localTime = (date: Date) => {
 const logs = (args: string[]): Result => {
   const { options } = parseArgs(args, ["device", "since"]);
   const since = options.since ? new Date(options.since) : null;
-  if (!options.device || !since || Number.isNaN(since.getTime())) throw new UsageError("mm device logs --device <id> --since <iso>");
+  if (!options.device || !since || Number.isNaN(since.getTime())) throw new UsageError("rn2native device logs --device <id> --since <iso>");
   checkLock(options.device);
   const id = toolId(options.device);
   let text: string;
@@ -447,6 +447,6 @@ const logs = (args: string[]): Result => {
 export const device = (args: string[]): Result => {
   const [sub, ...rest] = args;
   const commands: Record<string, (a: string[]) => Result> = { list, prepare, doctor, release, hierarchy, screenshot: screenshotCommand, logs };
-  if (!commands[sub]) throw new UsageError("mm device list|prepare|doctor|release|hierarchy|screenshot|logs");
+  if (!commands[sub]) throw new UsageError("rn2native device list|prepare|doctor|release|hierarchy|screenshot|logs");
   return commands[sub](rest);
 };

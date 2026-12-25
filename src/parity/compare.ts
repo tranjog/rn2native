@@ -2,9 +2,9 @@
 //
 //   node src/parity/compare.ts <reference-dir> <candidate-dir>
 //
-// Each directory is one checkpoint capture: state.json (RN probe output, or mm-parity-state/1
+// Each directory is one checkpoint capture: state.json (RN probe output, or rn2native-parity-state/1
 // from a native probe) and trace.jsonl (the GraphQL responses in that checkpoint's window).
-// Prints one mm-result/1 object; exit 0 PASS, 1 FAIL, 2 INVALID (a capture can't be read).
+// Prints one rn2native-result/1 object; exit 0 PASS, 1 FAIL, 2 INVALID (a capture can't be read).
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,9 +24,9 @@ const IGNORE = JSON.parse(readFileSync(configFile("parity-ignore.json"), "utf8")
 
 // --- State --------------------------------------------------------------------------------
 
-/** Accepts raw RN probe state or a native probe's mm-parity-state/1. */
+/** Accepts raw RN probe state or a native probe's rn2native-parity-state/1. */
 export const toParityState = (state: Json): ParityState =>
-  state.schema === "mm-parity-state/1" ? (state as ParityState) : projectRnState(state);
+  state.schema === "rn2native-parity-state/1" ? (state as ParityState) : projectRnState(state);
 
 const ignored = (path: string, patterns: string[]): boolean =>
   patterns.some((pattern) => path === pattern || path.startsWith(`${pattern}.`) || path.startsWith(`${pattern}[`));
@@ -70,9 +70,9 @@ export const compareState = (reference: Json, candidate: Json, only?: string[], 
 
 // --- Persisted state ----------------------------------------------------------------------
 
-/** Accepts a storage dump (mm-legacy-state/1, RN) or a native probe's mm-parity-persisted/1. */
+/** Accepts a storage dump (rn2native-legacy-state/1, RN) or a native probe's rn2native-parity-persisted/1. */
 export const toParityPersisted = (persisted: Json): ParityPersisted =>
-  persisted.schema === "mm-parity-persisted/1" ? (persisted as ParityPersisted) : projectRnPersisted(persisted);
+  persisted.schema === "rn2native-parity-persisted/1" ? (persisted as ParityPersisted) : projectRnPersisted(persisted);
 
 /** The progress each run wrote to storage, field by field. */
 export const comparePersisted = (reference: Json, candidate: Json): Failure[] => {
@@ -330,7 +330,7 @@ if (import.meta.main) {
   const [referenceDir, candidateDir] = process.argv.slice(2);
   const result = (status: string, exit: number, failures: Failure[], data: Json = {}) => {
     console.log(JSON.stringify({
-      schema: "mm-result/1",
+      schema: "rn2native-result/1",
       command: "parity compare",
       status,
       failures: failures.slice(0, 20),

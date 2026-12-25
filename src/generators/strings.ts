@@ -355,15 +355,15 @@ export const strings: Generator = {
       [
         "en.json",
         json({
-          format: "mm-strings/1",
+          format: "rn2native-strings/1",
           strings: addNative(correct(keyed(final), overrides.corrections ?? {}), overrides.native ?? {}),
         }),
       ],
       [
         "manual-day-instructions.json",
-        json({ format: "mm-manual-day-instructions/1", days: correctPoints(days, overrides.instructionCorrections ?? {}) }),
+        json({ format: "rn2native-manual-day-instructions/1", days: correctPoints(days, overrides.instructionCorrections ?? {}) }),
       ],
-      ["review.json", json({ format: "mm-strings-review/1", candidates: keyed(pending) })],
+      ["review.json", json({ format: "rn2native-strings-review/1", candidates: keyed(pending) })],
     ]);
   },
 };

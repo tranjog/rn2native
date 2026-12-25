@@ -24,16 +24,16 @@ test("discard removes the worktree with its read-only export, the branch and the
   writeFileSync(join(tree, "reference/rn/bin/e2e"), "");
   chmodSync(join(tree, "reference/rn/bin"), 0o555);
   chmodSync(join(tree, "reference/rn"), 0o555);
-  mkdirSync(join(main, "evidence/.mm/progress"), { recursive: true });
-  writeFileSync(join(main, "evidence/.mm/progress/plan-check-a.b.json"), "[]");
-  writeFileSync(join(main, "evidence/.mm/progress/plan-check-c.d.json"), "[]");
+  mkdirSync(join(main, "evidence/.rn2native/progress"), { recursive: true });
+  writeFileSync(join(main, "evidence/.rn2native/progress/plan-check-a.b.json"), "[]");
+  writeFileSync(join(main, "evidence/.rn2native/progress/plan-check-c.d.json"), "[]");
   mkdirSync(join(main, "evidence/runs/a.b-plan-1"), { recursive: true });
   writeFileSync(join(main, "evidence/runs/a.b-plan-1/run.json"), JSON.stringify({ feature: "a.b" }));
   const removed = discardFeature(main, "a.b", ["a.b", "c.d"]);
-  assert.deepEqual(removed, [".worktrees/a.b", "branch feature/a.b", "evidence/.mm/progress/plan-check-a.b.json", "evidence/runs/a.b-plan-1"]);
+  assert.deepEqual(removed, [".worktrees/a.b", "branch feature/a.b", "evidence/.rn2native/progress/plan-check-a.b.json", "evidence/runs/a.b-plan-1"]);
   assert.equal(existsSync(tree), false);
   assert.equal(git(main, "worktree", "list").stdout.trim().split("\n").length, 1);
-  assert.equal(existsSync(join(main, "evidence/.mm/progress/plan-check-c.d.json")), true);
+  assert.equal(existsSync(join(main, "evidence/.rn2native/progress/plan-check-c.d.json")), true);
   assert.deepEqual(discardFeature(main, "a.b", ["a.b"]), [], "a second discard has nothing left");
 });
 

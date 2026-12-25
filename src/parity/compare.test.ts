@@ -82,7 +82,7 @@ const rnState = () => ({
   },
 });
 
-test("projects the RN probe state to mm-parity-state/1", () => {
+test("projects the RN probe state to rn2native-parity-state/1", () => {
   const state = projectRnState(rnState());
   assert.equal(state.route, "manualDay");
   assert.deepEqual(state.session, { signedIn: true, userId: 34820, accessLevel: "activeSubscriber", isTestUser: false });
@@ -152,7 +152,7 @@ test("state diffs name the field and both values", () => {
   assert.equal(failures[1].actual, "noPurchase");
 });
 
-test("a native probe's mm-parity-state/1 compares against projected RN state", () => {
+test("a native probe's rn2native-parity-state/1 compares against projected RN state", () => {
   const native = projectRnState(rnState());
   assert.deepEqual(compareState(rnState(), native), []);
 });
@@ -234,7 +234,7 @@ test("trace diffs catch counts, order, routes, variables and errors", () => {
   assert.deepEqual(compareTrace(reference, mocked).map((f) => f.path), ["[0].mocked"], "a mocked response only matches a mocked one");
 });
 
-test("the CLI prints mm-result/1 and exits by status", () => {
+test("the CLI prints rn2native-result/1 and exits by status", () => {
   const dir = mkdtempSync(join(tmpdir(), "parity-compare-"));
   const capture = (name: string, state: object, lines: string) => {
     const path = join(dir, name);
@@ -300,7 +300,7 @@ test("operations a fix decision dedupes are compared as sent once", () => {
 });
 
 test("state paths a fix decision differs on are left out of the state diff, and only those", () => {
-  const state = (videoPaused: boolean, timerRunning: boolean) => ({ schema: "mm-parity-state/1", playback: { videoPaused, timerRunning } });
+  const state = (videoPaused: boolean, timerRunning: boolean) => ({ schema: "rn2native-parity-state/1", playback: { videoPaused, timerRunning } });
   assert.deepEqual(compareState(state(true, true), state(false, true)).map((f) => f.path), ["playback.videoPaused"]);
   assert.deepEqual(compareState(state(true, true), state(false, true), undefined, ["playback.videoPaused"]), []);
   assert.deepEqual(compareState(state(true, true), state(false, false), undefined, ["playback.videoPaused"]).map((f) => f.path), ["playback.timerRunning"]);

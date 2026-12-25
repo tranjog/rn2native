@@ -1,5 +1,5 @@
 {
-  "schema": "mm-visual/1",
+  "schema": "rn2native-visual/1",
   "blocking": false,
   "mask": {
     "ios": { "top": 0.07, "bottom": 0.0 },

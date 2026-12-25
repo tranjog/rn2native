@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "mm-parity-state/1",
+  "$id": "rn2native-parity-state/1",
   "title": "Semantic app state compared between the RN reference and the native apps",
   "description": "RN's probe state.json is projected to this by src/parity/project-rn-state.ts; native probes emit it directly. Volatile values (video positions, creation timestamps) are left out by design, so every field here is compared exactly. Changing this schema or the projection needs owner approval.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "route", "session", "access", "settings", "progress", "selection", "playback", "assessmentInProgress", "content"],
   "properties": {
-    "schema": { "const": "mm-parity-state/1" },
+    "schema": { "const": "rn2native-parity-state/1" },
     "route": {
       "description": "Current screen, as the RN route name (test-ids.json screens[].routes).",
       "type": ["string", "null"]

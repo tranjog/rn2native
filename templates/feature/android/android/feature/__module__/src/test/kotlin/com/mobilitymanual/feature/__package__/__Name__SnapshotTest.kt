@@ -8,7 +8,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** `mm feature render __feature__ --platform android` runs this with MM_RENDER_DIR (and MM_RENDER_STATES) set. */
+/** `rn2native feature render __feature__ --platform android` runs this with RN2NATIVE_RENDER_DIR (and RN2NATIVE_RENDER_STATES) set. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 // SDK 34: Robolectric needs Java 21 for SDK 35+, and the builds use Java 17. Compose draws the same.

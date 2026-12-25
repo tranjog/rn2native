@@ -5,7 +5,7 @@
 //
 // Use two runs that compare as PASS (a null test's a/ and b/). Each mutation copies the
 // candidate, applies one known regression and compares it with the reference. It's caught when
-// the expected comparator reports it. Prints mm-result/1 with the catch rate per comparator;
+// the expected comparator reports it. Prints rn2native-result/1 with the catch rate per comparator;
 // exit 0 when every applicable mutation is caught, 1 otherwise, 2 if the runs don't start equal.
 
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -57,7 +57,7 @@ export const MUTATIONS: Mutation[] = [
       for (const cp of all) {
         const path = join(run, cp, "state.json");
         const state = readJson(path);
-        if (state.schema === "mm-parity-state/1") state.access.manuals.romStrong = !state.access.manuals.romStrong;
+        if (state.schema === "rn2native-parity-state/1") state.access.manuals.romStrong = !state.access.manuals.romStrong;
         else state.stores.user.romStrongAccess = !state.stores?.user?.romStrongAccess;
         writeJson(path, state);
       }
@@ -138,7 +138,7 @@ export const catchRates = (results: MutationResult[]): Record<string, { caught: 
 if (import.meta.main) {
   const [reference, candidate] = process.argv.slice(2);
   const print = (status: string, failures: unknown[], data: Json, exit: number): never => {
-    console.log(JSON.stringify({ schema: "mm-result/1", command: "parity mutate", status, failures, failures_total: failures.length, artifacts: null, data }, null, 2));
+    console.log(JSON.stringify({ schema: "rn2native-result/1", command: "parity mutate", status, failures, failures_total: failures.length, artifacts: null, data }, null, 2));
     process.exit(exit);
   };
   if (!reference || !candidate) print("INVALID", [{ id: "usage", message: "node src/parity/mutate.ts <reference-run> <candidate-run>" }], {}, 64);

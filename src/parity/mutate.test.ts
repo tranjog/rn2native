@@ -19,7 +19,7 @@ const progressFile = (rows: Array<[id: number, day: number]>) =>
     streaks: [{ streak_identifier: "day_streak", streak_count: 1, last_attempt: "2026-11-07", streak_record: 1 }],
   });
 const dump = (rows: Array<[number, number]>) => ({
-  format: "mm-legacy-state/1",
+  format: "rn2native-legacy-state/1",
   mmkv: { user_progress_34820: { type: "string", value: progressFile(rows) }, user_token: { type: "string", value: "JWT <redacted-jwt>" } },
 });
 
@@ -76,7 +76,7 @@ test("a mutation the run gives no material for is not applicable, not caught", (
   const b = writeRun(join(root, "b"), []);
   const skip = seedMutations(a, b).find((r) => r.id === "skip-progress-write")!;
   assert.equal(skip.outcome, "caught", "the assessment result is still a row to drop");
-  writeFileSync(join(b, "persisted.json"), JSON.stringify({ format: "mm-legacy-state/1", mmkv: {} }));
-  writeFileSync(join(a, "persisted.json"), JSON.stringify({ format: "mm-legacy-state/1", mmkv: {} }));
+  writeFileSync(join(b, "persisted.json"), JSON.stringify({ format: "rn2native-legacy-state/1", mmkv: {} }));
+  writeFileSync(join(a, "persisted.json"), JSON.stringify({ format: "rn2native-legacy-state/1", mmkv: {} }));
   assert.equal(seedMutations(a, b).find((r) => r.id === "skip-progress-write")!.outcome, "not-applicable");
 });

@@ -31,7 +31,7 @@
 // run has that mock) before each run, before the fixture is seeded: the session and cached user are then exactly what RN's login leaves, whatever
 // earlier runs left (RN keeps e.g. isTestUser in its cached user once Today has synced it). Checkpoint
 // flows use it for both the RN capture and the native run, so the two start alike.
-// Every command prints one mm-result/1 object; exit 0 PASS, 1 FAIL, 2 INVALID, 3 INFRA, 64 usage.
+// Every command prints one rn2native-result/1 object; exit 0 PASS, 1 FAIL, 2 INVALID, 3 INFRA, 64 usage.
 //
 // Devices are driven through the RN repo's own scripts (reference/rn/bin/e2e, which seeds the
 // flow's fixture and loads the test account, and bin/parity-pull), never directly. The app on
@@ -64,7 +64,7 @@ const rnScript = (script: string, args: string[], options: SpawnSyncOptionsWithS
   withScratchTmp(process.env, (env) => spawnSync(join(RN, script), args, { ...options, env }));
 /**
  * Where a flow's `# fixture: <name>` comes from. RN's bin/e2e seeds only its own
- * (reference/rn/.maestro/fixtures); a fixture added since (shared/e2e/fixtures/, mm-tests) is
+ * (reference/rn/.maestro/fixtures); a fixture added since (shared/e2e/fixtures/, port-tests) is
  * found in the checkout holding the flow (a feature worktree), else in this one, and seeded here.
  */
 export const fixtureSource = (name: string, flowPath: string, rn: string, root: string): { kind: "rn" } | { kind: "own"; path: string } | { kind: "missing" } => {
@@ -81,7 +81,7 @@ export const fixtureSource = (name: string, flowPath: string, rn: string, root: 
 export const DEFAULT_CLOCK = "2026-11-07T08:00:00Z";
 // The longest segments (every exercise and set of a day) take about 16 minutes. Maestro can hang
 // on a step without timing out (Android eraseText), so a segment past this is INFRA. 20 minutes,
-// not 30: a hung segment is a device's trouble, and mm run restarts the device and retries it.
+// not 30: a hung segment is a device's trouble, and rn2native run restarts the device and retries it.
 const SEGMENT_TIMEOUT_MS = 20 * 60 * 1000;
 
 type Status = "PASS" | "FAIL" | "INVALID" | "INFRA" | "BLOCKED";
@@ -90,7 +90,7 @@ const EXIT: Record<Status, number> = { PASS: 0, FAIL: 1, INVALID: 2, INFRA: 3, B
 const finish = (command: string, status: Status, failures: Failure[], artifacts: string | null, data: object = {}, exit?: number): never => {
   console.log(
     JSON.stringify(
-      { schema: "mm-result/1", command: `parity ${command}`, status, failures: failures.slice(0, 20), failures_total: failures.length, artifacts, data },
+      { schema: "rn2native-result/1", command: `parity ${command}`, status, failures: failures.slice(0, 20), failures_total: failures.length, artifacts, data },
       null,
       2,
     ),
@@ -136,7 +136,7 @@ export const isInfraFailure = (output: string): boolean => {
 };
 
 /** A flow id in shared/e2e/flows, or a path to a flow file (checkpoint flows in shared/e2e/checkpoints/). */
-export const flowFile = (flow: string): string => (/\.ya?ml$/.test(flow) ? resolve(process.env.MM_CALLER_CWD ?? process.cwd(), flow) : join(FLOWS, `${flow}.yaml`));
+export const flowFile = (flow: string): string => (/\.ya?ml$/.test(flow) ? resolve(process.env.RN2NATIVE_CALLER_CWD ?? process.cwd(), flow) : join(FLOWS, `${flow}.yaml`));
 const flowName = (flow: string) => basename(flow).replace(/\.ya?ml$/, "");
 
 /**
@@ -159,13 +159,13 @@ const nativePersisted = (device: Device): string | null => {
 /**
  * Why `root`'s reference/rn checkout isn't the commit `root`'s HEAD pins, or null. `git pull` moves
  * the pin but not the submodule, and an old checkout's scripts fail in ways that look like app or
- * device failures. A worktree's export (marked .mm-export) is kept current by `mm checkpoint start`.
+ * device failures. A worktree's export (marked .rn2native-export) is kept current by `rn2native checkpoint start`.
  */
 export const staleReference = (root: string): string | null => {
   const git = (cwd: string, ...args: string[]) => spawnSync("git", args, { cwd, encoding: "utf8" }).stdout?.trim() ?? "";
   const pinned = git(root, "ls-tree", "HEAD", "reference/rn").split(/\s+/)[2];
   const dir = join(root, "reference/rn");
-  if (!pinned || existsSync(join(dir, ".mm-export"))) return null;
+  if (!pinned || existsSync(join(dir, ".rn2native-export"))) return null;
   const actual = git(dir, "rev-parse", "HEAD");
   return actual === pinned ? null : `reference/rn is at ${actual.slice(0, 12)}, not the pinned ${pinned.slice(0, 12)}: run git submodule update reference/rn`;
 };
@@ -175,7 +175,7 @@ export const withFlowMocks = (mocks: string[], flowText: string): string[] =>
   flowBackup(flowText) === "empty" && !mocks.includes("--backup") ? [...mocks, "--backup", "empty"] : mocks;
 
 /**
- * `mm app sign-in`'s arguments: the run's `--backup empty` mock makes it a fresh device's login with
+ * `rn2native app sign-in`'s arguments: the run's `--backup empty` mock makes it a fresh device's login with
  * no backup, and the run's fixture (`--progress`) is the progress the login finds on the device.
  */
 export const signInArgs = (deviceId: string, mocks: string[], fixture?: string): string[] => {
@@ -330,7 +330,7 @@ const runFlow = (
       checkpoints.push({ index: segment.index, checkpoint: segment.checkpoint, dir: name, traceLines: window.length });
     }
     // What the journey left in storage, for the persisted-state comparator. A native probe writes
-    // persisted.json (mm-parity-persisted/1) next to its other records: native apps keep progress
+    // persisted.json (rn2native-parity-persisted/1) next to its other records: native apps keep progress
     // in their own database, not in the RN storage. RN's probe has no such key, so RN storage is
     // dumped; dump-legacy-fixture replaces tokens and personal fields.
     const native = nativePersisted(device);

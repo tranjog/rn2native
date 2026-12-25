@@ -1,11 +1,11 @@
 // The plan review (#37): `plan check` validates a plan's format, its states and that each cited line
 // exists, but not that the line is true. The plan is the spec, and a wrong line becomes a locked
-// wrong test, so once a plan passes the format checks a read-only reviewer (mm-review `kind: plan`)
+// wrong test, so once a plan passes the format checks a read-only reviewer (port-review `kind: plan`)
 // reads each line against the code it cites.
 //
 // Only lines not yet reviewed clean are sent (a line's key is its text, citation and the cited
-// code), so re-checking a plan after `mm pr feedback` costs nothing for the lines that stayed.
-// Findings from the first review fail the check, for mm-plan to repair; findings still there on the
+// code), so re-checking a plan after `rn2native pr feedback` costs nothing for the lines that stayed.
+// Findings from the first review fail the check, for port-plan to repair; findings still there on the
 // second stop the pipeline with BLOCKED plan-review, for the owner.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -44,7 +44,7 @@ export const reviewLines = (root: string, plan: Plan): ReviewLine[] =>
     }),
   );
 
-const statePath = (feature: string) => join("evidence/.mm/plan-review", `${feature}.json`);
+const statePath = (feature: string) => join("evidence/.rn2native/plan-review", `${feature}.json`);
 
 export const readReviewState = (root: string, feature: string): PlanReviewState => {
   const path = join(root, statePath(feature));
@@ -71,7 +71,7 @@ export const reviewPlan = (root: string, feature: string, plan: Plan, planFile: 
   if (!lines.length) return { status: "PASS", failures: [] };
   const secrets = findSecrets(readFileSync(join(root, planFile), "utf8"), accountSecrets());
   if (secrets.length) return { status: "BLOCKED", failures: [{ id: "redaction", message: `the plan looks like it holds a secret (${[...new Set(secrets)].join(", ")}); nothing was sent` }] };
-  const dir = join("evidence/.mm/plan-review", `${feature}-${Date.now()}`);
+  const dir = join("evidence/.rn2native/plan-review", `${feature}-${Date.now()}`);
   const packetPath = join(dir, "packet.json");
   writeArtifact(join(root, packetPath), JSON.stringify({ kind: "plan", plan: planFile, lines: lines.map(({ key: _key, ...l }) => l), rules: PLAN_RULES }, null, 2));
   const base = `Review the packet ${packetPath}. Paths are relative to the repository root (your working directory).`;
@@ -79,7 +79,7 @@ export const reviewPlan = (root: string, feature: string, plan: Plan, planFile: 
   let prompt = base;
   let errors: string[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const agent = agentRun(["--skill", "mm-review", "--role", "reviewer-high-risk", "--prompt", prompt], root);
+    const agent = agentRun(["--skill", "port-review", "--role", "reviewer-high-risk", "--prompt", prompt], root);
     if (agent.status !== "PASS") return { status: agent.status, failures: agent.failures.map((f) => ({ ...f, message: `plan review: ${f.message}` })) };
     const output = String(agent.data.output ?? "");
     const artifact = join(dir, `output-${attempt}.txt`);
@@ -92,7 +92,7 @@ export const reviewPlan = (root: string, feature: string, plan: Plan, planFile: 
       return { status, failures: checked.findings.map((f) => ({ ...toFailure("plan", f, artifact), id })) };
     }
     errors = checked.errors;
-    prompt = `${base}\nYour previous answer was rejected: ${errors.join("; ")}. Answer again with only the mm-review/1 JSON.`;
+    prompt = `${base}\nYour previous answer was rejected: ${errors.join("; ")}. Answer again with only the rn2native-review/1 JSON.`;
   }
   return { status: "INVALID", failures: [{ id: "reviewer-invalid", message: `plan review: ${errors.join("; ")}`, artifact: dir }] };
 };

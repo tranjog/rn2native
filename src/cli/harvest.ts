@@ -1,10 +1,10 @@
-// mm pr harvest <pr> [--open] (TOOLING_CONTRACT §2, script-only; run by the owner after a merge).
+// rn2native pr harvest <pr> [--open] (TOOLING_CONTRACT §2, script-only; run by the owner after a merge).
 //
 // Turns a merged PR's review comments into proposed edits to the standing rules: AGENTS.md files,
-// the architecture docs, the architecture lint rules and the skills. A `mm-harvest` worker (role
+// the architecture docs, the architecture lint rules and the skills. A `port-harvest` worker (role
 // from .rn2native/agents.json) works in its own worktree on branch harvest/pr-<n> from main, edits
 // only those files, and accounts for every comment in evidence/harvest/proposals.json: a rule
-// change, or `no-rule` with a reason. mm validates that (one retry), commits on the branch, and
+// change, or `no-rule` with a reason. rn2native validates that (one retry), commits on the branch, and
 // with --open pushes it and opens a PR for the owner. Without --open nothing leaves the machine
 // except the comments sent to the model.
 
@@ -32,13 +32,13 @@ export const HARVEST_PATHS: RegExp[] = [
 
 export type Proposal = { comment: number; decision: "rule" | "no-rule"; files: string[]; summary: string };
 
-/** Checks mm-harvest/1 against the comments and the files the worker changed. */
+/** Checks rn2native-harvest/1 against the comments and the files the worker changed. */
 export const validateProposals = (parsed: unknown, comments: Array<Pick<Comment, "id">>, changed: string[]): { proposals: Proposal[]; errors: string[] } => {
   const errors: string[] = [];
   const outside = changed.filter((path) => !HARVEST_PATHS.some((p) => p.test(path)));
   if (outside.length) errors.push(`changed files outside the rules a harvest may edit: ${outside.join(", ")}`);
   const proposals = (parsed as { schema?: string; proposals?: unknown })?.proposals;
-  if ((parsed as { schema?: string })?.schema !== "mm-harvest/1" || !Array.isArray(proposals)) return { proposals: [], errors: [...errors, 'proposals.json must be { "schema": "mm-harvest/1", "proposals": [...] }'] };
+  if ((parsed as { schema?: string })?.schema !== "rn2native-harvest/1" || !Array.isArray(proposals)) return { proposals: [], errors: [...errors, 'proposals.json must be { "schema": "rn2native-harvest/1", "proposals": [...] }'] };
   const seen = new Set<number>();
   proposals.forEach((p: Proposal, i) => {
     const at = `proposals[${i}]`;
@@ -71,7 +71,7 @@ const removeWorktree = (main: string, path: string, branch: string) => {
 export const prHarvest = (args: string[]): Result => {
   const { flags, positional } = parseArgs(args, [], ["open"]);
   const pr = Number(positional[0]);
-  if (positional.length !== 1 || !Number.isInteger(pr) || pr <= 0) throw new UsageError("mm pr harvest <pr> [--open]");
+  if (positional.length !== 1 || !Number.isInteger(pr) || pr <= 0) throw new UsageError("rn2native pr harvest <pr> [--open]");
   const main = mainRoot();
   const view = JSON.parse(gh(main, ["pr", "view", String(pr), "--json", "state,title"])) as { state: string; title: string };
   if (view.state !== "MERGED") throw new Stop("BLOCKED", { id: "pr-not-merged", message: `PR #${pr} is ${view.state.toLowerCase()}; harvest runs after the merge` });
@@ -96,7 +96,7 @@ export const prHarvest = (args: string[]): Result => {
   let errors: string[] = [];
   let proposals: Proposal[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const agent = agentRun(["--skill", "mm-harvest", "--prompt", prompt], path);
+    const agent = agentRun(["--skill", "port-harvest", "--prompt", prompt], path);
     if (agent.status !== "PASS") {
       removeWorktree(main, path, branch);
       return { ...agent, command: "pr harvest" };
@@ -126,7 +126,7 @@ export const prHarvest = (args: string[]): Result => {
   }
   const linted = run(tool("lint"), ["--changed"], { cwd: path });
   if (linted.status !== 0) return result("pr harvest", "FAIL", [{ id: "lint", message: "the proposed rule changes don't pass rn2native lint; see the worktree" }], { pr, branch, worktree: path, proposals });
-  const commit = commitPaths(path, changed, `harvest: rules from PR #${pr}`, `MM-Harvest: pr-${pr}`);
+  const commit = commitPaths(path, changed, `harvest: rules from PR #${pr}`, `Port-Harvest: pr-${pr}`);
   const body = [
     `Proposed rule changes from the review comments on #${pr} (\`rn2native pr harvest\`). Each comment either changed a rule or was judged specific to that PR.`,
     "",

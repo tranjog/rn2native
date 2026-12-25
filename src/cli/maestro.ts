@@ -1,4 +1,4 @@
-// Reading Maestro's results. Shared by mm flow run and rn2native parity.
+// Reading Maestro's results. Shared by rn2native flow run and rn2native parity.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
@@ -45,7 +45,7 @@ export const driverDiedIn = (dir: string): boolean => {
   return existsSync(log) && DRIVER_DIED.test(readFileSync(log, "utf8"));
 };
 
-const SCRATCH_PREFIX = "mm-scratch-tmp-";
+const SCRATCH_PREFIX = "rn2native-scratch-tmp-";
 /** How long a scratch directory must go unwritten before a later run may remove it. */
 const SCRATCH_IDLE_MS = 10 * 60 * 1000;
 

@@ -1,5 +1,5 @@
 ---
-name: mm-scaffold
+name: port-scaffold
 description: Create a native feature module from approved templates and prove it builds empty. Use to scaffold a feature, module, test target or generated contract on iOS or Android.
 ---
 Input: `<feature> <ios|android|both>`

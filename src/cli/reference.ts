@@ -1,8 +1,8 @@
-// mm reference capture <feature> <checkpoint> | <flow> --device <id> [--access …] [--backup empty] [--clock <iso>] [--replace]
+// rn2native reference capture <feature> <checkpoint> | <flow> --device <id> [--access …] [--backup empty] [--clock <iso>] [--replace]
 //
 // Captures the RN reference for a checkpoint flow (shared/e2e/checkpoints/<feature>/<checkpoint>.yaml),
 // or for a manifest flow (shared/e2e/flows/<flow>.yaml) that a feature's last checkpoint completes,
-// on a device that holds the RN E2E app (mm app build --app rn; mm run installs it): `rn2native parity null-test`, so the flow must
+// on a device that holds the RN E2E app (rn2native app build --app rn; rn2native run installs it): `rn2native parity null-test`, so the flow must
 // run the same twice on RN before native is judged against it. The capture goes to the main
 // checkout's evidence/rn-reference/<platform>/checkpoints/<feature>/<checkpoint>/{a,b} or
 // evidence/rn-reference/<platform>/<flow>/{a,b}, where the journey gate reads it. Run by the owner: it needs the RN reference device (TOOLING_CONTRACT §2).
@@ -10,11 +10,11 @@
 // app data cleared, startsSignedOut), as the journey gate's native run
 // does, so the capture doesn't depend on what earlier sessions left on the device.
 // A passing capture records the flow's sha256 in `flow.sha256`: a capture of an older flow isn't
-// the reference (status.ts). `mm tests check` captures a new flow before it's locked (`unlocked`),
+// the reference (status.ts). `rn2native tests check` captures a new flow before it's locked (`unlocked`),
 // so a flow RN can't pass is fixed by the tests worker, not found after the lock.
 // A checkpoint's capture seeds the access level of the manifest state its plan puts under it
 // (`access: noPurchase`) unless `--access` names one, so the automatic captures (`tests check`,
-// `mm run`) start from the state the flow asserts; the journey gate replays the capture's mocks.
+// `rn2native run`) start from the state the flow asserts; the journey gate replays the capture's mocks.
 
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,7 +36,7 @@ import { tool } from "../home.ts";
 
 const CAPTURE_MINUTES = 240;
 
-const USAGE = "mm reference capture <feature> <checkpoint> | <flow> --device <id> [--access <level|json>] [--backup empty] [--clock <iso>] [--replace]";
+const USAGE = "rn2native reference capture <feature> <checkpoint> | <flow> --device <id> [--access <level|json>] [--backup empty] [--clock <iso>] [--replace]";
 
 type Target = { root: string; flow: string; out: string };
 
@@ -47,7 +47,7 @@ const checkpointTarget = (feature: string, checkpoint: string, platform: string,
   if (!existsSync(join(root, flow))) throw new Stop("BLOCKED", { id: "unknown-flow", message: `${flow} doesn't exist in the feature's worktree` });
   // The flow is captured once it's final: locked with the checkpoint's tests.
   if (!unlocked && !Object.values(readLock(root, feature).tests).some((t) => t.flow === flow))
-    throw new Stop("BLOCKED", { id: "flow-unlocked", message: `${flow} isn't locked yet: capture it after mm tests lock` });
+    throw new Stop("BLOCKED", { id: "flow-unlocked", message: `${flow} isn't locked yet: capture it after rn2native tests lock` });
   return { root, flow: join(root, flow), out: referenceDir(root, platform, { id: flow, feature, checkpoint }) };
 };
 
@@ -94,7 +94,7 @@ const capture = (args: string[], unlocked = false): Result => {
   const [feature, checkpoint] = positional.length === 2 ? positional : [null, null];
   const { root, flow, out } = feature && checkpoint ? checkpointTarget(feature, checkpoint, platform, unlocked) : manifestTarget(positional[0], platform);
   checkLock(id);
-  if (readInstalled(id)?.app === "native") throw new Stop("BLOCKED", { id: "app-mismatch", message: `${id} has the native app (mm installed it); capture on the device with the RN E2E build` });
+  if (readInstalled(id)?.app === "native") throw new Stop("BLOCKED", { id: "app-mismatch", message: `${id} has the native app (rn2native installed it); capture on the device with the RN E2E build` });
   if (!isInstalled(platform, toolId(id))) throw new Stop("BLOCKED", { id: "app-unbuilt", message: `${id} has no app with the bundle id: install the RN E2E reference build by hand` });
   if (existsSync(out)) {
     if (!flags.has("replace")) throw new Stop("BLOCKED", { id: "reference-exists", message: `${out} exists; pass --replace to capture it again` });

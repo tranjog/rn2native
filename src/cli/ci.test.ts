@@ -31,7 +31,7 @@ test("each kind of change runs only the checks that read it", () => {
 
 const check: CheckDef = { id: "ios", title: "iOS", tiers: ["pr"], paths: ["ios/**"], ignore: ["**/*.md"] };
 const record = (commit: string, status: "passed" | "failed", tier: "push" | "pr" = "pr"): CiRecord => ({
-  schema: "mm-ci/1",
+  schema: "rn2native-ci/1",
   commit,
   base: "base",
   tier,

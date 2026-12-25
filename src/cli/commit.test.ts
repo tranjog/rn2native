@@ -14,11 +14,11 @@ import { withoutRepoVars } from "./util.ts";
 test("a repair commit has its own subject and trailer", () => {
   assert.deepEqual(commitMessage("today.index", "daily-flow-card", "ios", false), {
     subject: "checkpoint: today.index daily-flow-card ios",
-    trailer: "MM-Checkpoint: today.index/daily-flow-card/ios",
+    trailer: "Port-Checkpoint: today.index/daily-flow-card/ios",
   });
   assert.deepEqual(commitMessage("today.index", "daily-flow-card", "ios", true), {
     subject: "checkpoint repair: today.index daily-flow-card ios",
-    trailer: "MM-Checkpoint-Repair: today.index/daily-flow-card/ios",
+    trailer: "Port-Checkpoint-Repair: today.index/daily-flow-card/ios",
   });
 });
 
@@ -43,12 +43,12 @@ test("a repair never counts as the checkpoint's commit, and is a review base lik
     git(root, "commit", "-q", "-am", `${subject}\n\n${trailer}`);
     return git(root, "rev-parse", "HEAD");
   };
-  commit("1", "repair only", "MM-Checkpoint-Repair: f/c/ios");
+  commit("1", "repair only", "Port-Checkpoint-Repair: f/c/ios");
   assert.equal(isCommitted(root, "f", "c", "ios"), false);
-  const first = commit("2", "checkpoint", "MM-Checkpoint: f/c/ios");
+  const first = commit("2", "checkpoint", "Port-Checkpoint: f/c/ios");
   assert.equal(isCommitted(root, "f", "c", "ios"), true);
   assert.equal(reviewBase(root, "f", "ios"), first);
-  const repair = commit("3", "checkpoint repair", "MM-Checkpoint-Repair: f/c/ios");
+  const repair = commit("3", "checkpoint repair", "Port-Checkpoint-Repair: f/c/ios");
   assert.equal(reviewBase(root, "f", "ios"), repair);
   assert.notEqual(reviewBase(root, "f", "android"), repair);
   // The feature's PR merged: main holds its checkpoints, and a follow-up repair still finds them.
@@ -69,7 +69,7 @@ test("after a sync, the review base is the checkpoint with main merged in", () =
   git(root, "commit", "-q", "-m", "base");
   git(root, "checkout", "-q", "-b", "feature/f");
   writeFileSync(join(root, "a"), "feature\n");
-  git(root, "commit", "-q", "-am", "checkpoint\n\nMM-Checkpoint: f/c/ios");
+  git(root, "commit", "-q", "-am", "checkpoint\n\nPort-Checkpoint: f/c/ios");
   const checkpoint = git(root, "rev-parse", "HEAD");
   git(root, "checkout", "-q", "main");
   writeFileSync(join(root, "foundation"), "main's\n");

@@ -37,7 +37,7 @@ export const tokens: Generator = {
       ]),
     );
     return new Map([
-      ["tokens.json", json({ format: "mm-design-tokens/1", colors, fonts: typography, sizing })],
+      ["tokens.json", json({ format: "rn2native-design-tokens/1", colors, fonts: typography, sizing })],
     ]);
   },
 };

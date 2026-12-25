@@ -1,10 +1,10 @@
-// The Mac mm runs on: whether its screen is locked, waiting until it's usable again, and freeing disk:
+// The Mac rn2native runs on: whether its screen is locked, waiting until it's usable again, and freeing disk:
 // when it runs low (freeDisk) and before each feature's run (cleanBeforeFeature).
 //
-// The owner lets the Mac sleep or unplugs the network now and then (2026-12-05), so `mm run` retries
+// The owner lets the Mac sleep or unplugs the network now and then (2026-12-05), so `rn2native run` retries
 // a step the machine failed only while the screen is unlocked, and on unlock: a locked screen (and a
 // sleeping Mac, which wakes locked) pauses the run instead of using up its retries. A Mac that stays
-// awake behind the lock screen (mm run's `caffeinate` keeps it up, and its simulators and emulator run
+// awake behind the lock screen (rn2native run's `caffeinate` keeps it up, and its simulators and emulator run
 // there) goes on after AWAKE_LOCKED_MINUTES: a night away from the keyboard doesn't hold the run.
 // Nothing here keeps the Mac awake.
 
@@ -89,7 +89,7 @@ export const freeGb = (path = ROOT): number | null => {
   return df.status === 0 && Number.isFinite(kb) ? kb / 1024 / 1024 : null;
 };
 
-/** Below this many GB free (.rn2native/config.json's min_free_disk_gb, which mm doctor checks too), a retry first removes what mm's runs leave behind. */
+/** Below this many GB free (.rn2native/config.json's min_free_disk_gb, which rn2native doctor checks too), a retry first removes what rn2native's runs leave behind. */
 const lowDiskGb = () => config().min_free_disk_gb ?? 20;
 
 /** Removes the entries of `dir` matching `match` that nothing has changed for `maxAgeMs`. */
@@ -111,8 +111,8 @@ const pruneOld = (dir: string, match: (name: string) => boolean, maxAgeMs: numbe
 };
 
 /**
- * Frees disk when it runs low, from what mm's runs leave behind: Maestro's debug output older than two
- * days (~/.maestro/tests; mm keeps what it needs in evidence/, and the output records the test
+ * Frees disk when it runs low, from what rn2native's runs leave behind: Maestro's debug output older than two
+ * days (~/.maestro/tests; rn2native keeps what it needs in evidence/, and the output records the test
  * account), RN's bin scripts' `mm-pull-*` older than an hour, and idle scratch directories
  * (sweepScratchTmp). What it removed, and the GB free after.
  */
@@ -131,19 +131,19 @@ const MAESTRO_IN_USE_MS = 10 * 60_000;
 export type CleanupDeps = {
   /** Maestro's debug output (~/.maestro/tests). */
   maestro: string;
-  /** mm ci's detached worktree (.worktrees/ci, ci.ts), or null when there is none. */
+  /** rn2native ci's detached worktree (.worktrees/ci, ci.ts), or null when there is none. */
   ciWorktree: string | null;
   /** The commit the CI worktree is at, or null when unreadable. */
   ciHead: () => string | null;
   /** Whether `commit` is in `ref`'s history (`git merge-base --is-ancestor`); false when `ref` doesn't exist. */
   inHistory: (commit: string, ref: string) => boolean;
-  /** Removes the CI worktree under mm ci's lock; false, leaving it, while an mm ci holds the lock. */
+  /** Removes the CI worktree under rn2native ci's lock; false, leaving it, while an rn2native ci holds the lock. */
   removeCi: () => boolean;
   now?: () => number;
 };
 
 /**
- * Whether mm ci's worktree holds a build of `feature`'s branch: its HEAD is one of the branch's own
+ * Whether rn2native ci's worktree holds a build of `feature`'s branch: its HEAD is one of the branch's own
  * commits (on the branch, not on main). Only then does its incremental build output help this run;
  * after another feature, its build is of a tree this branch has moved past.
  */
@@ -151,10 +151,10 @@ export const ciUsefulFor = (feature: string, head: string | null, inHistory: Cle
   head !== null && inHistory(head, branchFor(feature)) && !inHistory(head, "origin/main");
 
 /**
- * Before each feature's run (mm run, not its lanes): removes Maestro's debug output (mm keeps what it
+ * Before each feature's run (rn2native run, not its lanes): removes Maestro's debug output (rn2native keeps what it
  * needs in evidence/, and the output records the test account) but what a running Maestro may still
- * be writing, and mm ci's worktree unless it holds a build of this feature's branch (ciUsefulFor) or
- * an mm ci is using it.
+ * be writing, and rn2native ci's worktree unless it holds a build of this feature's branch (ciUsefulFor) or
+ * an rn2native ci is using it.
  */
 export const cleanBeforeFeature = (feature: string, deps: CleanupDeps = liveCleanupDeps()): { maestro: number; ci: "removed" | "kept" | "busy" | "absent" } => {
   const maestro = pruneOld(deps.maestro, () => true, MAESTRO_IN_USE_MS, deps.now?.() ?? Date.now());

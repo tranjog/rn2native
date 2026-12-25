@@ -1,5 +1,5 @@
 ---
-name: mm-device
+name: port-device
 description: Prepare, run and recover iOS simulators and Android emulators through the project CLI. Use to boot a device, build, install, seed, launch, run Maestro flows, capture state, or handle device and infrastructure failures.
 ---
 Always pass an explicit device ID. Use only `rn2native`.
@@ -20,7 +20,7 @@ Use `--transition over-top` for upgrade continuity. Use `fresh` only when the ta
 
 `app sign-in` returns `BLOCKED no-test-account` when the account isn't configured; stop and report it. Never sign in any other account.
 
-For `--app rn`, steps 3 and 4 are `rn2native app build --platform <p> --app rn --variant e2e` and `rn2native app install --device <id> --app rn --transition fresh`: `mm` builds the RN reference from its checkout, or reuses that checkout's current build. A device holding an app `mm` didn't install needs `--replace`, only when the task says so. Use the device the task names for it, or the platform's `rn_reference_devices` entry in `.rn2native/config.json`.
+For `--app rn`, steps 3 and 4 are `rn2native app build --platform <p> --app rn --variant e2e` and `rn2native app install --device <id> --app rn --transition fresh`: `rn2native` builds the RN reference from its checkout, or reuses that checkout's current build. A device holding an app `rn2native` didn't install needs `--replace`, only when the task says so. Use the device the task names for it, or the platform's `rn_reference_devices` entry in `.rn2native/config.json`.
 
 To inspect: `rn2native device hierarchy --device <id>`, `rn2native device screenshot --device <id> --name <name>`, `rn2native device logs --device <id> --since <iso>`, `rn2native probe pull --device <id> --app <rn|native>`.
 
@@ -39,7 +39,7 @@ To inspect: `rn2native device hierarchy --device <id>`, `rn2native device screen
 | `app-unbuilt` | Run the `app build` it names (native, or RN on Android), then install again. For RN on iOS, stop and report it |
 | `rn-checkout-missing`, `rn-checkout-mismatch`, `rn-checkout-dirty` | Stop and report it: the RN checkout is the owner's |
 | `app-mismatch` | Install the app the task needs with `app install`, then rerun |
-| `unknown-app` | The device holds an app `mm` didn't install, possibly the RN reference build. Use another device; never pass `--replace` unless the task says so |
+| `unknown-app` | The device holds an app `rn2native` didn't install, possibly the RN reference build. Use another device; never pass `--replace` unless the task says so |
 | `lock-not-held` | The lock belongs to another run; leave it |
 
 Escalate with `rn2native escalate <run_id> --reason infra --note "<one line, at most 300 characters>"`, using the calling workflow's `run_id`, then stop. Do not uninstall or clear app data to recover.

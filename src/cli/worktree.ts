@@ -12,7 +12,7 @@ import { configFile } from "../home.ts";
 
 const git = (cwd: string, ...args: string[]) => run("git", args, { cwd, timeoutMinutes: 5 });
 
-/** The main checkout, even when mm runs inside a worktree. */
+/** The main checkout, even when rn2native runs inside a worktree. */
 export const mainRoot = (root = ROOT) => {
   const common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.trim();
   return common ? dirname(common) : root;
@@ -64,7 +64,7 @@ export const ensureWorktree = (feature: string, root = ROOT): { path: string; cr
 /**
  * Git-ignored files a worktree shares with the main checkout, as links: the tooling's dependencies
  * and the injected build values, without which a worktree's app builds lack Adapty and signed-out
- * requests (#40). The secrets link is made even before `mm config secrets` writes the file.
+ * requests (#40). The secrets link is made even before `rn2native config secrets` writes the file.
  */
 export const SHARED = ["ios/Config/Secrets.xcconfig"];
 
@@ -94,7 +94,7 @@ export const agentExcludes = (root = ROOT) =>
     .filter((line) => line && !line.startsWith("#"));
 
 /** The export's record of the commit it was made from. Git ignores it: reference/rn is a submodule path. */
-export const EXPORT_MARK = ".mm-export";
+export const EXPORT_MARK = ".rn2native-export";
 
 const pinnedReference = (main: string) => {
   const pinned = git(main, "ls-tree", "HEAD", "reference/rn").stdout.split(/\s+/)[2];
