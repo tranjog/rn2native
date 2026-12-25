@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { rnSources } from "../generators/sources.ts";
 import { type Result, Stop, UsageError, result } from "./result.ts";
 import { ROOT } from "./util.ts";
 
@@ -91,11 +92,13 @@ export const xcconfigValue = (value: string) => value.replaceAll("/", "$()/");
 
 /** rn2native config secrets: the RN reference's public values into Secrets.xcconfig and gradle.properties. */
 export const configSecrets = (env = process.env, root = ROOT): Result => {
-  const { rn_values: file } = secretsSettings(join(root, ".rn2native/config.json"));
+  const config = join(root, ".rn2native/config.json");
+  // The RN app's config file, unless "secrets.rn_values" names another.
+  const file = secretsSettings(config).rn_values ?? rnSources(join(root, "reference/rn"), config).config?.file;
   if (!file)
     throw new Stop("BLOCKED", {
       id: "rn-values-unset",
-      message: '.rn2native/config.json has no "secrets.rn_values" (the RN app\'s JSON file of public config values): set it, or set each key yourself (docs/configuration.md)',
+      message: '.rn2native/config.json names no RN config file ("rn_sources.config.file" or "secrets.rn_values"): set one, or set each key yourself (docs/configuration.md)',
     });
   const source = join(root, "reference/rn", file);
   if (!existsSync(source)) throw new Stop("BLOCKED", { id: "reference-missing", message: `reference/rn/${file} doesn't exist: git submodule update --init reference/rn, or fix "secrets.rn_values"` });

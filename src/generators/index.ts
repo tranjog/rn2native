@@ -1,6 +1,6 @@
 // Generates the parts of shared/ that the RN repo doesn't export.
 //
-//   node src/generators/index.ts [--check] [tokens|config|assets|strings ...]
+//   node src/generators/index.ts [--check] [tokens|config|constants|assets|strings ...]
 //
 // --check writes nothing and exits 1 if any committed output is stale.
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -8,11 +8,12 @@ import { dirname, join, relative } from "node:path";
 
 import { assets } from "./assets.ts";
 import { config } from "./config.ts";
+import { constants } from "./constants.ts";
 import { type Generator, ROOT } from "./lib.ts";
 import { strings } from "./strings.ts";
 import { tokens } from "./tokens.ts";
 
-const ALL: Record<string, Generator> = { assets, config, strings, tokens };
+const ALL: Record<string, Generator> = { assets, config, constants, strings, tokens };
 
 const args = process.argv.slice(2);
 const check = args.includes("--check");

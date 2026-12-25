@@ -1,12 +1,17 @@
-// shared/design/tokens.json, from app/theme. RN defines colors, font roles and one breakpoint;
-// spacing and radii are inline in its styles, so they have no tokens to export.
+// shared/design/tokens.json, from the RN app's theme modules (rn_sources.theme): its colors, font
+// roles and sizing, each module exporting a value under its own name.
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { type Generator, type Output, REF, json } from "./lib.ts";
+import { rnSources } from "./sources.ts";
 
-const load = async (name: string) =>
-  import(pathToFileURL(join(REF, "app/theme", `${name}.ts`)).href);
+const load = async (name: string) => {
+  const { dir } = rnSources(REF).theme;
+  const module = (await import(pathToFileURL(join(REF, dir, `${name}.ts`)).href)) as Record<string, unknown>;
+  if (!(name in module)) throw new Error(`${dir}/${name}.ts doesn't export "${name}" (rn_sources.theme)`);
+  return module[name];
+};
 
 const parseColor = (value: string) => {
   const hex = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(value);
@@ -25,11 +30,8 @@ const parseColor = (value: string) => {
 export const tokens: Generator = {
   dir: "design",
   generate: async (): Promise<Output> => {
-    const [{ color }, { typography }, { sizing }] = await Promise.all([
-      load("color"),
-      load("typography"),
-      load("sizing"),
-    ]);
+    const { theme } = rnSources(REF);
+    const [color, typography, sizing] = await Promise.all([load(theme.colors), load(theme.fonts), load(theme.sizing)]);
     const colors = Object.fromEntries(
       Object.entries(color as Record<string, string>).map(([name, value]) => [
         name,

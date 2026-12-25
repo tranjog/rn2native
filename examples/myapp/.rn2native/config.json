@@ -12,9 +12,35 @@
       "namespace": "com.example.myapp"
     }
   },
+  "rn_sources": {
+    "source_dirs": [
+      "src"
+    ],
+    "strings": {
+      "exclude": [
+        "src/theme/",
+        "src/constants/testIds"
+      ]
+    },
+    "constants": [
+      {
+        "module": "src/constants/tips.ts",
+        "export": "tips",
+        "out": "tips.json"
+      }
+    ],
+    "config": {
+      "file": "src/config/config.json",
+      "public": [
+        "api_url"
+      ],
+      "injected": [
+        "payments_sdk_key"
+      ]
+    }
+  },
   "secrets": {
-    "prefix": "MYAPP",
-    "rn_values": "src/config/config.json"
+    "prefix": "MYAPP"
   },
   "data": {
     "api": "graphql",
