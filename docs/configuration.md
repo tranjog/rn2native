@@ -79,6 +79,11 @@ places; without `rn_values`, `rn2native config secrets` stops with `BLOCKED rn-v
 How the app talks to its backend: what `rn2native gen` generates, the module features depend on, and
 how traces name requests. See [data-layer.md](data-layer.md).
 
+## `rn_storage`: the RN app's key-value store
+
+MMKV or AsyncStorage, which instances, and where they live on each platform. It's detected from
+the RN app when left out. See [storage.md](storage.md).
+
 ## The RN app
 
 | Key | Meaning |

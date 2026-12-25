@@ -57,6 +57,7 @@ and PR template a project copies in.
 | `libexec/` | Helpers it dispatches to (`gen`, `lint`, `manifest`, `parity`, `scaffold`, `sync-reference`, `user-token`) |
 | `src/cli/` | Commands (one rn2native-result/1 object per run) |
 | `src/parity/` | Maestro runner, RN/native state and screen comparison, the parity manifest |
+| `src/storage/` | The RN app's MMKV or AsyncStorage store on a device: read, written and detected without the app ([docs/storage.md](docs/storage.md)) |
 | `src/generators/` | `shared/` → Swift and Kotlin (strings, tokens, assets, config, GraphQL) |
 | `src/scaffolder/`, `templates/` | Feature module scaffolding |
 | `src/linters/` | swift-format, SwiftLint, ktlint, Konsist, Android Lint, Periphery |

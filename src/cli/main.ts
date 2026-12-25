@@ -26,6 +26,7 @@ import { reference } from "./reference.ts";
 import { runCommand } from "./run.ts";
 import { configCommand } from "./secrets.ts";
 import { status } from "./status.ts";
+import { storage } from "./storage.ts";
 import { type Result, Stop, UsageError, exitCode, result } from "./result.ts";
 import { tests } from "./tests.ts";
 import { TOOL } from "../home.ts";
@@ -35,6 +36,7 @@ type Handler = (args: string[]) => Result;
 const COMMANDS: Record<string, Handler> = {
   doctor: () => doctor(),
   config: configCommand,
+  storage,
   agent: (args) => {
     if (args[0] !== "run") throw new UsageError("rn2native agent run --skill <name> [--role <role>] --prompt <text>");
     return agentRun(args.slice(1));
