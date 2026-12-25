@@ -9,7 +9,7 @@ import { ROOT, TOOL, configFile, pathWithTool } from "../home.ts";
 export { ROOT };
 
 export type Config = { no_progress_cycles: number; pr_wip_limit: number; agent_timeout_minutes: number; agent_stall_minutes?: number; build_timeout_minutes: number; min_free_disk_gb?: number; rn_checkout?: string;
-  /** Where `mm run` captures RN references itself: a simulator UDID and an emulator AVD. */
+  /** Where `rn2native run` captures RN references itself: a simulator UDID and an emulator AVD. */
   rn_reference_devices?: Partial<Record<"ios" | "android", string>>;
 };
 export const config = (): Config => JSON.parse(readFileSync(configFile("config.json"), "utf8"));
@@ -45,7 +45,7 @@ export type Run = { status: number | null; stdout: string; stderr: string; timed
 
 /**
  * Git's repository variables. A git hook exports them (in a linked worktree GIT_DIR is absolute), and
- * any git a child runs would then act on that repository whatever its cwd. mm always chooses the
+ * any git a child runs would then act on that repository whatever its cwd. rn2native always chooses the
  * repository by cwd, so children never inherit them.
  */
 const REPO_VARS = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY"];
@@ -79,7 +79,7 @@ export const run = (
 ): Run => {
   const started = Date.now();
   const timeout = (options.timeoutMinutes ?? config().build_timeout_minutes) * 60 * 1000;
-  // `gitIndex` is the one repository variable mm sets itself: a scratch index for snapshots.
+  // `gitIndex` is the one repository variable rn2native sets itself: a scratch index for snapshots.
   const base = withoutRepoVars(options.env ?? process.env);
   const env = { ...base, PATH: pathWithTool(base.PATH) };
   const [file, argv] = options.wallClock
@@ -140,7 +140,7 @@ export const writeArtifact = (path: string, content: string) => {
 // --- no_progress (TOOLING_CONTRACT §2) ----------------------------------------------------
 // true after `no_progress_cycles` consecutive repair cycles without a lower failures_total.
 
-const PROGRESS_DIR = join(ROOT, "evidence/.mm/progress");
+const PROGRESS_DIR = join(ROOT, "evidence/.rn2native/progress");
 
 export const noProgress = (history: number[], cycles: number): boolean => {
   if (history.length <= cycles) return false;

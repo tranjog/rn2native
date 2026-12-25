@@ -15,7 +15,7 @@ import { MAX_FAILURES, Stop, UsageError, result } from "./result.ts";
 import { noProgress, parseArgs } from "./util.ts";
 
 const agents: AgentsConfig = {
-  schema: "mm-agents/1",
+  schema: "rn2native-agents/1",
   harness: { command: ["pi", "--model", "{model}", "--skill", "{skill}", "--tools", "{tools}", "--print", "--", "{prompt}"] },
   tools: { write: "read,bash,edit,write", "read-only": "read,grep,find,ls" },
   roles: {
@@ -24,10 +24,10 @@ const agents: AgentsConfig = {
     unset: { model: "<model>", tools: "write" },
     vision: { transport: "openrouter-chat", model: "google/gemini-3.5-flash" },
   },
-  skills: { "mm-port": "worker", "mm-review": "reviewer", "mm-plan": "unset" },
+  skills: { "port-implement": "worker", "port-review": "reviewer", "port-plan": "unset" },
 };
 
-test("mm-result/1 caps failures at 20 and keeps the full count", () => {
+test("rn2native-result/1 caps failures at 20 and keeps the full count", () => {
   const failures = Array.from({ length: 25 }, (_, i) => ({ id: "x", message: String(i) }));
   const r = result("gate", "FAIL", failures, {}, { run_id: "r1", gate: "behavior", artifacts: "evidence/x" });
   assert.equal(r.failures.length, MAX_FAILURES);
@@ -57,10 +57,10 @@ test("options, flags and positionals parse; unknown options are usage errors", (
 });
 
 test("roles resolve from the skill, placeholders and unmapped skills are BLOCKED", () => {
-  const port = resolve(agents, "mm-port", undefined, "go");
+  const port = resolve(agents, "port-implement", undefined, "go");
   assert.deepEqual([port.role, port.model, port.provider, port.tools], ["worker", "openrouter/deepseek/deepseek-v4.1-flash", "openrouter", "read,bash,edit,write"]);
-  assert.ok(port.command.at(-1) === "go" && port.command.some((part) => part.endsWith("skills/mm-port")));
-  assert.equal(resolve(agents, "mm-port", "reviewer", "go").tools, "read,grep,find,ls", "--role overrides the skill's role");
+  assert.ok(port.command.at(-1) === "go" && port.command.some((part) => part.endsWith("skills/port-implement")));
+  assert.equal(resolve(agents, "port-implement", "reviewer", "go").tools, "read,grep,find,ls", "--role overrides the skill's role");
   const blocked = (skill: string) => {
     try {
       resolve(agents, skill, undefined, "go");
@@ -69,9 +69,9 @@ test("roles resolve from the skill, placeholders and unmapped skills are BLOCKED
     }
     return "none";
   };
-  assert.equal(blocked("mm-plan"), "role-unset");
+  assert.equal(blocked("port-plan"), "role-unset");
   assert.equal(blocked("mm-unknown"), "skill-unmapped");
-  assert.throws(() => resolve(agents, "mm-port", "vision", "go"), UsageError);
+  assert.throws(() => resolve(agents, "port-implement", "vision", "go"), UsageError);
   assert.ok(isPlaceholder("") && isPlaceholder("<model>") && isPlaceholder("TODO") && !isPlaceholder("openrouter/x"));
 });
 
@@ -90,24 +90,24 @@ test("prompts with secrets are found before anything is sent", () => {
   assert.deepEqual(findSecrets("log in as someone@example.com", ["someone@example.com"]), ["test-account"]);
 });
 
-test("mm agent run starts the harness with the role's model and records the run", () => {
+test("rn2native agent run starts the harness with the role's model and records the run", () => {
   const dir = mkdtempSync(join(tmpdir(), "mm-agents-"));
   const config = join(dir, "agents.json");
   // A stand-in harness: prints its arguments instead of calling a model.
   writeFileSync(config, JSON.stringify({ ...agents, harness: { command: ["echo", "{model}", "{tools}", "/skill:{name} {prompt}"] } }));
-  process.env.MM_AGENTS_CONFIG = config;
+  process.env.RN2NATIVE_AGENTS_CONFIG = config;
   try {
-    const ok = agentRun(["--skill", "mm-review", "--prompt", "review the packet"]);
+    const ok = agentRun(["--skill", "port-review", "--prompt", "review the packet"]);
     assert.equal(ok.status, "PASS");
-    assert.equal(ok.data.output, "openrouter/z-ai/glm-5.3-flash read,grep,find,ls /skill:mm-review review the packet", "the skill is invoked by name, not left to the model");
+    assert.equal(ok.data.output, "openrouter/z-ai/glm-5.3-flash read,grep,find,ls /skill:port-review review the packet", "the skill is invoked by name, not left to the model");
     assert.deepEqual([ok.data.role, ok.data.provider], ["reviewer", "openrouter"]);
     assert.ok(ok.artifacts?.startsWith("evidence/agent/"));
-    assert.throws(() => agentRun(["--skill", "mm-review", "--prompt", "password=hunter22"]), (e) => e instanceof Stop && e.failure.id === "redaction");
+    assert.throws(() => agentRun(["--skill", "port-review", "--prompt", "password=hunter22"]), (e) => e instanceof Stop && e.failure.id === "redaction");
     writeFileSync(config, JSON.stringify({ ...agents, harness: { command: ["mm-no-such-harness", "{prompt}"] } }));
-    const missing = agentRun(["--skill", "mm-review", "--prompt", "x"]);
+    const missing = agentRun(["--skill", "port-review", "--prompt", "x"]);
     assert.deepEqual([missing.status, missing.failures[0].id], ["INFRA", "harness-missing"]);
   } finally {
-    delete process.env.MM_AGENTS_CONFIG;
+    delete process.env.RN2NATIVE_AGENTS_CONFIG;
   }
 });
 
@@ -171,10 +171,10 @@ test("reference capture takes a checkpoint or a manifest flow, and names what it
 });
 
 test("feature sync settles a registry conflict when one side already holds the other", () => {
-  const cases = "enum FeatureRegistry {\n    // mm-scaffold: routes\n        case \"todayIndex\":\n";
+  const cases = "enum FeatureRegistry {\n    // port-scaffold: routes\n        case \"todayIndex\":\n";
   // main: the import list in swift-format's order; the feature: that, plus its own import and case.
-  const main = `// mm-scaffold: imports\nimport Core\nimport SwiftUI\nimport TodayIndexFeature\n\n${cases}`;
-  const branch = `// mm-scaffold: imports\nimport AuthInitialiseFeature\nimport Core\nimport SwiftUI\nimport TodayIndexFeature\n\n${cases}        case "initialise":\n`;
+  const main = `// port-scaffold: imports\nimport Core\nimport SwiftUI\nimport TodayIndexFeature\n\n${cases}`;
+  const branch = `// port-scaffold: imports\nimport AuthInitialiseFeature\nimport Core\nimport SwiftUI\nimport TodayIndexFeature\n\n${cases}        case "initialise":\n`;
   assert.equal(settleRegistry(branch, main), branch);
   assert.equal(settleRegistry(main, branch), branch);
   // Each side added a feature the other lacks: not settled here.
@@ -184,23 +184,23 @@ test("feature sync settles a registry conflict when one side already holds the o
 
 test("feature sync settles a registry conflict when each side only added features to the base", () => {
   const swift = (imports: string, cases: string) =>
-    `${imports}\n\nenum FeatureRegistry {\n        switch route.name {\n        // mm-scaffold: routes\n${cases}        case "todayIndex":\n            return AnyView(TodayIndexView(environment: environment))\n        default:\n            return nil\n        }\n}\n`;
+    `${imports}\n\nenum FeatureRegistry {\n        switch route.name {\n        // port-scaffold: routes\n${cases}        case "todayIndex":\n            return AnyView(TodayIndexView(environment: environment))\n        default:\n            return nil\n        }\n}\n`;
   const view = (route: string, name: string) => `        case "${route}":\n            return AnyView(${name}View(environment: environment))\n`;
   // The base's scaffold form; the branch added login, main reordered the imports and added menuIndex.
-  const base = swift("import Core\nimport SwiftUI\n// mm-scaffold: imports\nimport TodayIndexFeature", "");
-  const branch = swift("import Core\nimport SwiftUI\n// mm-scaffold: imports\nimport AuthLoginFeature\nimport TodayIndexFeature", view("login", "AuthLogin"));
-  const main = swift("// mm-scaffold: imports\nimport Core\nimport MenuIndexFeature\nimport SwiftUI\nimport TodayIndexFeature", view("menuIndex", "MenuIndex"));
+  const base = swift("import Core\nimport SwiftUI\n// port-scaffold: imports\nimport TodayIndexFeature", "");
+  const branch = swift("import Core\nimport SwiftUI\n// port-scaffold: imports\nimport AuthLoginFeature\nimport TodayIndexFeature", view("login", "AuthLogin"));
+  const main = swift("// port-scaffold: imports\nimport Core\nimport MenuIndexFeature\nimport SwiftUI\nimport TodayIndexFeature", view("menuIndex", "MenuIndex"));
   assert.equal(settleRegistry(branch, main), null);
   assert.equal(
     settleRegistry(branch, main, base, "ios"),
-    swift("// mm-scaffold: imports\nimport AuthLoginFeature\nimport Core\nimport MenuIndexFeature\nimport SwiftUI\nimport TodayIndexFeature", view("login", "AuthLogin") + view("menuIndex", "MenuIndex")),
+    swift("// port-scaffold: imports\nimport AuthLoginFeature\nimport Core\nimport MenuIndexFeature\nimport SwiftUI\nimport TodayIndexFeature", view("login", "AuthLogin") + view("menuIndex", "MenuIndex")),
   );
   // A route main already draws, or a branch change beyond imports and cases: not settled.
-  assert.equal(settleRegistry(branch, swift("// mm-scaffold: imports\nimport Core\nimport SwiftUI\nimport TodayIndexFeature\nimport WelcomeFeature", view("login", "Welcome")), base, "ios"), null);
+  assert.equal(settleRegistry(branch, swift("// port-scaffold: imports\nimport Core\nimport SwiftUI\nimport TodayIndexFeature\nimport WelcomeFeature", view("login", "Welcome")), base, "ios"), null);
   assert.equal(settleRegistry(branch.replace("return nil", "return AnyView(EmptyView())"), main, base, "ios"), null);
 
   const kotlin = (imports: string, cases: string) =>
-    `package shell\n\n${imports}\n// mm-scaffold: imports\n\nobject FeatureRegistry {\n        when (route.name) {\n            // mm-scaffold: routes\n${cases}            "todayIndex" -> { environment -> TodayIndexRoute(environment) }\n\n            else -> null\n        }\n}\n`;
+    `package shell\n\n${imports}\n// port-scaffold: imports\n\nobject FeatureRegistry {\n        when (route.name) {\n            // port-scaffold: routes\n${cases}            "todayIndex" -> { environment -> TodayIndexRoute(environment) }\n\n            else -> null\n        }\n}\n`;
   const branchOf = (route: string, name: string) => `            "${route}" -> { environment -> ${name}Route(environment) }\n\n`;
   const androidBase = kotlin("import f.todayindex.TodayIndexRoute", "");
   const androidBranch = kotlin("import f.authlogin.AuthLoginRoute\nimport f.todayindex.TodayIndexRoute", branchOf("login", "AuthLogin"));
@@ -224,7 +224,7 @@ test("feature sync's conflict names every file, the ones it never settles first"
 
 test("feature sync settles Package.swift when the branch only added feature names", () => {
   const pkg = (names: string[], tail = "") =>
-    `let features: [String] = [\n    // mm-scaffold: features\n${names.map((name) => `    "${name}",\n`).join("")}]\n${tail}`;
+    `let features: [String] = [\n    // port-scaffold: features\n${names.map((name) => `    "${name}",\n`).join("")}]\n${tail}`;
   const base = pkg(["TodayIndex"]);
   assert.equal(settlePackage(pkg(["AuthLogin", "TodayIndex"]), pkg(["AuthInitialise", "MenuIndex", "TodayIndex"]), base), pkg(["AuthInitialise", "AuthLogin", "MenuIndex", "TodayIndex"]));
   // The branch changed more than the list, dropped a name, or there's no base: not settled.
@@ -236,17 +236,17 @@ test("feature sync settles Package.swift when the branch only added feature name
 test("--help prints the contract's signatures and runs nothing", () => {
   const contract = [
     "| Command | Does |",
-    '| `mm escalate <run-id> --reason <code> --note "<one line>"` | Writes it. |',
-    "| `mm gate <scope> [--through <gate>]` | Gates. |",
-    "| `mm gate-other` | Not gate. |",
-    "| `mm run <feature> [--platform ios\\|android]` | Runs. |",
+    '| `rn2native escalate <run-id> --reason <code> --note "<one line>"` | Writes it. |',
+    "| `rn2native gate <scope> [--through <gate>]` | Gates. |",
+    "| `rn2native gate-other` | Not gate. |",
+    "| `rn2native run <feature> [--platform ios\\|android]` | Runs. |",
   ].join("\n");
-  assert.deepEqual(usageFor(contract, "gate", undefined), ["mm gate <scope> [--through <gate>]"]);
-  assert.deepEqual(usageFor(contract, "run", "auth.login"), ["mm run <feature> [--platform ios|android]"]);
+  assert.deepEqual(usageFor(contract, "gate", undefined), ["rn2native gate <scope> [--through <gate>]"]);
+  assert.deepEqual(usageFor(contract, "run", "auth.login"), ["rn2native run <feature> [--platform ios|android]"]);
   assert.equal(usageFor(contract, "nope", undefined).length, 0);
   const help = main(["escalate", "--help"]);
   assert.equal(help.output.status, "PASS");
-  assert.match(String((help.output.data.usage as string[])[0]), /^mm escalate <run-id>/);
+  assert.match(String((help.output.data.usage as string[])[0]), /^rn2native escalate <run-id>/);
   assert.equal(main(["ci", "--help"]).output.status, "PASS");
 });
 

@@ -173,11 +173,11 @@ test("a feature main accepts on both platforms gets a follow-up PR", () => {
 
   const body = renderFollowUpBody(
     "today.index",
-    [{ sha: "1e68ce3", subject: "decision: 7 approved as proposed", trailers: ["MM-Decision: today.index/today.index-bug-1"] }],
+    [{ sha: "1e68ce3", subject: "decision: 7 approved as proposed", trailers: ["Port-Decision: today.index/today.index-bug-1"] }],
     "checks",
   );
   assert.match(body, /^Follow-up to `today.index`, which main already accepts/);
-  assert.match(body, /- `1e68ce3` decision: 7 approved as proposed\n {2}- `MM-Decision: today.index\/today.index-bug-1`/);
+  assert.match(body, /- `1e68ce3` decision: 7 approved as proposed\n {2}- `Port-Decision: today.index\/today.index-bug-1`/);
   assert.match(body, /## Checks\n\nchecks\n/);  assert.doesNotMatch(body, /Closes #/);
   // A repair from an issue closes it when the follow-up merges.
   assert.match(renderFollowUpBody("today.index", [], "checks", [213]), /merged, such as .*\n\nCloses #213\.\n\n## Commits/);

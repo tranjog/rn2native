@@ -35,7 +35,7 @@ test("waiting for the Mac: a sleeping Mac waits without using the unlocked budge
 });
 
 test("waiting for the Mac: awake behind the lock screen for ten minutes, it goes on", () => {
-  // Every pause takes its 30 seconds: the Mac is awake (mm run's caffeinate), only locked.
+  // Every pause takes its 30 seconds: the Mac is awake (rn2native run's caffeinate), only locked.
   let polls = 0;
   let clock = 0;
   const awakeLocked = { locked: () => true, reachable: () => true, pause: () => void (polls++, (clock += 30_000)), now: () => clock };
@@ -53,7 +53,7 @@ test("cleanup before a feature: Maestro output goes but what a running Maestro m
   const { mkdtempSync, mkdirSync, utimesSync, readdirSync } = await import("node:fs");
   const { join } = await import("node:path");
   const { tmpdir } = await import("node:os");
-  const maestro = mkdtempSync(join(tmpdir(), "mm-cleanup-"));
+  const maestro = mkdtempSync(join(tmpdir(), "rn2native-cleanup-"));
   const now = Date.now();
   for (const [name, ageMinutes] of [["old", 60 * 24], ["hour", 60], ["fresh", 2]] as const) {
     const dir = join(maestro, name);
@@ -84,7 +84,7 @@ test("cleanup before a feature: the CI worktree stays only while it holds a buil
   assert.equal(ciUsefulFor("assess.photo-add", "guide1", inHistory), false);
 });
 
-test("cleanup before a feature: the CI worktree stays while an mm ci is using it", () => {
+test("cleanup before a feature: the CI worktree stays while an rn2native ci is using it", () => {
   const out = cleanBeforeFeature("assess.guide", { maestro: "/nonexistent", ciWorktree: "/ci", ciHead: () => "intro1", inHistory: () => false, removeCi: () => false });
   assert.equal(out.ci, "busy");
 });

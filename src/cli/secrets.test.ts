@@ -33,7 +33,7 @@ test("a build without the injected values is BLOCKED, naming the keys and never 
   assert.deepEqual(injectedStatus("android", { root, env: { ...env, MM_ADAPTY_SDK_KEY: "k", MM_GRAPHQL_BEARER_TOKEN: "t" } }), { adapty_sdk_key: true, graphql_bearer_token: true }, "environment variables count on Android");
 });
 
-test("mm config secrets writes the RN values to both places, idempotently, without returning them", () => {
+test("rn2native config secrets writes the RN values to both places, idempotently, without returning them", () => {
   const { root, env } = checkout();
   mkdirSync(env.GRADLE_USER_HOME, { recursive: true });
   writeFileSync(join(env.GRADLE_USER_HOME, "gradle.properties"), "org.gradle.daemon=true\n");

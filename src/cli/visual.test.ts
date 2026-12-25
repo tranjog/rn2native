@@ -10,8 +10,8 @@ import { secretBoxes } from "../parity/screen.ts";
 
 const difference = (severity: string) => ({ region: "sign-in button", bbox_pct: [0.1, 0.7, 0.9, 0.8], severity, description: "narrower", fixable: true });
 
-test("an mm-vision/1 answer is validated", () => {
-  const ok = { schema: "mm-vision/1", verdict: "FAIL", differences: [difference("major")] };
+test("an rn2native-vision/1 answer is validated", () => {
+  const ok = { schema: "rn2native-vision/1", verdict: "FAIL", differences: [difference("major")] };
   assert.deepEqual(validateVerdict(extractVerdict(`Here it is:\n${JSON.stringify(ok)}\n`)).errors, []);
   assert.ok(validateVerdict(null).errors.length);
   assert.ok(validateVerdict({ verdict: "MAYBE", differences: [] }).errors.some((e) => e.includes("verdict")));
@@ -47,26 +47,26 @@ test("only elements holding an account secret are boxed; the root sets the coord
 
 test("attachments go after the harness's --, before the message", () => {
   const agents = {
-    schema: "mm-agents/1" as const,
+    schema: "rn2native-agents/1" as const,
     harness: { command: ["pi", "--model", "{model}", "--print", "--", "/skill:{name} {prompt}"] },
     tools: { "read-only": "read,grep,find,ls" },
     roles: { vision: { model: "openrouter/google/gemini-3.5-flash", tools: "read-only" } },
-    skills: { "mm-vision": "vision" },
+    skills: { "port-vision": "vision" },
   };
-  const { command } = resolve(agents, "mm-vision", undefined, "compare", undefined, ["/a/reference.png", "/a/candidate.png"]);
-  assert.deepEqual(command, ["pi", "--model", "openrouter/google/gemini-3.5-flash", "--print", "--", "@/a/reference.png", "@/a/candidate.png", "/skill:mm-vision compare"]);
+  const { command } = resolve(agents, "port-vision", undefined, "compare", undefined, ["/a/reference.png", "/a/candidate.png"]);
+  assert.deepEqual(command, ["pi", "--model", "openrouter/google/gemini-3.5-flash", "--print", "--", "@/a/reference.png", "@/a/candidate.png", "/skill:port-vision compare"]);
 });
 
 test("routes compare as the journey projects them: RN's navigation tree and native's screen name match", () => {
   const dir = (state: unknown) => {
-    const d = mkdtempSync(join(tmpdir(), "mm-visual-"));
+    const d = mkdtempSync(join(tmpdir(), "port-visual-"));
     writeFileSync(join(d, "state.json"), JSON.stringify(state));
     return d;
   };
   const rn = dir({ route: { current: "todayIndex", path: ["bottomStack", "todayStack", "todayIndex"], tree: [] } });
-  const native = dir({ schema: "mm-parity-state/1", route: "todayIndex" });
+  const native = dir({ schema: "rn2native-parity-state/1", route: "todayIndex" });
   assert.deepEqual(route(rn), route(native));
-  assert.notDeepEqual(route(rn), route(dir({ schema: "mm-parity-state/1", route: "menuIndex" })));
+  assert.notDeepEqual(route(rn), route(dir({ schema: "rn2native-parity-state/1", route: "menuIndex" })));
 });
 
 test("a verdict's cache key changes with the pixels, the prompt or the model, and is empty without a signature", () => {

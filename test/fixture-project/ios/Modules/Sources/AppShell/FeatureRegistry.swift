@@ -1,4 +1,4 @@
-// mm-scaffold: imports
+// port-scaffold: imports
 import Core
 import SwiftUI
 
@@ -9,7 +9,7 @@ enum FeatureRegistry {
     static func view(for route: AppRoute, environment: AppEnvironment) -> AnyView? {
         _ = environment
         switch route.name {
-        // mm-scaffold: routes
+        // port-scaffold: routes
         default:
             return nil
         }

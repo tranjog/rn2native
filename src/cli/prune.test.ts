@@ -18,8 +18,8 @@ test("prune lists old stamped evidence, and keeps references, tracked files and 
     mkdirSync(join(root, path, ".."), { recursive: true });
     writeFileSync(join(root, path), "x");
   };
-  put("evidence/agent/20261101T000000Z-mm-review/out.txt");
-  put("evidence/agent/20261119T000000Z-mm-review/out.txt");
+  put("evidence/agent/20261101T000000Z-port-review/out.txt");
+  put("evidence/agent/20261119T000000Z-port-review/out.txt");
   put("evidence/devices/sim/flows/20261101T000000Z-launch/video.mp4");
   put("evidence/devices/sim/20261101T000000Z-logs.txt");
   put("evidence/rn-reference/ios/20261101T000000Z-old/run.json");
@@ -29,11 +29,11 @@ test("prune lists old stamped evidence, and keeps references, tracked files and 
   const found = pruneCandidates(root, cutoff, ["evidence/f/cp/ios/20261101T000000Z-tracked/summary.md"], "see evidence/ci/20261101T000000Z-abc1234");
   assert.deepEqual(
     found.map((c) => c.path),
-    ["evidence/agent/20261101T000000Z-mm-review", "evidence/devices/sim/20261101T000000Z-logs.txt", "evidence/devices/sim/flows/20261101T000000Z-launch"],
+    ["evidence/agent/20261101T000000Z-port-review", "evidence/devices/sim/20261101T000000Z-logs.txt", "evidence/devices/sim/flows/20261101T000000Z-launch"],
   );
 });
 
 test("prune deletes only for the owner at a terminal", () => {
   assert.throws(() => prune(["--apply"], false), /owner runs it at a terminal/);
-  assert.throws(() => prune(["--older-than", "0"], false), /mm evidence prune/);
+  assert.throws(() => prune(["--older-than", "0"], false), /rn2native evidence prune/);
 });

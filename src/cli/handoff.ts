@@ -1,6 +1,6 @@
-// Skill handoffs (TOOLING_CONTRACT §2, `mm agent run`).
+// Skill handoffs (TOOLING_CONTRACT §2, `rn2native agent run`).
 //
-// `mm agent run` gives its worker MM_AGENT_RUN, the absolute path of the run's evidence folder.
+// `rn2native agent run` gives its worker RN2NATIVE_AGENT_RUN, the absolute path of the run's evidence folder.
 // Every rn2native command the worker runs appends its result to <that folder>/commands.jsonl
 // (main.ts). When the worker exits, the run's status comes from that log, not from the model's
 // exit code or its prose: a workflow skill has done its job only when its defining command passed.
@@ -11,15 +11,15 @@ import { join } from "node:path";
 import type { Failure, Result, Status } from "./result.ts";
 import { ROOT, run } from "./util.ts";
 
-export const HANDOFF_ENV = "MM_AGENT_RUN";
+export const HANDOFF_ENV = "RN2NATIVE_AGENT_RUN";
 
 /** The command whose PASS completes each workflow skill. Other skills (review, harvest, device,
  *  visual) are checked by the command that runs them, so `agent run` doesn't judge them. */
 export const DEFINING: Record<string, string[]> = {
-  "mm-plan": ["plan check"],
-  "mm-scaffold": ["scaffold verify"],
-  "mm-tests": ["tests lock"],
-  "mm-port": ["checkpoint commit", "pr open"],
+  "port-plan": ["plan check"],
+  "port-scaffold": ["scaffold verify"],
+  "port-tests": ["tests lock"],
+  "port-implement": ["checkpoint commit", "pr open"],
 };
 
 /** One logged command: its result without the bulk (logs, outputs), so the log stays small. */
@@ -65,9 +65,9 @@ export const readLog = (dir: string): LoggedCommand[] => {
     });
 };
 
-/** mm-handoff/1: what a skill run left for the next step. */
+/** rn2native-handoff/1: what a skill run left for the next step. */
 export type Handoff = {
-  schema: "mm-handoff/1";
+  schema: "rn2native-handoff/1";
   skill: string;
   status: Status;
   command: string | null;
@@ -80,7 +80,7 @@ export type Handoff = {
 export type Judgement = { status: Status; failures: Failure[]; handoff: Handoff };
 
 const handoffOf = (skill: string, status: Status, entry: LoggedCommand | undefined, commands: number): Handoff => ({
-  schema: "mm-handoff/1",
+  schema: "rn2native-handoff/1",
   skill,
   status,
   command: entry?.command ?? null,

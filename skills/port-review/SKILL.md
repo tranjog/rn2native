@@ -1,5 +1,5 @@
 ---
-name: mm-review
+name: port-review
 description: Independently review a native checkpoint diff or the native tree from a review packet and return cited findings as JSON. Use when given a packet for an arch, parity or drift review.
 ---
 Input: path to `packet.json`
@@ -34,7 +34,7 @@ Read the packet, the files it names, and the source those files import or cite. 
 Your final message is only this JSON. Use `"findings": []` if there are none.
 
 ```json
-{ "schema": "mm-review/1", "findings": [{
+{ "schema": "rn2native-review/1", "findings": [{
   "severity": "blocker|major|minor",
   "rule": null,
   "rn_ref": null,

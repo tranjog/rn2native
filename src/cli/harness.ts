@@ -1,4 +1,4 @@
-// mm harness mutate --gate visual [--platform ios|android] [--screens <n>] [--repeat <k>] [--mutations <a,b>]
+// rn2native harness mutate --gate visual [--platform ios|android] [--screens <n>] [--repeat <k>] [--mutations <a,b>]
 //
 // Calibrates the visual gate (PARITY_EVALUATION §6, mutation seeding): RN reference screens, each
 // paired with a copy carrying one seeded change, go through the gate's own review (askVision, the
@@ -164,11 +164,11 @@ const visualMutate = (options: Record<string, string>, root: string): Result => 
   const repeat = Number(options.repeat ?? 1);
   const mutations = (options.mutations?.split(",") ?? [...MUTATIONS]) as Mutation[];
   if (!Number.isInteger(count) || count < 1 || !Number.isInteger(repeat) || repeat < 1 || mutations.some((m) => !MUTATIONS.includes(m)))
-    throw new UsageError(`mm harness mutate --gate visual [--platform ios|android] [--screens <n>] [--repeat <k>] [--mutations ${MUTATIONS.join(",")}]`);
+    throw new UsageError(`rn2native harness mutate --gate visual [--platform ios|android] [--screens <n>] [--repeat <k>] [--mutations ${MUTATIONS.join(",")}]`);
   const config = loadVisualConfig();
   const screens = referenceScreens(root, platform).slice(0, count);
   if (!screens.length)
-    return result("harness mutate", "BLOCKED", [{ id: "no-screens", message: `no RN reference screen on ${platform} has screen.png and a mask: retake captures (mm run does it before port steps)` }]);
+    return result("harness mutate", "BLOCKED", [{ id: "no-screens", message: `no RN reference screen on ${platform} has screen.png and a mask: retake captures (rn2native run does it before port steps)` }]);
   const out = join("evidence/harness", `${stamp()}-visual-${platform}`);
   const band = config.mask[platform] ?? { top: 0, bottom: 0 };
   const rows: Row[] = [];
@@ -208,15 +208,15 @@ const visualMutate = (options: Record<string, string>, root: string): Result => 
       }
   }
   const summary = summarize(rows);
-  writeArtifact(join(root, out, "report.json"), JSON.stringify({ schema: "mm-harness-visual/1", platform, model: loadAgents().roles.vision?.model ?? null, screens: screens.length, repeat, summary, rows }, null, 2));
+  writeArtifact(join(root, out, "report.json"), JSON.stringify({ schema: "rn2native-harness-visual/1", platform, model: loadAgents().roles.vision?.model ?? null, screens: screens.length, repeat, summary, rows }, null, 2));
   return result("harness mutate", "PASS", [], { gate: "visual", platform, screens: screens.length, repeat, summary, report: join(out, "report.json") }, { artifacts: out });
 };
 
 export const harness = (args: string[], root = ROOT): Result => {
   const [sub, ...rest] = args;
   const { options } = parseArgs(rest, ["gate", "platform", "screens", "repeat", "mutations"]);
-  if (sub !== "mutate" || !options.gate) throw new UsageError("mm harness mutate --gate visual [--platform ios|android] [--screens <n>] [--repeat <k>] [--mutations <a,b>]");
+  if (sub !== "mutate" || !options.gate) throw new UsageError("rn2native harness mutate --gate visual [--platform ios|android] [--screens <n>] [--repeat <k>] [--mutations <a,b>]");
   if (options.gate !== "visual")
-    return result("harness mutate", "BLOCKED", [{ id: "not-implemented", message: `mm harness mutate --gate ${options.gate} isn't built: the state, trace and persisted-state comparators run through src/parity/mutate.ts` }]);
+    return result("harness mutate", "BLOCKED", [{ id: "not-implemented", message: `rn2native harness mutate --gate ${options.gate} isn't built: the state, trace and persisted-state comparators run through src/parity/mutate.ts` }]);
   return visualMutate(options, root);
 };

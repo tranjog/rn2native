@@ -80,7 +80,7 @@ test("runs compare checkpoint by checkpoint", () => {
   writeFileSync(join(c, "02-MenuIndex", "trace.jsonl"), `${JSON.stringify({ operationName: "Flow", operationType: "query", route: "bottomStack", variables: {} })}\n`);
   assert.deepEqual(compareRuns(a, c, "route-trace").map((f) => f.id), ["trace-diff"]);
   // Nor is persisted storage compared then.
-  writeFileSync(join(a, "persisted.json"), JSON.stringify({ schema: "mm-parity-persisted/1", users: {} }));
+  writeFileSync(join(a, "persisted.json"), JSON.stringify({ schema: "rn2native-parity-persisted/1", users: {} }));
   assert.equal(compareRuns(a, b, "route-trace").length, 0);
   assert.equal(compareRuns(a, b)[0].id, "persisted-missing");
   // A capture on a screen another feature hasn't ported holds that screen's mount work: route and
@@ -88,7 +88,7 @@ test("runs compare checkpoint by checkpoint", () => {
   const intro = (accessLevel: string) => ({ ...state(accessLevel), route: { current: "flowIntro" } });
   const f = run("f", [["TodayIndex", state("activeSubscriber")], ["end", intro("activeSubscriber")]]);
   const g = run("g", [["TodayIndex", state("activeSubscriber")], ["end", intro("noPurchase")]]);
-  writeFileSync(join(f, "persisted.json"), JSON.stringify({ schema: "mm-parity-persisted/1", users: {} }));
+  writeFileSync(join(f, "persisted.json"), JSON.stringify({ schema: "rn2native-parity-persisted/1", users: {} }));
   // Compared in full, the end's state differs and g has no persisted storage.
   assert.deepEqual(compareRuns(f, g).map((x) => x.id), ["state-diff", "persisted-missing"]);
   assert.deepEqual(compareRuns(f, g, "full", [], [], ["FlowIntro"]), []);
@@ -157,7 +157,7 @@ test("a reference/rn checkout behind the pinned commit is stale; the pinned one 
   assert.equal(staleReference(root), null);
   git(rn, "checkout", "-q", old);
   assert.match(staleReference(root) ?? "", /not the pinned .*git submodule update reference\/rn/);
-  writeFileSync(join(rn, ".mm-export"), `${pinned}\n`);
+  writeFileSync(join(rn, ".rn2native-export"), `${pinned}\n`);
   assert.equal(staleReference(root), null);
 });
 

@@ -41,7 +41,7 @@ export const config: Generator = {
       if (PUBLIC.has(key)) values[key] = value;
       else if (!INJECTED.has(key)) throw new Error(`Unclassified config key: ${key}`);
     }
-    const output = json({ format: "mm-config/1", injected: [...INJECTED], values });
+    const output = json({ format: "rn2native-config/1", injected: [...INJECTED], values });
     for (const key of INJECTED) {
       const secret = source[key];
       if (typeof secret === "string" && secret && output.includes(secret)) {

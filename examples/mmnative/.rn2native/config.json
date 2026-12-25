@@ -1,5 +1,5 @@
 {
-  "schema": "mm-config/1",
+  "schema": "rn2native-config/1",
   "no_progress_cycles": 2,
   "pr_wip_limit": 2,
   "agent_timeout_minutes": 90,

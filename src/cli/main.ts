@@ -1,5 +1,5 @@
 // rn2native: the single entry point for agents and people (docs/TOOLING_CONTRACT.md).
-// Prints exactly one mm-result/1 object on stdout and exits with its status code.
+// Prints exactly one rn2native-result/1 object on stdout and exits with its status code.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -35,7 +35,7 @@ const COMMANDS: Record<string, Handler> = {
   doctor: () => doctor(),
   config: configCommand,
   agent: (args) => {
-    if (args[0] !== "run") throw new UsageError("mm agent run --skill <name> [--role <role>] --prompt <text>");
+    if (args[0] !== "run") throw new UsageError("rn2native agent run --skill <name> [--role <role>] --prompt <text>");
     return agentRun(args.slice(1));
   },
   scaffold,
@@ -59,7 +59,7 @@ const COMMANDS: Record<string, Handler> = {
   run: runCommand,
   harness: (args) => harness(args),
   visual: (args) => {
-    if (args[0] !== "run") throw new UsageError("mm visual run <feature> <checkpoint> <ios|android>");
+    if (args[0] !== "run") throw new UsageError("rn2native visual run <feature> <checkpoint> <ios|android>");
     return visualRun(args.slice(1));
   },
 };
@@ -68,29 +68,29 @@ const COMMANDS: Record<string, Handler> = {
 const PLANNED = ["upgrade", "nightly"];
 
 /**
- * The contract's signatures for `mm <name> [<sub>]`, from TOOLING_CONTRACT.md's command table, for
+ * The contract's signatures for `rn2native <name> [<sub>]`, from TOOLING_CONTRACT.md's command table, for
  * `--help`. Read from the doc rather than running the command, which some run with no arguments.
  */
 export const usageFor = (contract: string, name: string | undefined, sub: string | undefined): string[] => {
   const rows = contract.split("\n").flatMap((line) => {
-    const m = /^\| `(mm [^`]+)`/.exec(line);
+    const m = /^\| `(rn2native [^`]+)`/.exec(line);
     return m ? [m[1].replace(/\\\|/g, "|")] : [];
   });
   const of = (prefix: string) => rows.filter((row) => row === prefix || row.startsWith(`${prefix} `));
   if (!name) return rows;
-  const exact = sub ? of(`mm ${name} ${sub}`) : [];
-  return exact.length ? exact : of(`mm ${name}`);
+  const exact = sub ? of(`rn2native ${name} ${sub}`) : [];
+  return exact.length ? exact : of(`rn2native ${name}`);
 };
 
 export const main = (argv: string[]): { output: Result; exit: number } => {
   const [name, ...args] = argv;
-  const command = [name, args[0]].filter((part) => part && !part.startsWith("-")).join(" ") || "mm";
+  const command = [name, args[0]].filter((part) => part && !part.startsWith("-")).join(" ") || "rn2native";
   if (argv.includes("--help") || argv.includes("-h")) {
     const sub = args.find((a) => !a.startsWith("-"));
     const usage = usageFor(readFileSync(join(TOOL, "docs/TOOLING_CONTRACT.md"), "utf8"), name?.startsWith("-") ? undefined : name, sub);
     const output = usage.length
       ? result(command, "PASS", [], { usage, contract: "docs/TOOLING_CONTRACT.md" })
-      : result(command, "INVALID", [{ id: "usage", message: `no mm ${name} in docs/TOOLING_CONTRACT.md` }]);
+      : result(command, "INVALID", [{ id: "usage", message: `no rn2native ${name} in docs/TOOLING_CONTRACT.md` }]);
     return { output, exit: exitCode(output) };
   }
   try {
@@ -99,10 +99,10 @@ export const main = (argv: string[]): { output: Result; exit: number } => {
       return { output, exit: exitCode(output) };
     }
     if (name && PLANNED.includes(name)) {
-      const output = result(command, "BLOCKED", [{ id: "not-implemented", message: `mm ${name} isn't implemented yet (#6)` }]);
+      const output = result(command, "BLOCKED", [{ id: "not-implemented", message: `rn2native ${name} isn't implemented yet (#6)` }]);
       return { output, exit: exitCode(output) };
     }
-    throw new UsageError(`usage: mm <${Object.keys(COMMANDS).join("|")}> … (docs/TOOLING_CONTRACT.md)`);
+    throw new UsageError(`usage: rn2native <${Object.keys(COMMANDS).join("|")}> … (docs/TOOLING_CONTRACT.md)`);
   } catch (error) {
     if (error instanceof UsageError) return { output: result(command, "INVALID", [{ id: "usage", message: error.message }]), exit: 64 };
     if (error instanceof Stop) {
@@ -117,7 +117,7 @@ export const main = (argv: string[]): { output: Result; exit: number } => {
 
 if (import.meta.main) {
   const { output, exit } = main(process.argv.slice(2));
-  // Inside `mm agent run`, every command's result goes to the run's log (handoff.ts).
+  // Inside `rn2native agent run`, every command's result goes to the run's log (handoff.ts).
   logCommand(output);
   console.log(JSON.stringify(output, null, 2));
   process.exit(exit);

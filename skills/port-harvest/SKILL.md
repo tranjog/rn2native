@@ -1,5 +1,5 @@
 ---
-name: mm-harvest
+name: port-harvest
 description: Turn a merged PR's review comments into proposed edits to the standing rules (AGENTS.md files, architecture docs, architecture lint rules, skills). Use when rn2native pr harvest hands you a comments file.
 ---
 Input: the path to `comments.json` and the path to write `proposals.json`.
@@ -11,7 +11,7 @@ Input: the path to `comments.json` and the path to write `proposals.json`.
 5. Write `proposals.json`, accounting for every comment once:
 
    ```json
-   { "schema": "mm-harvest/1", "proposals": [
+   { "schema": "rn2native-harvest/1", "proposals": [
      { "comment": 123, "decision": "rule|no-rule", "files": ["AGENTS.md"], "summary": "one line: the rule, or why there is none" }
    ] }
    ```

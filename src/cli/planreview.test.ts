@@ -10,7 +10,7 @@ import { planReviewRound, reviewLines } from "./planreview.ts";
 import type { Finding } from "./review.ts";
 
 const root = () => {
-  const dir = mkdtempSync(join(tmpdir(), "mm-plan-review-"));
+  const dir = mkdtempSync(join(tmpdir(), "port-plan-review-"));
   mkdirSync(join(dir, "reference/rn/app"), { recursive: true });
   const code = Array.from({ length: 60 }, (_, i) => `line ${i + 1}`);
   code[51] = '  const day = format(date, "dd MMMM");';

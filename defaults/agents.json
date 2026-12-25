@@ -1,5 +1,5 @@
 {
-  "schema": "mm-agents/1",
+  "schema": "rn2native-agents/1",
   "harness": {
     "command": [
       "pi",
@@ -62,15 +62,15 @@
     }
   },
   "skills": {
-    "mm-plan": "reasoner",
-    "mm-tests": "reasoner",
-    "mm-port": "worker",
-    "mm-scaffold": "worker",
-    "mm-device": "worker",
-    "mm-visual": "worker",
-    "mm-review": "reviewer",
-    "mm-harvest": "reasoner",
-    "mm-vision": "vision",
-    "mm-panel": "panel-proposer"
+    "port-plan": "reasoner",
+    "port-tests": "reasoner",
+    "port-implement": "worker",
+    "port-scaffold": "worker",
+    "port-device": "worker",
+    "port-visual": "worker",
+    "port-review": "reviewer",
+    "port-harvest": "reasoner",
+    "port-vision": "vision",
+    "port-panel": "panel-proposer"
   }
 }

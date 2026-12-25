@@ -1,6 +1,6 @@
 // The test review (TOOLING_CONTRACT §6, #39): before a checkpoint's tests are locked, a read-only
 // reviewer checks them against the checkpoint's plan lines and the RN code they cite. Locked tests
-// are the spec and only the owner can change them (`mm tests relock`), so this is the last cheap
+// are the spec and only the owner can change them (`rn2native tests relock`), so this is the last cheap
 // moment to catch a missing, unsupported, weak or misleading test.
 //
 // `tests check` runs it once everything else passes. Findings from the first review fail the check
@@ -20,7 +20,7 @@ import type { Failure, Status } from "./result.ts";
 import { type Finding, extractReview, toFailure, validateReview } from "./review.ts";
 import { writeArtifact } from "./util.ts";
 
-/** What a test-review finding cites (mm-review `kind: tests`). */
+/** What a test-review finding cites (port-review `kind: tests`). */
 export const TEST_RULES: Record<string, string> = {
   "TEST-UNCOVERED": "a behavior or edge line of the checkpoint has no test",
   "TEST-UNSUPPORTED": "a test asserts something neither its plan line nor the cited RN code says",
@@ -70,7 +70,7 @@ export const reviewTests = (scope: Scope, dir: string, files: string[]): { statu
   let prompt = base;
   let errors: string[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const agent = agentRun(["--skill", "mm-review", "--role", "reviewer-high-risk", "--prompt", prompt], scope.root);
+    const agent = agentRun(["--skill", "port-review", "--role", "reviewer-high-risk", "--prompt", prompt], scope.root);
     if (agent.status !== "PASS") return { status: agent.status, findings: [], failures: agent.failures.map((f) => ({ ...f, message: `test review: ${f.message}` })) };
     const output = String(agent.data.output ?? "");
     const artifact = join(reviewDir, `output-${attempt}.txt`);
@@ -79,7 +79,7 @@ export const reviewTests = (scope: Scope, dir: string, files: string[]): { statu
     if (!checked.errors.length)
       return { status: "PASS", findings: checked.findings, failures: checked.findings.map((f) => ({ ...toFailure("tests", f, artifact), id: "test-finding" })) };
     errors = checked.errors;
-    prompt = `${base}\nYour previous answer was rejected: ${errors.join("; ")}. Answer again with only the mm-review/1 JSON.`;
+    prompt = `${base}\nYour previous answer was rejected: ${errors.join("; ")}. Answer again with only the rn2native-review/1 JSON.`;
   }
   return { status: "INVALID", findings: [], failures: [{ id: "reviewer-invalid", message: `test review: ${errors.join("; ")}`, artifact: reviewDir }] };
 };

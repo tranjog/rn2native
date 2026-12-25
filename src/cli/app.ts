@@ -1,7 +1,7 @@
-// mm app build|install|seed|launch (sign-in: signin.ts) and mm probe pull (TOOLING_CONTRACT §2).
+// rn2native app build|install|seed|launch (sign-in: signin.ts) and rn2native probe pull (TOOLING_CONTRACT §2).
 //
-// Native builds go to ios/build/mm/ and Android's own build directory; each build is recorded in
-// evidence/.mm/builds/ so `app install` knows what to put on the device. The RN reference's E2E
+// Native builds go to ios/build/rn2native/ and Android's own build directory; each build is recorded in
+// evidence/.rn2native/builds/ so `app install` knows what to put on the device. The RN reference's E2E
 // builds come from the RN checkout (`rn_checkout` in .rn2native/config.json) at the commit reference/rn
 // pins: its own build is reused when it's newer than that checkout, or made with
 // `E2E=1 ./gradlew :app:assembleE2e` (Android) or `E2E=1 xcodebuild` (iOS, its README's command).
@@ -26,7 +26,7 @@ type Variant = "e2e" | "release";
 type Build = { platform: string; app: App; variant: Variant; path: string; commit: string; built_at: string };
 
 const RN = "reference/rn";
-const buildFile = (platform: string, app: App, variant: Variant) => join(mainRoot(), "evidence/.mm/builds", `${platform}-${app}-${variant}.json`);
+const buildFile = (platform: string, app: App, variant: Variant) => join(mainRoot(), "evidence/.rn2native/builds", `${platform}-${app}-${variant}.json`);
 
 const appArg = (value: string | undefined): App => {
   if (value !== "rn" && value !== "native") throw new UsageError("--app must be rn or native");
@@ -40,11 +40,11 @@ const tail = (step: Run) => (step.missing ? "command not found" : step.timedOut 
 /** Where each native build puts the installable app. */
 export const nativeArtifact = (platform: string, variant: Variant) =>
   platform === "ios"
-    ? `ios/build/mm/${variant}/Build/Products/${variant === "e2e" ? "Debug" : "Release"}-iphonesimulator/MobilityManual.app`
+    ? `ios/build/rn2native/${variant}/Build/Products/${variant === "e2e" ? "Debug" : "Release"}-iphonesimulator/MobilityManual.app`
     : `android/app/build/outputs/apk/${variant === "e2e" ? "debug" : "release"}/app-${variant === "e2e" ? "debug" : "release-unsigned"}.apk`;
 
 /**
- * `root` is the checkout to build: the gates pass the feature's worktree, since `mm run` starts its
+ * `root` is the checkout to build: the gates pass the feature's worktree, since `rn2native run` starts its
  * agents from the main checkout, whose ROOT has none of the feature (#116).
  */
 export const build = (args: string[], root = ROOT): Result => {
@@ -63,12 +63,12 @@ export const build = (args: string[], root = ROOT): Result => {
   let failures: Failure[];
   if (platform === "ios") {
     // Xcode lists the synced folder's files before its build phases run, so files the "Sync shared
-    // assets" phase creates only reach the next build. Sync first, as `mm ci` does.
+    // assets" phase creates only reach the next build. Sync first, as `rn2native ci` does.
     const sync = run(tool("gen"), ["assets", "ios", "ios/Generated"], { cwd: root, timeoutMinutes: 5 });
     if (sync.status !== 0) throw new Stop("INFRA", { id: "asset-sync-failed", message: `rn2native gen assets ios failed: ${tail(sync)}` });
     step = run(
       "xcodebuild",
-      ["-project", "ios/MobilityManual.xcodeproj", "-scheme", "MobilityManual", "-configuration", variant === "e2e" ? "Debug" : "Release", "-sdk", "iphonesimulator", "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", `ios/build/mm/${variant}`, "build"],
+      ["-project", "ios/MobilityManual.xcodeproj", "-scheme", "MobilityManual", "-configuration", variant === "e2e" ? "Debug" : "Release", "-sdk", "iphonesimulator", "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", `ios/build/rn2native/${variant}`, "build"],
       { cwd: root, env, timeoutMinutes: config().build_timeout_minutes },
     );
     failures = parseSwiftCompile(`${step.stdout}\n${step.stderr}`);
@@ -110,11 +110,11 @@ const headMovedAt = (checkout: string): number => {
 
 const rnBuild = (platform: string, variant: Variant): Result => {
   if (variant !== "e2e")
-    throw new Stop("BLOCKED", { id: "not-implemented", message: `the RN ${platform} ${variant} build is made by hand (reference/rn/docs/native-migration/README.md); mm builds only the e2e reference builds` });
-  const setting = process.env.MM_RN_CHECKOUT ?? config().rn_checkout;
+    throw new Stop("BLOCKED", { id: "not-implemented", message: `the RN ${platform} ${variant} build is made by hand (reference/rn/docs/native-migration/README.md); rn2native builds only the e2e reference builds` });
+  const setting = process.env.RN2NATIVE_RN_CHECKOUT ?? config().rn_checkout;
   const checkout = setting ? resolve(mainRoot(), setting) : null;
   if (!checkout || !existsSync(join(checkout, platform === "ios" ? "ios/SonnyWebster.xcworkspace" : "android/gradlew")))
-    throw new Stop("BLOCKED", { id: "rn-checkout-missing", message: `no RN checkout at ${checkout ?? "(rn_checkout unset in .rn2native/config.json)"}: clone the RN repo there, or set MM_RN_CHECKOUT` });
+    throw new Stop("BLOCKED", { id: "rn-checkout-missing", message: `no RN checkout at ${checkout ?? "(rn_checkout unset in .rn2native/config.json)"}: clone the RN repo there, or set RN2NATIVE_RN_CHECKOUT` });
   const pinned = run("git", ["ls-tree", "HEAD", RN], { cwd: mainRoot(), timeoutMinutes: 1 }).stdout.trim().split(/\s+/)[2];
   const head = run("git", ["-C", checkout, "rev-parse", "HEAD"], { timeoutMinutes: 1 }).stdout.trim();
   if (!pinned || head !== pinned)
@@ -158,7 +158,7 @@ export const sourcesChanged = (platform: string, root = ROOT) =>
 
 export const install = (args: string[]): Result => {
   const { options, flags } = parseArgs(args, ["device", "app", "transition", "variant"], ["replace"]);
-  const usage = "mm app install --device <id> --app rn|native --transition fresh|over-top [--variant e2e|release] [--replace]";
+  const usage = "rn2native app install --device <id> --app rn|native --transition fresh|over-top [--variant e2e|release] [--replace]";
   if (!options.device) throw new UsageError(usage);
   const app = appArg(options.app);
   const transition = options.transition;
@@ -173,9 +173,9 @@ export const install = (args: string[]): Result => {
   const built: Build = JSON.parse(readFileSync(file, "utf8"));
   if (!existsSync(built.path)) throw new Stop("BLOCKED", { id: "app-unbuilt", message: `${built.path} is gone; build again` });
   const target = toolId(id);
-  // An app mm didn't install may be someone's RN reference build: replacing it needs --replace.
+  // An app rn2native didn't install may be someone's RN reference build: replacing it needs --replace.
   if (!readInstalled(id) && !flags.has("replace") && isInstalled(platform, target))
-    throw new Stop("BLOCKED", { id: "unknown-app", message: `${id} has an app with this bundle id that mm didn't install (it may be the RN reference build); pass --replace to replace it` });
+    throw new Stop("BLOCKED", { id: "unknown-app", message: `${id} has an app with this bundle id that rn2native didn't install (it may be the RN reference build); pass --replace to replace it` });
   // Only `fresh` removes data. `over-top` never uninstalls or clears: it's the store update path.
   let step: Run;
   if (platform === "ios") {
@@ -217,7 +217,7 @@ export const seedFixture = (id: string, fixture: string, options: SeedOptions, d
 
 const seed = (args: string[]): Result => {
   const { options, flags } = parseArgs(args, ["device", "fixture", "clock", "access", "backup"], ["merge"]);
-  if (!options.device || !options.fixture) throw new UsageError("mm app seed --device <id> --fixture <name> [--merge] [--clock <iso>] [--access <level|json>] [--backup empty]");
+  if (!options.device || !options.fixture) throw new UsageError("rn2native app seed --device <id> --fixture <name> [--merge] [--clock <iso>] [--access <level|json>] [--backup empty]");
   if (options.clock && Number.isNaN(Date.parse(options.clock))) throw new UsageError("--clock must be an ISO date-time");
   checkLock(options.device);
   const dir = join(deviceDir(options.device), `${stamp()}-seed`);
@@ -234,7 +234,7 @@ export const launchFlow = (appId: string, seconds = 120) =>
 
 const launch = (args: string[]): Result => {
   const { options } = parseArgs(args, ["device"]);
-  if (!options.device) throw new UsageError("mm app launch --device <id>");
+  if (!options.device) throw new UsageError("rn2native app launch --device <id>");
   checkLock(options.device);
   const dir = join(deviceDir(options.device), `${stamp()}-launch`);
   const flow = join(ROOT, dir, "launch.yaml");
@@ -249,7 +249,7 @@ const launch = (args: string[]): Result => {
 const probePull = (args: string[]): Result => {
   const [sub, ...rest] = args;
   const { options } = parseArgs(rest, ["device", "app"]);
-  if (sub !== "pull" || !options.device) throw new UsageError("mm probe pull --device <id> --app rn|native");
+  if (sub !== "pull" || !options.device) throw new UsageError("rn2native probe pull --device <id> --app rn|native");
   const app = appArg(options.app);
   checkLock(options.device);
   const dir = join(deviceDir(options.device), `${stamp()}-probe-${app}`);
@@ -268,7 +268,7 @@ const probePull = (args: string[]): Result => {
 export const appCommand = (args: string[]): Result => {
   const [sub, ...rest] = args;
   const commands: Record<string, (a: string[]) => Result> = { build, install, seed, launch, "sign-in": signIn };
-  if (!commands[sub]) throw new UsageError("mm app build|install|seed|launch|sign-in");
+  if (!commands[sub]) throw new UsageError("rn2native app build|install|seed|launch|sign-in");
   return commands[sub](rest);
 };
 

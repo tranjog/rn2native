@@ -1,5 +1,5 @@
-// mm finding answer <run-id> <finding-id> --note "<one line>" --ref <path:line> (TOOLING_CONTRACT §6).
-// mm finding reject <run-id> <finding-id> --reason "<one line>" (the owner's, at a TTY; §2).
+// rn2native finding answer <run-id> <finding-id> --note "<one line>" --ref <path:line> (TOOLING_CONTRACT §6).
+// rn2native finding reject <run-id> <finding-id> --reason "<one line>" (the owner's, at a TTY; §2).
 //
 // The porter's reply to a review finding that the reference, the plan or native's own design
 // already settles, so it doesn't write code just to quiet a reviewer. The answer goes into the next
@@ -7,7 +7,7 @@
 // as `disputed-finding`, which the porter escalates (`review-dispute`). Answers are listed in the
 // checkpoint's summary for the owner.
 //
-// The owner settles a finding the reviewer is wrong about, disputed or not, with `mm finding
+// The owner settles a finding the reviewer is wrong about, disputed or not, with `rn2native finding
 // reject`: later reviews get it as `rejected` and don't check or raise it again. It needs a TTY, so
 // an agent can't run it. Rejections are listed in the summary and the PR body.
 
@@ -60,7 +60,7 @@ const findingOf = (f: Failure): Finding => ({
 });
 
 const answer = (args: string[]): Result => {
-  const usage = 'mm finding answer <run-id> <finding-id> --note "<one line>" --ref <path:line>';
+  const usage = 'rn2native finding answer <run-id> <finding-id> --note "<one line>" --ref <path:line>';
   const { options, positional } = parseArgs(args, ["note", "ref"]);
   if (positional.length !== 2 || !options.note?.trim() || !options.ref) throw new UsageError(usage);
   const [runId, findingId] = positional;
@@ -95,9 +95,9 @@ const answer = (args: string[]): Result => {
 };
 
 const reject = (args: string[], tty: boolean): Result => {
-  const usage = 'mm finding reject <run-id> <finding-id> --reason "<one line>"';
+  const usage = 'rn2native finding reject <run-id> <finding-id> --reason "<one line>"';
   // The owner's call (AGENTS.md): an agent's shell has no TTY.
-  if (!tty) throw new Stop("BLOCKED", { id: "tty-required", message: "mm finding reject is the owner's: run it in a terminal" });
+  if (!tty) throw new Stop("BLOCKED", { id: "tty-required", message: "rn2native finding reject is the owner's: run it in a terminal" });
   const { options, positional } = parseArgs(args, ["reason"]);
   if (positional.length !== 2 || !options.reason?.trim()) throw new UsageError(usage);
   const [runId, findingId] = positional;
@@ -130,11 +130,11 @@ const reject = (args: string[], tty: boolean): Result => {
   return result("finding reject", "PASS", [], { rejection: record.id, rejections: rejectionsPath(runId) }, { run_id: runId });
 };
 
-// A worker under `mm agent run` has MM_AGENT_RUN set, even in a terminal.
+// A worker under `rn2native agent run` has RN2NATIVE_AGENT_RUN set, even in a terminal.
 const ownerAtTTY = () => Boolean(process.stdin.isTTY && process.stdout.isTTY) && !process.env[HANDOFF_ENV];
 
 export const finding = (args: string[], tty = ownerAtTTY()): Result => {
   if (args[0] === "answer") return answer(args.slice(1));
   if (args[0] === "reject") return reject(args.slice(1), tty);
-  throw new UsageError('mm finding answer <run-id> <finding-id> --note "<one line>" --ref <path:line> | mm finding reject <run-id> <finding-id> --reason "<one line>"');
+  throw new UsageError('rn2native finding answer <run-id> <finding-id> --note "<one line>" --ref <path:line> | rn2native finding reject <run-id> <finding-id> --reason "<one line>"');
 };

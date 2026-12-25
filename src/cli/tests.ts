@@ -1,4 +1,4 @@
-// mm tests start|check|lock <feature> <checkpoint> <platform> (TOOLING_CONTRACT §2).
+// rn2native tests start|check|lock <feature> <checkpoint> <platform> (TOOLING_CONTRACT §2).
 //
 // start: what the test writer reads and may write, and the test names already there (the baseline).
 // check: the tests compile; every new test fails on the stub (the module before this checkpoint);
@@ -67,10 +67,10 @@ export const flowPath = (feature: string, checkpoint: string) => `shared/e2e/che
 
 /**
  * Whether this scope writes the checkpoint's shared files (its flow, shared fixtures). In the Android
- * lane of `mm run --parallel` (MM_LANE), a checkpoint iOS also runs leaves them to the iOS lane, whose
+ * lane of `rn2native run --parallel` (RN2NATIVE_LANE), a checkpoint iOS also runs leaves them to the iOS lane, whose
  * tests start at the same time: the Android tests agent writes only its own tests, beside it.
  */
-export const ownsShared = (scope: Scope, lane = process.env.MM_LANE, applies = (p: Platform) => appliesTo(checkpointOf(scope), p)): boolean =>
+export const ownsShared = (scope: Scope, lane = process.env.RN2NATIVE_LANE, applies = (p: Platform) => appliesTo(checkpointOf(scope), p)): boolean =>
   !(lane === "android" && scope.platform === "android" && applies("ios"));
 
 /** What the test writer may change for this scope. */
@@ -83,13 +83,13 @@ export const testWritePaths = (scope: Scope, flowLocked: boolean, owns = ownsSha
 };
 
 /**
- * A changed file that is the other lane's work in progress (MM_LANE): under the other platform's
+ * A changed file that is the other lane's work in progress (RN2NATIVE_LANE): under the other platform's
  * directory, or under shared/ when the other lane writes the checkpoint's shared files.
  */
-export const otherLanes = (path: string, platform: string, owns: boolean, lane = process.env.MM_LANE): boolean =>
+export const otherLanes = (path: string, platform: string, owns: boolean, lane = process.env.RN2NATIVE_LANE): boolean =>
   !!lane && (path.startsWith(`${platform === "ios" ? "android" : "ios"}/`) || (!owns && path.startsWith("shared/")));
 
-const stateFile = (scope: Scope) => join(scope.root, "evidence/.mm/scopes", `${scope.feature}__${scope.checkpoint}__${scope.platform}.json`);
+const stateFile = (scope: Scope) => join(scope.root, "evidence/.rn2native/scopes", `${scope.feature}__${scope.checkpoint}__${scope.platform}.json`);
 type ScopeState = {
   baseline: string[];
   checked?: Record<string, string>;
@@ -127,10 +127,10 @@ const checkpointOf = (scope: Scope) => checkpointsOf(scope.root, scope.feature).
 // --- start --------------------------------------------------------------------------------
 
 export const testsStart = (args: string[]): Result => {
-  const scope = parseScope(args, "mm tests start <feature> <checkpoint> <ios|android>");
+  const scope = parseScope(args, "rn2native tests start <feature> <checkpoint> <ios|android>");
   const lock = readLock(scope.root, scope.feature);
   if (lock.tests[scopeKey(scope.checkpoint, scope.platform)])
-    throw new Stop("BLOCKED", { id: "tests-locked", message: `tests for ${scope.checkpoint} on ${scope.platform} are locked; changing them needs the owner (mm tests relock)` });
+    throw new Stop("BLOCKED", { id: "tests-locked", message: `tests for ${scope.checkpoint} on ${scope.platform} are locked; changing them needs the owner (rn2native tests relock)` });
   const paths = requireModule(scope.root, scope.feature, scope.platform);
   const flow = flowPath(scope.feature, scope.checkpoint);
   const flowLocked = Object.values(lock.tests).some((t) => t.flow === flow);
@@ -156,7 +156,7 @@ export const testsStart = (args: string[]): Result => {
       write: testWritePaths(scope, flowLocked),
       flow,
       flow_locked: flowLocked,
-      // The iOS lane writes the flow and shared fixtures right now: write neither (mm-tests).
+      // The iOS lane writes the flow and shared fixtures right now: write neither (port-tests).
       ...(ownsShared(scope) ? {} : { flow_pending: !flowLocked, flow_owner: "ios" }),
       capture_points: states,
       // The name typed lacked its area: the rest of the steps take `feature`.
@@ -341,7 +341,7 @@ export const judgeOutcomes = (outcomes: Outcome[], declared: string[], baseline:
 };
 
 export const testsCheck = (args: string[]): Result => {
-  const scope = parseScope(args, "mm tests check <feature> <checkpoint> <ios|android>");
+  const scope = parseScope(args, "rn2native tests check <feature> <checkpoint> <ios|android>");
   const state = readState(scope);
   if (!state) throw new Stop("BLOCKED", { id: "tests-unstarted", message: `run rn2native tests start ${scope.feature} ${scope.checkpoint} ${scope.platform} first` });
   const lock = readLock(scope.root, scope.feature);
@@ -411,7 +411,7 @@ export const testsCheck = (args: string[]): Result => {
 
 /**
  * What an RN capture of a new flow says about it: a FAIL is the flow's (`flow-rn-failed`, for the
- * tests worker to fix); a device or build trouble skips the check, and `mm run` captures it later.
+ * tests worker to fix); a device or build trouble skips the check, and `rn2native run` captures it later.
  */
 export const judgeRnCapture = (outcome: Result | Stop, platform: string): { failure?: Failure; note: string } => {
   if (outcome instanceof Stop) return { note: `skipped: ${outcome.failure.id}: ${outcome.failure.message}` };
@@ -456,7 +456,7 @@ const hashes = (scope: Scope, flowLocked: boolean): Record<string, string> => {
 // --- lock ---------------------------------------------------------------------------------
 
 export const testsLock = (args: string[]): Result => {
-  const scope = parseScope(args, "mm tests lock <feature> <checkpoint> <ios|android>");
+  const scope = parseScope(args, "rn2native tests lock <feature> <checkpoint> <ios|android>");
   const state = readState(scope);
   const lock = readLock(scope.root, scope.feature);
   const key = scopeKey(scope.checkpoint, scope.platform);
@@ -469,7 +469,7 @@ export const testsLock = (args: string[]): Result => {
   if (!state.review || state.review.hash !== reviewHash(now))
     throw new Stop("BLOCKED", { id: "tests-unreviewed", message: `these tests have no test review: rn2native tests check ${args.join(" ")}` });
   // The Android lane's tests, checked and reviewed while the iOS lane still writes the flow: the lane
-  // locks them once iOS has locked the flow (mm run --parallel), so the agent's work is done.
+  // locks them once iOS has locked the flow (rn2native run --parallel), so the agent's work is done.
   if (!flowLocked && !ownsShared(scope)) {
     writeState(scope, { ...state, deferred: true });
     return result("tests lock", "PASS", [], { scope: key, deferred: true, commit: null, waits_for: `the iOS lane to lock ${flow}`, files: Object.keys(now) });
@@ -488,14 +488,14 @@ export const testsLock = (args: string[]): Result => {
   // lock written but not committed.
   const commit = withRepoLock(scope.root, () => {
     writeLock(scope.root, lock);
-    return commitPaths(scope.root, [...testWritePaths(scope, flowLocked).filter((p) => existsSync(join(scope.root, p))), `plans/${scope.feature}.lock`], `tests: ${scope.feature} ${key}`, `MM-Tests: ${scope.feature}/${key}`);
+    return commitPaths(scope.root, [...testWritePaths(scope, flowLocked).filter((p) => existsSync(join(scope.root, p))), `plans/${scope.feature}.lock`], `tests: ${scope.feature} ${key}`, `Port-Tests: ${scope.feature}/${key}`);
   });
   return result("tests lock", "PASS", [], { lock: `plans/${scope.feature}.lock`, scope: key, files: Object.keys(now), commit, accepted_findings: state.review.findings.length });
 };
 
 /**
  * Whether the scope's lock was deferred (the Android lane's, beside iOS) and its tests are as they
- * were checked: `mm run`'s lane then runs `mm tests lock` itself instead of the tests agent.
+ * were checked: `rn2native run`'s lane then runs `rn2native tests lock` itself instead of the tests agent.
  */
 export const deferredLock = (root: string, feature: string, checkpoint: string, platform: Platform): boolean => {
   const scope = { feature, checkpoint, platform, root };
@@ -532,9 +532,9 @@ export const relockedTests = (locked: string[], before: string[], after: string[
   return { tests: [...locked.filter((n) => !removed.includes(n)), ...added], added, removed };
 };
 
-/** Test names a locked file declared at the scope's `mm tests lock` commit (none when it had no such file). */
+/** Test names a locked file declared at the scope's `rn2native tests lock` commit (none when it had no such file). */
 const declaredAtLock = (root: string, feature: string, key: string, files: string[]): string[] => {
-  const commit = run("git", ["log", "-1", "--format=%H", "--fixed-strings", `--grep=MM-Tests: ${feature}/${key}`, "HEAD"], { cwd: root, timeoutMinutes: 1 }).stdout.trim();
+  const commit = run("git", ["log", "-1", "--format=%H", "--fixed-strings", `--grep=Port-Tests: ${feature}/${key}`, "HEAD"], { cwd: root, timeoutMinutes: 1 }).stdout.trim();
   if (!commit) return [];
   return files.flatMap((file) => {
     const shown = run("git", ["show", `${commit}:${file}`], { cwd: root, timeoutMinutes: 1 });
@@ -542,14 +542,14 @@ const declaredAtLock = (root: string, feature: string, key: string, files: strin
   });
 };
 
-// A worker under `mm agent run` has MM_AGENT_RUN set.
+// A worker under `rn2native agent run` has RN2NATIVE_AGENT_RUN set.
 const notWorker = () => !process.env[HANDOFF_ENV];
 
 export const testsRelock = (args: string[], allowed = notWorker()): Result => {
-  const usage = 'mm tests relock <feature> <checkpoint> <ios|android> --reason "<one line>"';
-  // The owner or the session orchestrating for them (AGENTS.md), never an `mm agent run` worker:
+  const usage = 'rn2native tests relock <feature> <checkpoint> <ios|android> --reason "<one line>"';
+  // The owner or the session orchestrating for them (AGENTS.md), never an `rn2native agent run` worker:
   // the agent that wrote or ports to the tests can't change them. The reason is recorded in the lock.
-  if (!allowed) throw new Stop("BLOCKED", { id: "worker-refused", message: "mm tests relock isn't a worker's: the owner or the orchestrating session runs it" });
+  if (!allowed) throw new Stop("BLOCKED", { id: "worker-refused", message: "rn2native tests relock isn't a worker's: the owner or the orchestrating session runs it" });
   const { options, positional } = parseArgs(args, ["reason"]);
   const reason = options.reason?.trim() ?? "";
   if (!reason || reason.includes("\n") || reason.length > 400) throw new UsageError(`--reason is one line of at most 400 characters: ${usage}`);
@@ -574,7 +574,7 @@ export const testsRelock = (args: string[], allowed = notWorker()): Result => {
   lock.tests[key] = { ...locked, files, tests: names.tests, relocks: [...(locked.relocks ?? []), relock] };
   const commit = withRepoLock(scope.root, () => {
     writeLock(scope.root, lock);
-    return commitPaths(scope.root, [...changed, `plans/${scope.feature}.lock`], `tests: relock ${scope.feature} ${key}`, `MM-Tests-Relock: ${scope.feature}/${key}`);
+    return commitPaths(scope.root, [...changed, `plans/${scope.feature}.lock`], `tests: relock ${scope.feature} ${key}`, `Port-Tests-Relock: ${scope.feature}/${key}`);
   });
   return result("tests relock", "PASS", [], { lock: `plans/${scope.feature}.lock`, scope: key, changed, added: names.added, removed: names.removed, commit });
 };
@@ -585,5 +585,5 @@ export const tests = (args: string[]): Result => {
   if (sub === "check") return testsCheck(rest);
   if (sub === "lock") return testsLock(rest);
   if (sub === "relock") return testsRelock(rest);
-  throw new UsageError("mm tests start|check|lock <feature> <checkpoint> <ios|android> | mm tests relock <feature> <checkpoint> <ios|android> --reason \"<one line>\"");
+  throw new UsageError("rn2native tests start|check|lock <feature> <checkpoint> <ios|android> | rn2native tests relock <feature> <checkpoint> <ios|android> --reason \"<one line>\"");
 };

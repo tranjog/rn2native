@@ -3,7 +3,7 @@ import Testing
 
 @testable import __Name__Feature
 
-/// `mm feature render __feature__ --platform ios` runs this with MM_RENDER_DIR (and MM_RENDER_STATES) set.
+/// `rn2native feature render __feature__ --platform ios` runs this with RN2NATIVE_RENDER_DIR (and RN2NATIVE_RENDER_STATES) set.
 @MainActor
 struct __Name__Snapshots {
     static let states: [String: __Name__Model.State] = [

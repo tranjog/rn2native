@@ -7,8 +7,8 @@ import { test } from "node:test";
 import { recordDir, withLock } from "./ci.ts";
 import { Stop } from "./result.ts";
 
-test("mm ci's lock: held for the body, refused while another live process holds it, taken over from a dead one", () => {
-  const root = mkdtempSync(join(tmpdir(), "mm-ci-lock-"));
+test("rn2native ci's lock: held for the body, refused while another live process holds it, taken over from a dead one", () => {
+  const root = mkdtempSync(join(tmpdir(), "rn2native-ci-lock-"));
   try {
     spawnSync("git", ["init", "-q", root]);
     const lock = join(recordDir(root), "lock");

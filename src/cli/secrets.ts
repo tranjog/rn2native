@@ -4,7 +4,7 @@
 //
 // Nothing here prints or returns a value: only whether each key is set.
 //
-// mm config secrets (owner-run) copies the public values RN ships with from
+// rn2native config secrets (owner-run) copies the public values RN ships with from
 // reference/rn/app/config/config.json into both places. The RN app commits them in that file, and
 // they're in every app build, so they're the same values native must use.
 
@@ -54,7 +54,7 @@ export const injectedStatus = (platform: "ios" | "android", options: { root?: st
   return Object.fromEntries(keys.map((key) => [key, !!(user.get(gradleName(key)) || project.get(gradleName(key)) || env[envName(key)])]));
 };
 
-/** BLOCKED `config-missing` when a build would lack an injected value (`mm app build`). */
+/** BLOCKED `config-missing` when a build would lack an injected value (`rn2native app build`). */
 export const requireInjected = (platform: "ios" | "android", options: { root?: string; env?: NodeJS.ProcessEnv } = {}) => {
   const missing = Object.entries(injectedStatus(platform, options))
     .filter(([, set]) => !set)
@@ -83,7 +83,7 @@ export const setSetting = (text: string, name: string, line: string): string => 
 /** In xcconfig `//` starts a comment, so a `/` in a value is written `$()/`. */
 export const xcconfigValue = (value: string) => value.replaceAll("/", "$()/");
 
-/** mm config secrets: the RN reference's public values into Secrets.xcconfig and gradle.properties. */
+/** rn2native config secrets: the RN reference's public values into Secrets.xcconfig and gradle.properties. */
 export const configSecrets = (env = process.env, root = ROOT): Result => {
   const source = join(root, "reference/rn/app/config/config.json");
   if (!existsSync(source)) throw new Stop("BLOCKED", { id: "reference-missing", message: "reference/rn isn't checked out: git submodule update --init reference/rn" });
@@ -110,5 +110,5 @@ export const configSecrets = (env = process.env, root = ROOT): Result => {
 
 export const configCommand = (args: string[]): Result => {
   if (args[0] === "secrets" && args.length === 1) return configSecrets();
-  throw new UsageError("mm config secrets");
+  throw new UsageError("rn2native config secrets");
 };

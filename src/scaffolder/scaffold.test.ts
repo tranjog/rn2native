@@ -21,15 +21,15 @@ test("a feature id names the module on both platforms", () => {
 });
 
 test("Package.swift keeps its feature list sorted, with swift-format's commas", () => {
-  const empty = 'let features: [String] = [\n    // mm-scaffold: features\n]\n';
+  const empty = 'let features: [String] = [\n    // port-scaffold: features\n]\n';
   const one = addSwiftFeature(empty, "TodayIndex");
-  assert.equal(one, 'let features: [String] = [\n    // mm-scaffold: features\n    "TodayIndex"\n]\n');
+  assert.equal(one, 'let features: [String] = [\n    // port-scaffold: features\n    "TodayIndex"\n]\n');
   assert.equal(
     addSwiftFeature(one, "AuthLogin"),
-    'let features: [String] = [\n    // mm-scaffold: features\n    "AuthLogin",\n    "TodayIndex",\n]\n',
+    'let features: [String] = [\n    // port-scaffold: features\n    "AuthLogin",\n    "TodayIndex",\n]\n',
   );
   assert.equal(addSwiftFeature(one, "TodayIndex"), one, "adding twice changes nothing");
-  assert.throws(() => addSwiftFeature("let x = 1\n", "A"), /mm-scaffold: features/);
+  assert.throws(() => addSwiftFeature("let x = 1\n", "A"), /port-scaffold: features/);
 });
 
 test("the feature template has the same parts on both platforms", () => {
@@ -57,13 +57,13 @@ test("a feature's routes come from its manifest screens, and both registries get
     if (platform === "android") {
       const all = two.split("\n").filter((line) => line.startsWith("import "));
       assert.deepEqual(all, [...all].sort(), "ktlint: one sorted import list");
-      assert.ok(two.indexOf(all.at(-1)!) < two.indexOf("// mm-scaffold: imports"), "ktlint: no comment inside the import list");
+      assert.ok(two.indexOf(all.at(-1)!) < two.indexOf("// port-scaffold: imports"), "ktlint: no comment inside the import list");
       assert.ok(two.includes("(environment) }\n\n            else -> null"), "ktlint: a blank line after each branch");
     } else {
       // swift-format's own form: the marker, then the whole import list sorted.
       const all = two.split("\n").filter((line) => line.startsWith("import "));
       assert.deepEqual(all, [...all].sort(), "swift-format: one sorted import list");
-      assert.ok(two.indexOf("// mm-scaffold: imports") < two.indexOf(all[0]), "swift-format: the marker above the imports");
+      assert.ok(two.indexOf("// port-scaffold: imports") < two.indexOf(all[0]), "swift-format: the marker above the imports");
       assert.ok(two.indexOf("import AuthInitialiseFeature") < two.indexOf("import Core"));
     }
   }

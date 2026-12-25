@@ -24,9 +24,9 @@ const base = (): Facts => ({
 });
 
 const ok = (status: Result["status"] = "PASS", failures: Result["failures"] = []): Result =>
-  ({ schema: "mm-result/1", command: "agent run", status, failures, failures_total: failures.length, artifacts: null, data: {} }) as Result;
+  ({ schema: "rn2native-result/1", command: "agent run", status, failures, failures_total: failures.length, artifacts: null, data: {} }) as Result;
 
-/** A fake branch: each agent step writes its fact, as the real skills' mm commands do. */
+/** A fake branch: each agent step writes its fact, as the real skills' rn2native commands do. */
 const branch = (facts: Facts, misbehave: (next: Next) => Result | null = () => null) => {
   const calls: string[] = [];
   const agent = (next: Next) => {
@@ -58,7 +58,7 @@ const branch = (facts: Facts, misbehave: (next: Next) => Result | null = () => n
 
 const both: RunOptions = { platforms: ["ios", "android"], until: null, maxSteps: 40, dryRun: false };
 
-test("mm run goes from nothing to an open PR, iOS before Android in each checkpoint", () => {
+test("rn2native run goes from nothing to an open PR, iOS before Android in each checkpoint", () => {
   const { calls, deps } = branch(base());
   const out = runLoop("a.b", both, deps);
   assert.equal(out.status, "PASS");
@@ -77,7 +77,7 @@ test("a gate's missing manifest-flow capture is made, then the step runs again",
   const { calls, deps } = branch(base(), (next) => {
     if (next.step !== "port" || next.platform !== "android" || !missing) return null;
     missing = false;
-    return ok("BLOCKED", [{ id: "reference-uncaptured", message: "no RN capture of help-button on android at /x: capture it with rn2native reference capture help-button --device <d> (mm run does it)" }]);
+    return ok("BLOCKED", [{ id: "reference-uncaptured", message: "no RN capture of help-button on android at /x: capture it with rn2native reference capture help-button --device <d> (rn2native run does it)" }]);
   });
   assert.equal(runLoop("a.b", both, deps).status, "PASS");
   assert.deepEqual(calls.slice(5, 8), ["port skeleton android", "capture help-button android", "port skeleton android"]);
@@ -120,7 +120,7 @@ test("--until, --platform and --dry-run", () => {
   assert.deepEqual(dry.calls, []);
 });
 
-test("the RN build is installed unless mm installed the same or a newer one", async () => {
+test("the RN build is installed unless rn2native installed the same or a newer one", async () => {
   const { needsRnInstall } = await import("./rnref.ts");
   assert.equal(needsRnInstall(null, "2026-11-20T00:00:00Z"), true);
   assert.equal(needsRnInstall({ app: "native", installed_at: "2026-11-21T00:00:00Z" }, "2026-11-20T00:00:00Z"), true);

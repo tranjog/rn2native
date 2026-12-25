@@ -1,6 +1,6 @@
 // The screen at a capture point, for the visual gate (TOOLING_CONTRACT §5): `screen.png`, and
 // `mask.json` with the boxes of every on-screen element whose text holds an account secret (the
-// test account's email in a login field), which `mm visual` blacks out before any model sees the
+// test account's email in a login field), which `rn2native visual` blacks out before any model sees the
 // frame (AGENTS.md: never send a real account to a model). The hierarchy itself is never kept: it
 // holds that text. On Android the hierarchy comes from uiautomator through adb (~4 s), on iOS from
 // idb's accessibility tree (`idb ui describe-all`, under 1 s), not `maestro hierarchy` (~15 s, a JVM

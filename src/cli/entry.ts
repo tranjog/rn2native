@@ -2,7 +2,7 @@
 // own them. A state is reached through its manifest `entry` flow (and the subflows it runs), or,
 // with none, from the launch its session starts on: Initialise signed out, Today signed in. A
 // checkpoint flow that has to cross another feature's screen can't pass the journey until that
-// feature is ported, so `mm run` stops before the plan instead of after two port attempts.
+// feature is ported, so `rn2native run` stops before the plan instead of after two port attempts.
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

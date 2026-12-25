@@ -1,10 +1,10 @@
-// mm pr feedback <pr> [--issue <n>] [--platform ios|android] (TOOLING_CONTRACT §2, §8): the owner's
+// rn2native pr feedback <pr> [--issue <n>] [--platform ios|android] (TOOLING_CONTRACT §2, §8): the owner's
 // comments on an open feature PR become a repair checkpoint at the end of the feature's plan, one
 // `feedback` line per comment (§4), on the platform the comment points at (or both). With --issue,
 // the issue's body and comments do instead, as `issue-<n>-repair-<k>`, and the PR may be merged: a
-// fix to an accepted feature, which `mm run` lands as a follow-up PR. --platform puts every line on
+// fix to an accepted feature, which `rn2native run` lands as a follow-up PR. --platform puts every line on
 // that platform. The full comments go to
-// `checkpoint start`'s `feedback[]`, and the plan hash is recorded again (an MM-Plan commit).
+// `checkpoint start`'s `feedback[]`, and the plan hash is recorded again (an Port-Plan commit).
 // Comments already in the plan are skipped, so running it again only adds what's new.
 
 import { ghRun } from "./gh.ts";
@@ -21,7 +21,7 @@ import { featureRoot } from "./worktree.ts";
 export type Comment = { id: number; kind: "review" | "inline" | "conversation"; author: string; body: string; path: string | null; line: number | null; url: string };
 
 /**
- * Bodies `mm` itself posts (escalations, the PR, the panel's settled choices); they aren't feedback.
+ * Bodies `rn2native` itself posts (escalations, the PR, the panel's settled choices); they aren't feedback.
  * The panel's comments carry no signature before 2026-12-05, so their opening line matches too: they
  * are posted with the owner's gh login, and counted as the owner's feedback (PR 204).
  */
@@ -97,9 +97,9 @@ export const appendRepair = (
   return { text: `${plan.trimEnd()}\n\n## ${name}\n${lines.join("\n")}\n`, name };
 };
 
-const USAGE = "mm pr feedback <pr> [--issue <n>] [--platform ios|android]";
+const USAGE = "rn2native pr feedback <pr> [--issue <n>] [--platform ios|android]";
 
-/** `mm pr feedback`'s arguments; throws UsageError. */
+/** `rn2native pr feedback`'s arguments; throws UsageError. */
 export const feedbackArgs = (args: string[]): { pr: number; issue: number | null; platform: "ios" | "android" | null } => {
   const [prArg, ...rest] = args;
   const pr = Number(prArg);
@@ -143,9 +143,9 @@ export const prFeedback = (args: string[]): Result => {
     const forPlatform = fresh
       .filter((c) => on(c) === "both" || on(c) === platform)
       .map((c) => ({ id: `${source}#${c.id}`, author: c.author, kind: c.kind, path: c.path, line: c.line, url: c.url, body: redact(c.body, accountSecrets()) }));
-    writeArtifact(join(root, "evidence/.mm/feedback", `${feature}__${name}__${platform}.json`), JSON.stringify(forPlatform, null, 2));
+    writeArtifact(join(root, "evidence/.rn2native/feedback", `${feature}__${name}__${platform}.json`), JSON.stringify(forPlatform, null, 2));
   }
-  // Re-record the plan hash with the new checkpoint (an MM-Plan commit).
+  // Re-record the plan hash with the new checkpoint (an Port-Plan commit).
   const checked = planCheck(feature);
   if (checked.status !== "PASS") return { ...checked, command: "pr feedback" };
   return result("pr feedback", "PASS", [], { feature, plan: planPath(feature), commit: checked.data.commit, checkpoints: [{ name, platforms, comments: fresh.length }] });

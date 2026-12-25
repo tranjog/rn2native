@@ -32,7 +32,7 @@ test("a plan decision must match the owner's; a new one is pending with the comm
   assert.deepEqual(checkDecisions("a.b", [{ id: "a.b-bug-1", disposition: "keep", text: "x", ref: "r" }], approved), { mismatched: [], pending: [] });
 });
 
-test("the decisions file may change only in MM-Decision commits", () => {
+test("the decisions file may change only in Port-Decision commits", () => {
   const dir = mkdtempSync(join(tmpdir(), "mm-decisions-"));
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
   const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir, encoding: "utf8", env });
@@ -42,7 +42,7 @@ test("the decisions file may change only in MM-Decision commits", () => {
   mkdirSync(join(dir, "plans"));
   writeFileSync(join(dir, "plans/a.b.decisions"), "a.b-bug-1 | keep | x | 2026-11-20\n");
   git("add", ".");
-  git("commit", "-q", "-m", "decision: a.b-bug-1 keep", "-m", "MM-Decision: a.b/a.b-bug-1");
+  git("commit", "-q", "-m", "decision: a.b-bug-1 keep", "-m", "Port-Decision: a.b/a.b-bug-1");
   assert.equal(decisionsTampered(dir, "a.b", base), false);
   writeFileSync(join(dir, "plans/a.b.decisions"), "a.b-bug-1 | fix | x | 2026-11-20\n");
   assert.equal(decisionsTampered(dir, "a.b", base), true, "uncommitted");

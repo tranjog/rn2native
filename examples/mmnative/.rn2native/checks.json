@@ -1,5 +1,5 @@
 {
-  "schema": "mm-checks/1",
+  "schema": "rn2native-checks/1",
   "_doc": "Local checks (#64), read by `rn2native ci` and so by the pre-push hook. A check runs only when a changed file matches `paths` and not `ignore` (node:path matchesGlob). `tiers`: push runs on every push, pr when a PR is opened, updated or readied. The commands are in src/cli/ci.ts.",
   "checks": [
     {

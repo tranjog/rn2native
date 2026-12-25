@@ -34,7 +34,7 @@ test("the repo lock is re-entrant: a commit inside it doesn't wait on itself", (
   const { root, git } = repo();
   const commit = withRepoLock(root, () => {
     writeFileSync(join(root, "plans.lock"), "locked\n");
-    return withRepoLock(root, () => commitPaths(root, ["plans.lock"], "lock", "MM-Test: lock"));
+    return withRepoLock(root, () => commitPaths(root, ["plans.lock"], "lock", "Port-Test: lock"));
   });
   assert.ok(commit);
   assert.equal(git("status", "--porcelain").trim(), "");
@@ -52,7 +52,7 @@ test("a reader under the lock never sees a protected file written but not yet co
       "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
       "--input-type=module",
       "-e",
-      `const { commitPaths } = await import(${JSON.stringify(plan)}); const { withRepoLock } = await import(${JSON.stringify(repolock)}); const { writeFileSync } = await import("node:fs"); withRepoLock(${JSON.stringify(root)}, () => { writeFileSync(${JSON.stringify(root)} + "/plans.lock", "tests\\n"); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000); commitPaths(${JSON.stringify(root)}, ["plans.lock"], "tests", "MM-Test: tests"); });`,
+      `const { commitPaths } = await import(${JSON.stringify(plan)}); const { withRepoLock } = await import(${JSON.stringify(repolock)}); const { writeFileSync } = await import("node:fs"); withRepoLock(${JSON.stringify(root)}, () => { writeFileSync(${JSON.stringify(root)} + "/plans.lock", "tests\\n"); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000); commitPaths(${JSON.stringify(root)}, ["plans.lock"], "tests", "Port-Test: tests"); });`,
     ],
     { stdio: "ignore" },
   );
@@ -79,17 +79,17 @@ test("a commit holds only its own paths, not what another lane staged", () => {
   writeFileSync(join(root, "other.txt"), "staged by the other lane\n");
   git("add", "other.txt");
   writeFileSync(join(root, "mine.txt"), "mine\n");
-  assert.ok(commitPaths(root, ["mine.txt"], "mine", "MM-Test: mine"));
+  assert.ok(commitPaths(root, ["mine.txt"], "mine", "Port-Test: mine"));
   assert.equal(git("show", "--name-only", "--format=", "HEAD").trim(), "mine.txt");
   assert.equal(git("diff", "--cached", "--name-only").trim(), "other.txt", "the other lane's staging is left as it was");
-  assert.equal(commitPaths(root, ["mine.txt"], "again", "MM-Test: again"), null, "nothing changed: no commit");
+  assert.equal(commitPaths(root, ["mine.txt"], "again", "Port-Test: again"), null, "nothing changed: no commit");
 });
 
 test("two processes committing at once never mix their files", () => {
   const { root, git } = repo();
   const plan = fileURLToPath(new URL("./plan.ts", import.meta.url));
   const lane = (name: string) =>
-    `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --input-type=module -e 'const { commitPaths } = await import(${JSON.stringify(plan)}); const { writeFileSync } = await import("node:fs"); for (let i = 0; i < 8; i++) { const f = "${name}-" + i + ".txt"; writeFileSync(${JSON.stringify(root)} + "/" + f, String(i)); commitPaths(${JSON.stringify(root)}, [f], "${name} " + i, "MM-Test: ${name}"); }'`;
+    `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --input-type=module -e 'const { commitPaths } = await import(${JSON.stringify(plan)}); const { writeFileSync } = await import("node:fs"); for (let i = 0; i < 8; i++) { const f = "${name}-" + i + ".txt"; writeFileSync(${JSON.stringify(root)} + "/" + f, String(i)); commitPaths(${JSON.stringify(root)}, [f], "${name} " + i, "Port-Test: ${name}"); }'`;
   const both = spawnSync("sh", ["-c", `${lane("ios")} & ${lane("android")} & wait`], { encoding: "utf8", timeout: 120_000 });
   assert.equal(both.status, 0, both.stderr);
   const commits = git("log", "--format=%H", "HEAD~16..HEAD").trim().split("\n");

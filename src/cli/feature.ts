@@ -1,4 +1,4 @@
-// mm scaffold list|apply|verify and mm feature render (TOOLING_CONTRACT §2).
+// rn2native scaffold list|apply|verify and rn2native feature render (TOOLING_CONTRACT §2).
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -79,7 +79,7 @@ export const scaffold = (args: string[]): Result => {
   if (sub === "apply") {
     const { options, positional } = parseArgs(rest, ["platform"]);
     const [template, feature] = positional;
-    if (!template || !feature || positional.length !== 2) throw new UsageError("mm scaffold apply <template> <feature> --platform ios|android|both");
+    if (!template || !feature || positional.length !== 2) throw new UsageError("rn2native scaffold apply <template> <feature> --platform ios|android|both");
     const outcome = apply(template, feature, platformArg(options.platform, true));
     if (outcome.status === "PASS") {
       const id = `${feature}-scaffold-${stamp()}`;
@@ -92,10 +92,10 @@ export const scaffold = (args: string[]): Result => {
   if (sub === "verify") {
     const { options, positional } = parseArgs(rest, ["platform"]);
     const [feature] = positional;
-    if (!feature || positional.length !== 1) throw new UsageError("mm scaffold verify <feature> --platform ios|android|both");
+    if (!feature || positional.length !== 1) throw new UsageError("rn2native scaffold verify <feature> --platform ios|android|both");
     return verify(feature, platformArg(options.platform, true));
   }
-  throw new UsageError("mm scaffold list | apply <template> <feature> --platform <p>|both | verify <feature> --platform <p>|both");
+  throw new UsageError("rn2native scaffold list | apply <template> <feature> --platform <p>|both | verify <feature> --platform <p>|both");
 };
 
 /** What scaffolding a feature writes on `platforms`: its module and test targets, and the shell registrations. */
@@ -115,14 +115,14 @@ export const scaffoldPaths = (feature: string, platforms: Platform[]): string[] 
 };
 
 /**
- * Commits the verified scaffold on the feature's branch (`MM-Scaffold: <feature>`), so the next
+ * Commits the verified scaffold on the feature's branch (`Port-Scaffold: <feature>`), so the next
  * step starts from a clean tree. Anywhere else (main, CI) nothing is committed.
  */
 const commitScaffold = (feature: string, platforms: Platform[]): string | null => {
   const branch = run("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: ROOT, timeoutMinutes: 1 }).stdout.trim();
   if (branch !== `feature/${feature}`) return null;
   const paths = scaffoldPaths(feature, platforms).filter((path) => existsSync(join(ROOT, path)));
-  return commitPaths(ROOT, paths, `scaffold: ${feature}`, `MM-Scaffold: ${feature}`);
+  return commitPaths(ROOT, paths, `scaffold: ${feature}`, `Port-Scaffold: ${feature}`);
 };
 
 /** Generators fresh, then for each platform: the empty feature builds and its test targets run. */
@@ -178,7 +178,7 @@ export const parseActions = (json: string | undefined): unknown[] => {
 };
 
 const drive = (rest: string[]): Result => {
-  const usage = "mm feature drive <feature> --platform ios|android --actions <json>";
+  const usage = "rn2native feature drive <feature> --platform ios|android --actions <json>";
   const { options, positional } = parseArgs(rest, ["platform", "actions"]);
   const [id] = positional;
   if (!id || positional.length !== 1) throw new UsageError(usage);
@@ -188,7 +188,7 @@ const drive = (rest: string[]): Result => {
   const dir = join("evidence/drive", id, platform, stamp());
   const out = join(ROOT, dir, "states.json");
   writeArtifact(join(ROOT, dir, "actions.json"), JSON.stringify(actions, null, 2));
-  const env: NodeJS.ProcessEnv = { ...process.env, MM_DRIVE_ACTIONS: JSON.stringify(actions), MM_DRIVE_OUT: out };
+  const env: NodeJS.ProcessEnv = { ...process.env, RN2NATIVE_DRIVE_ACTIONS: JSON.stringify(actions), RN2NATIVE_DRIVE_OUT: out };
   let failures: Failure[];
   if (platform === "ios") {
     const build = run("swift", ["build", "--package-path", "ios/Modules", "--build-tests"], { env });
@@ -280,7 +280,7 @@ export const settlePackage = (ours: string, theirs: string, base: string | undef
 };
 
 /**
- * `mm feature sync <feature>`: merges local main into the feature branch, in its worktree, so the
+ * `rn2native feature sync <feature>`: merges local main into the feature branch, in its worktree, so the
  * branch builds with what landed since (app fixes the gates' runs need). Uncommitted work stays as
  * it is. A conflict only in the files the scaffold writes is settled: a FeatureRegistry when one
  * side already holds the other or the branch only added imports and cases (settleRegistry),
@@ -289,8 +289,8 @@ export const settlePackage = (ours: string, theirs: string, base: string | undef
  */
 export const sync = (args: string[]): Result => {
   const [id] = args;
-  if (!id || args.length !== 1) throw new UsageError("mm feature sync <feature>");
-  if (process.env[HANDOFF_ENV]) throw new Stop("BLOCKED", { id: "worker-refused", message: "mm feature sync isn't a worker's: the orchestrating session runs it" });
+  if (!id || args.length !== 1) throw new UsageError("rn2native feature sync <feature>");
+  if (process.env[HANDOFF_ENV]) throw new Stop("BLOCKED", { id: "worker-refused", message: "rn2native feature sync isn't a worker's: the orchestrating session runs it" });
   const root = featureRoot(id);
   if (run("git", ["branch", "--show-current"], { cwd: root }).stdout.trim() !== branchFor(id))
     throw new Stop("BLOCKED", { id: "wrong-branch", message: `${root} isn't on ${branchFor(id)}` });
@@ -309,7 +309,7 @@ export const sync = (args: string[]): Result => {
 
 const platformOf = (path: string) => (Object.keys(REGISTRY) as Platform[]).find((platform) => REGISTRY[platform] === path);
 
-/** Whether `mm feature sync` settles a conflict in `path`: the registries and Package.swift the scaffold writes. */
+/** Whether `rn2native feature sync` settles a conflict in `path`: the registries and Package.swift the scaffold writes. */
 const isScaffoldFile = (path: string) => path === PACKAGE_SWIFT || platformOf(path) !== undefined;
 
 const conflictedPaths = (root: string) => run("git", ["diff", "--name-only", "--diff-filter=U"], { cwd: root }).stdout.split("\n").filter(Boolean);
@@ -350,19 +350,19 @@ export const feature = (args: string[]): Result => {
   const [sub, ...rest] = args;
   if (sub === "drive") return drive(rest);
   if (sub === "sync") return sync(rest);
-  if (sub !== "render") throw new UsageError("mm feature render|drive <feature> --platform ios|android [--states <json> | --actions <json>] | mm feature sync <feature>");
+  if (sub !== "render") throw new UsageError("rn2native feature render|drive <feature> --platform ios|android [--states <json> | --actions <json>] | rn2native feature sync <feature>");
   const { options, positional } = parseArgs(rest, ["platform", "states"]);
   const [id] = positional;
-  if (!id || positional.length !== 1) throw new UsageError("mm feature render <feature> --platform ios|android [--states <json>]");
+  if (!id || positional.length !== 1) throw new UsageError("rn2native feature render <feature> --platform ios|android [--states <json>]");
   const [platform] = platformArg(options.platform);
   const states = parseStates(options.states);
   requireModule(id, platform);
 
   const dir = join("evidence/render", id, platform, stamp());
   const imagesDir = join(dir, "images");
-  const env: NodeJS.ProcessEnv = { ...process.env, MM_RENDER_DIR: join(ROOT, imagesDir) };
-  if (states) env.MM_RENDER_STATES = JSON.stringify(states);
-  else delete env.MM_RENDER_STATES;
+  const env: NodeJS.ProcessEnv = { ...process.env, RN2NATIVE_RENDER_DIR: join(ROOT, imagesDir) };
+  if (states) env.RN2NATIVE_RENDER_STATES = JSON.stringify(states);
+  else delete env.RN2NATIVE_RENDER_STATES;
   const failures = buildAndTest(platform, id, dir, { snapshotsOnly: true, env });
   const images = existsSync(join(ROOT, imagesDir))
     ? readdirSync(join(ROOT, imagesDir))

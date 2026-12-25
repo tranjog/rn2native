@@ -1,4 +1,4 @@
-// mm plan start|check (TOOLING_CONTRACT §2, plan format §4).
+// rn2native plan start|check (TOOLING_CONTRACT §2, plan format §4).
 
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -128,7 +128,7 @@ export const refExists = (root: string) => (ref: string) => {
  * Another feature's main sources (its iOS module or its Android `src/main`), never its tests,
  * snapshots or build script: what a `writes` line may grant when a checkpoint wires state another
  * feature sets, as RN's screens share one store (the flow a card tap selects, which the next
- * screen reads). That feature's locked tests stay its own, and `mm ci` runs them on the PR.
+ * screen reads). That feature's locked tests stay its own, and `rn2native ci` runs them on the PR.
  */
 export const otherFeatureSource = (path: string, feature: string): boolean =>
   otherFeature(path, feature) && /^(ios\/Modules\/Sources\/Features\/[^/]+\/|android\/feature\/[^/]+\/src\/main\/)./.test(path);
@@ -274,7 +274,7 @@ export const plan = (args: string[]): Result => {
   const [sub, ...rest] = args;
   const { positional } = parseArgs(rest, []);
   const [feature] = positional;
-  if (!["start", "check", "discard"].includes(sub) || !feature || positional.length !== 1) throw new UsageError("mm plan start|check|discard <feature>");
+  if (!["start", "check", "discard"].includes(sub) || !feature || positional.length !== 1) throw new UsageError("rn2native plan start|check|discard <feature>");
   if (sub === "discard") return planDiscard(feature);
   return sub === "start" ? planStart(feature) : planCheck(feature);
 };
@@ -334,8 +334,8 @@ export const planCheck = (feature: string): Result => {
   const reviewed = reviewPlan(root, feature, parsed, file);
   if (reviewed.status !== "PASS") return result("plan check", reviewed.status, reviewed.failures, { no_progress: false });
   // Unapproved bug decisions don't stop the work (#38, owner 2026-11-20): the plan's proposal is
-  // built, and the decisions are collected for the owner (mm status, mm run, the PR body). An
-  // approval that differs later fails the next plan check (decision-mismatch) for mm-plan to repair.
+  // built, and the decisions are collected for the owner (rn2native status, rn2native run, the PR body). An
+  // approval that differs later fails the next plan check (decision-mismatch) for port-plan to repair.
 
   // Record the hash and commit the plan with it, so later gates can tell when it changed.
   // Under the repo lock, so the other lane's integrity gate never sees the lock written but not
@@ -347,7 +347,7 @@ export const planCheck = (feature: string): Result => {
       lock.plan = { sha256: sha, checked_at: new Date().toISOString() };
       writeLock(root, lock);
     }
-    return commitPaths(root, [file, `plans/${feature}.lock`], `plan: ${feature}`, `MM-Plan: ${feature}`);
+    return commitPaths(root, [file, `plans/${feature}.lock`], `plan: ${feature}`, `Port-Plan: ${feature}`);
   });
   const decisions = parsed.checkpoints.flatMap((cp) => cp.lines).filter((l) => l.kind === "decision");
   return result("plan check", "PASS", [], {
@@ -370,7 +370,7 @@ export const planCheck = (feature: string): Result => {
 /**
  * Commits `paths` in `root` when they changed; returns the new commit's sha, or null. Holds the
  * repository's index lock and commits only the paths' own staged changes (`git commit -- <paths>`),
- * so a parallel lane's staged files never land in this commit (mm run --parallel).
+ * so a parallel lane's staged files never land in this commit (rn2native run --parallel).
  */
 export const commitPaths = (root: string, paths: string[], subject: string, trailer: string): string | null =>
   withRepoLock(root, () => {
@@ -385,7 +385,7 @@ export const commitPaths = (root: string, paths: string[], subject: string, trai
 /** Source references of a checkpoint's behavior, edge and decision lines (repo paths without the line). */
 export const refsOf = (cp: Checkpoint): string[] => cp.lines.flatMap((l) => ("ref" in l ? [l.ref.slice(0, l.ref.lastIndexOf(":"))] : []));
 
-/** A repair checkpoint from `mm pr feedback`: only feedback lines, and no tests to lock. */
+/** A repair checkpoint from `rn2native pr feedback`: only feedback lines, and no tests to lock. */
 /** The checkpoint's `covered` line: its behavior was built earlier, so its tests may pass on the stub. */
 export const coveredBy = (cp: Checkpoint): string | null => cp.lines.flatMap((l) => (l.kind === "covered" ? [l.by] : []))[0] ?? null;
 

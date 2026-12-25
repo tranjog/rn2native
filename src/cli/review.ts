@@ -1,10 +1,10 @@
 // The review gate (TOOLING_CONTRACT §6): writes an arch and a parity packet for the checkpoint's
-// diff, runs each through `mm agent run --skill mm-review --role reviewer` in a fresh process, and
-// validates the reviewer's mm-review/1 JSON. The reviewer gives findings, never a verdict: any valid
+// diff, runs each through `rn2native agent run --skill port-review --role reviewer` in a fresh process, and
+// validates the reviewer's rn2native-review/1 JSON. The reviewer gives findings, never a verdict: any valid
 // finding fails the gate. Output that isn't valid gets one retry, then INVALID reviewer-invalid.
-// The porter's answers to earlier findings (`mm finding answer`) go into the next packet: the
+// The porter's answers to earlier findings (`rn2native finding answer`) go into the next packet: the
 // reviewer drops an answered finding or restates it, and a restated one is a `disputed-finding`.
-// A finding the owner rejects (`mm finding reject`) goes into later packets as `rejected`: the
+// A finding the owner rejects (`rn2native finding reject`) goes into later packets as `rejected`: the
 // reviewer doesn't raise it again, and it is no longer among the findings the next review checks.
 //
 // Reviews converge: the first review of a run reads the whole checkpoint diff; each later one reads
@@ -32,7 +32,7 @@ const git = (root: string, ...args: string[]) => run("git", args, { cwd: root, t
 
 /**
  * The diff starts after the platform's last committed checkpoint or checkpoint repair, or where the
- * branch left main. When `mm feature sync` merged main since that checkpoint, the base is the
+ * branch left main. When `rn2native feature sync` merged main since that checkpoint, the base is the
  * checkpoint with that main merged in (a tree, `git merge-tree`), so what main brought isn't the
  * checkpoint's to review (auth.login biometrics-arrival, 2026-11-23: #155's foundation in the
  * diff). Where that merge conflicts, the checkpoint itself.
@@ -44,8 +44,8 @@ export const reviewBase = (root: string, feature: string, platform: string): str
     "log",
     "-1",
     "--format=%H",
-    `--grep=^MM-Checkpoint: ${feature}/[^/]*/${platform}$`,
-    `--grep=^MM-Checkpoint-Repair: ${feature}/[^/]*/${platform}$`,
+    `--grep=^Port-Checkpoint: ${feature}/[^/]*/${platform}$`,
+    `--grep=^Port-Checkpoint-Repair: ${feature}/[^/]*/${platform}$`,
     `${base}..HEAD`,
   ).stdout.trim();
   if (!last) return base;
@@ -85,7 +85,7 @@ export type Finding = {
 
 export const NEEDS = ["plan", "tests", "manifest"];
 
-/** The porter's reply to a review finding (`mm finding answer`), kept in the run's answers.json. */
+/** The porter's reply to a review finding (`rn2native finding answer`), kept in the run's answers.json. */
 export type Answer = { id: string; cycle: number; finding_id: string; kind: string; finding: Finding; note: string; ref: string; at: string };
 
 export const answersPath = (runId: string) => join("evidence/runs", runId, "answers.json");
@@ -95,7 +95,7 @@ export const readAnswers = (root: string, runId: string): Answer[] => {
   return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : [];
 };
 
-/** The owner's rejection of a review finding (`mm finding reject`), kept in the run's rejections.json. */
+/** The owner's rejection of a review finding (`rn2native finding reject`), kept in the run's rejections.json. */
 export type Rejection = { id: string; cycle: number; finding_id: string; kind: string; finding: Finding; answer: string | null; reason: string; at: string };
 
 export const rejectionsPath = (runId: string) => join("evidence/runs", runId, "rejections.json");
@@ -111,13 +111,13 @@ export const ruleIds = (root: string, platform: string): Set<string> => {
   return new Set(existsSync(doc) ? (readFileSync(doc, "utf8").match(/\b(?:IOS|AND)-[A-Z]+-\d+\b/g) ?? []) : []);
 };
 
-/** The last JSON object in the output with schema mm-review/1, or null. */
+/** The last JSON object in the output with schema rn2native-review/1, or null. */
 export const extractReview = (output: string): unknown => {
   const end = output.lastIndexOf("}");
   for (let start = output.lastIndexOf("{", end); start >= 0; start = output.lastIndexOf("{", start - 1)) {
     try {
       const parsed = JSON.parse(output.slice(start, end + 1));
-      if (parsed?.schema === "mm-review/1") return parsed;
+      if (parsed?.schema === "rn2native-review/1") return parsed;
     } catch {
       // keep looking further back
     }
@@ -126,7 +126,7 @@ export const extractReview = (output: string): unknown => {
 };
 
 /**
- * Validates mm-review/1: every finding needs a known rule, an existing rn_ref, or two locations.
+ * Validates rn2native-review/1: every finding needs a known rule, an existing rn_ref, or two locations.
  * `answer` must name one of the packet's answers; `needs` is plan, tests or manifest.
  */
 export const validateReview = (
@@ -137,7 +137,7 @@ export const validateReview = (
   previousIds: Set<string> = new Set(),
 ): { findings: Finding[]; errors: string[] } => {
   const errors: string[] = [];
-  if (!parsed || typeof parsed !== "object") return { findings: [], errors: ["no JSON object with \"schema\": \"mm-review/1\" in the final message"] };
+  if (!parsed || typeof parsed !== "object") return { findings: [], errors: ["no JSON object with \"schema\": \"rn2native-review/1\" in the final message"] };
   const findings = (parsed as { findings?: unknown }).findings;
   if (!Array.isArray(findings)) return { findings: [], errors: ["\"findings\" must be an array"] };
   findings.forEach((f, i) => {
@@ -160,7 +160,7 @@ export const validateReview = (
   return { findings: errors.length ? [] : (findings as Finding[]), errors };
 };
 
-/** A finding as a gate failure. `findingId` (`parity-1`) is what `mm finding answer` takes. */
+/** A finding as a gate failure. `findingId` (`parity-1`) is what `rn2native finding answer` takes. */
 export const toFailure = (kind: string, finding: Finding, artifact: string, findingId?: string): Failure => {
   const [file, line] = (finding.locations[0] ?? "").split(":");
   return {
@@ -247,7 +247,7 @@ export type ReviewRecord = { base: string; tree: string; findings: Array<Finding
 
 /** A git tree of the platform's files as they are now, untracked included (a scratch index). */
 export const snapshotTree = (root: string, platform: string): string | null => {
-  const index = join(tmpdir(), `mm-review-index-${process.pid}-${Date.now()}`);
+  const index = join(tmpdir(), `port-review-index-${process.pid}-${Date.now()}`);
   const opts = { cwd: root, timeoutMinutes: 2, gitIndex: index };
   try {
     if (run("git", ["read-tree", "HEAD"], opts).status !== 0) return null;
@@ -329,10 +329,10 @@ const review = (scope: GateScope, packet: Packet, dir: string, role: string, rec
   let prompt = base;
   let errors: string[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const agent = agentRun(["--skill", "mm-review", "--role", role, "--prompt", prompt], scope.root);
+    const agent = agentRun(["--skill", "port-review", "--role", role, "--prompt", prompt], scope.root);
     if (agent.status !== "PASS") {
       if (attempt === 1 && truncated(agent.failures)) {
-        prompt = `${base}\nYour previous answer ran to the output limit without a result. Use the read tools to open the files, then answer with only the mm-review/1 JSON.`;
+        prompt = `${base}\nYour previous answer ran to the output limit without a result. Use the read tools to open the files, then answer with only the rn2native-review/1 JSON.`;
         continue;
       }
       return { status: agent.status, failures: agent.failures.map((f) => ({ ...f, message: `${packet.kind} review: ${f.message}${attempt === 2 ? " (after one retry)" : ""}` })) };
@@ -363,7 +363,7 @@ const review = (scope: GateScope, packet: Packet, dir: string, role: string, rec
       };
     }
     errors = checked.errors;
-    prompt = `${base}\nYour previous answer was rejected: ${errors.join("; ")}. Answer again with only the mm-review/1 JSON.`;
+    prompt = `${base}\nYour previous answer was rejected: ${errors.join("; ")}. Answer again with only the rn2native-review/1 JSON.`;
   }
   return { status: "INVALID", failures: [{ id: "reviewer-invalid", message: `${packet.kind} review: ${errors.join("; ")}`, artifact: dir }] };
 };

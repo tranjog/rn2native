@@ -1,10 +1,10 @@
-// mm decision approve <feature> <id> keep|fix --note "<one line>"
-// mm decision approve <feature> --all-proposed --note "<one line>"
+// rn2native decision approve <feature> <id> keep|fix --note "<one line>"
+// rn2native decision approve <feature> --all-proposed --note "<one line>"
 //
 // Bug decisions are the owner's (#38): a `fix` changes what users see and becomes an accepted
-// difference from the reference, so a rerun of mm-plan must not flip it. The plan proposes each
+// difference from the reference, so a rerun of port-plan must not flip it. The plan proposes each
 // decision; the owner approves it here, at a terminal, into plans/<feature>.decisions (protected
-// like plans/*.lock, changed only by MM-Decision commits). `plan check` then requires every plan
+// like plans/*.lock, changed only by Port-Decision commits). `plan check` then requires every plan
 // decision to match an approved one; an unapproved one is listed as pending, not a stop.
 // --all-proposed approves every pending decision as the plan proposes it, in one commit.
 
@@ -24,7 +24,7 @@ export const decisionsPath = (feature: string) => `plans/${feature}.decisions`;
 /** The owner's one command for a feature's pending batch, or null when nothing is pending. */
 export const approveAllCommand = (feature: string, pending: unknown[]): string | null =>
   pending.length ? `rn2native decision approve ${feature} --all-proposed --note "<one line>"` : null;
-export const decisionTrailer = (feature: string, id: string) => `MM-Decision: ${feature}/${id}`;
+export const decisionTrailer = (feature: string, id: string) => `Port-Decision: ${feature}/${id}`;
 
 export type Disposition = "keep" | "fix";
 export type Approved = { id: string; disposition: Disposition; note: string; date: string };
@@ -53,7 +53,7 @@ const bugNumber = (id: string) => Number(id.split("-bug-")[1] ?? 0);
 
 export const renderDecisions = (approved: Map<string, Approved>): string =>
   [
-    "# Owner-approved bug decisions (mm decision approve). mm-plan copies each into the plan as it is.",
+    "# Owner-approved bug decisions (rn2native decision approve). port-plan copies each into the plan as it is.",
     ...[...approved.values()].sort((a, b) => bugNumber(a.id) - bugNumber(b.id)).map((d) => `${d.id} | ${d.disposition} | ${d.note} | ${d.date}`),
     "",
   ].join("\n");
@@ -76,7 +76,7 @@ export const checkDecisions = (feature: string, proposed: Proposed[], approved: 
   return { mismatched, pending };
 };
 
-/** Whether plans/<feature>.decisions changed outside `mm decision approve` (uncommitted, or a commit without its trailer). */
+/** Whether plans/<feature>.decisions changed outside `rn2native decision approve` (uncommitted, or a commit without its trailer). */
 export const decisionsTampered = (root: string, feature: string, base: string): boolean => {
   const path = decisionsPath(feature);
   const git = (...args: string[]) => run("git", args, { cwd: root, timeoutMinutes: 2 }).stdout;
@@ -85,7 +85,7 @@ export const decisionsTampered = (root: string, feature: string, base: string): 
     .split("\x01")
     .map((body) => body.trim())
     .filter(Boolean)
-    .some((body) => !/^MM-Decision: /m.test(body));
+    .some((body) => !/^Port-Decision: /m.test(body));
 };
 
 /** Every proposed decision not yet approved, approved as proposed with `note`; returns the ids it added. */
@@ -102,14 +102,14 @@ export const approveProposed = (proposed: Proposed[], approved: Map<string, Appr
 const ownerAtTTY = () => Boolean(process.stdin.isTTY && process.stdout.isTTY) && !process.env[HANDOFF_ENV];
 
 const approve = (args: string[], tty: boolean, today: string): Result => {
-  const usage = 'mm decision approve <feature> <id> keep|fix --note "<one line>" | mm decision approve <feature> --all-proposed --note "<one line>"';
+  const usage = 'rn2native decision approve <feature> <id> keep|fix --note "<one line>" | rn2native decision approve <feature> --all-proposed --note "<one line>"';
   const { options, flags, positional } = parseArgs(args, ["note"], ["all-proposed"]);
   if (flags.has("all-proposed")) return approveAll(positional, options.note, tty, today, usage);
   const [feature, id, disposition] = positional;
   if (positional.length !== 3 || !["keep", "fix"].includes(disposition) || !options.note?.trim()) throw new UsageError(usage);
   if (!new RegExp(`^${feature.replace(/\./g, "\\.")}-bug-\\d+$`).test(id)) throw new UsageError(`decision ids are ${feature}-bug-<n>`);
   if (/[|\n]/.test(options.note)) throw new UsageError("--note is one line without |");
-  if (!tty) throw new Stop("BLOCKED", { id: "tty-required", message: "mm decision approve is the owner's: run it in a terminal" });
+  if (!tty) throw new Stop("BLOCKED", { id: "tty-required", message: "rn2native decision approve is the owner's: run it in a terminal" });
   const root = featureRoot(feature);
   const approved = readDecisions(root, feature);
   approved.set(id, { id, disposition: disposition as Disposition, note: options.note.trim(), date: today });
@@ -124,7 +124,7 @@ const approveAll = (positional: string[], note: string | undefined, tty: boolean
   const [feature] = positional;
   if (positional.length !== 1 || !note?.trim()) throw new UsageError(usage);
   if (/[|\n]/.test(note)) throw new UsageError("--note is one line without |");
-  if (!tty) throw new Stop("BLOCKED", { id: "tty-required", message: "mm decision approve is the owner's: run it in a terminal" });
+  if (!tty) throw new Stop("BLOCKED", { id: "tty-required", message: "rn2native decision approve is the owner's: run it in a terminal" });
   const root = featureRoot(feature);
   const file = join(root, planPath(feature));
   if (!existsSync(file)) throw new Stop("FAIL", { id: "plan-missing", message: `${planPath(feature)} doesn't exist: nothing is proposed yet` });
@@ -145,5 +145,5 @@ const approveAll = (positional: string[], note: string | undefined, tty: boolean
 
 export const decision = (args: string[], tty = ownerAtTTY(), today = new Date().toISOString().slice(0, 10)): Result => {
   if (args[0] === "approve") return approve(args.slice(1), tty, today);
-  throw new UsageError('mm decision approve <feature> <id> keep|fix --note "<one line>"');
+  throw new UsageError('rn2native decision approve <feature> <id> keep|fix --note "<one line>"');
 };

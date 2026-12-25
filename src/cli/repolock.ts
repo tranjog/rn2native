@@ -1,4 +1,4 @@
-// A lock on the feature checkout's git index, across processes: `mm run --parallel` runs an iOS and an
+// A lock on the feature checkout's git index, across processes: `rn2native run --parallel` runs an iOS and an
 // Android lane in one worktree, and staging then committing is two git commands another lane could
 // interleave with (its staged files landing in this commit, or `index.lock` refusing one of them).
 
@@ -26,7 +26,7 @@ const alive = (pid: number) => {
 /** The lock directory: in the repository's common git dir, so every worktree of it shares one. */
 export const lockDir = (root: string): string => {
   const common = run("git", ["rev-parse", "--git-common-dir"], { cwd: root, timeoutMinutes: 1 }).stdout.trim() || ".git";
-  return join(isAbsolute(common) ? common : join(root, common), "mm-index.lock.d");
+  return join(isAbsolute(common) ? common : join(root, common), "rn2native-index.lock.d");
 };
 
 /** The lock directories this process holds: a nested call (a protected file's write around the
@@ -34,7 +34,7 @@ export const lockDir = (root: string): string => {
 const held = new Set<string>();
 
 /**
- * Runs `body` holding the repository's mm index lock (mkdir is atomic); waits up to five minutes for
+ * Runs `body` holding the repository's rn2native index lock (mkdir is atomic); waits up to five minutes for
  * it. Besides staging and committing, a protected file's write and its commit run under it, and the
  * integrity gate reads the checkout under it, so the other lane never sees the file written but not
  * yet committed. Re-entrant within one process.
@@ -57,7 +57,7 @@ export const withRepoLock = <T>(root: string, body: () => T, dir = lockDir(root)
         // Being made or removed right now: look again.
       }
       if ((holder && !alive(holder)) || Date.now() - since > STALE_MS) rmSync(dir, { recursive: true, force: true });
-      else if (Date.now() > deadline) throw new Stop("INFRA", { id: "repo-locked", message: `another mm process (pid ${holder || "?"}) has held ${dir} for over five minutes` });
+      else if (Date.now() > deadline) throw new Stop("INFRA", { id: "repo-locked", message: `another rn2native process (pid ${holder || "?"}) has held ${dir} for over five minutes` });
       else pause(250);
     }
   }

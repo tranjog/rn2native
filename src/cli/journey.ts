@@ -4,9 +4,9 @@
 // same flow in evidence/rn-reference/ (state, trace and persisted-state diffs).
 //
 // RN captures of the 17 shared journeys come from `rn2native parity null-test` (#3). Checkpoint
-// flows are new, so their captures come from `mm reference capture` on a device with the RN E2E
+// flows are new, so their captures come from `rn2native reference capture` on a device with the RN E2E
 // build (reference.ts); without one the gate is BLOCKED `reference-uncaptured`.
-// The runner is the running mm's copy (trusted tooling), not the worktree's.
+// The runner is the running rn2native's copy (trusted tooling), not the worktree's.
 //
 // Before the feature's last checkpoint only the route and requests are compared (`route-trace`):
 // RN's screen does all its work on mount, so state that later checkpoints port can't match yet.
@@ -84,7 +84,7 @@ export const journeyFlows = (scope: Pick<GateScope, "root" | "feature" | "checkp
         flow: flow.id,
         reference: referenceDir(scope.root, scope.platform, { id: flow.id }),
         scope: "full",
-        // Signed in afresh, as `mm reference capture` captured it, unless it starts signed out.
+        // Signed in afresh, as `rn2native reference capture` captured it, unless it starts signed out.
         signIn: !startsSignedOut(readFileSync(join(scope.root, "shared/e2e/flows", `${flow.id}.yaml`), "utf8")),
       });
   // null-test captures keep two runs; the first is the reference.
@@ -118,7 +118,7 @@ export const journeyGate = (scope: GateScope): GateOutcome => {
       status: "BLOCKED",
       failures: missing.map((f) => ({
         id: "reference-uncaptured",
-        message: `no RN capture of ${f.id} on ${scope.platform} at ${f.reference}: capture it with rn2native reference capture ${f.id.includes("/") ? f.id.replace("/", " ") : f.id} --device <the RN reference device> (mm run does it)`,
+        message: `no RN capture of ${f.id} on ${scope.platform} at ${f.reference}: capture it with rn2native reference capture ${f.id.includes("/") ? f.id.replace("/", " ") : f.id} --device <the RN reference device> (rn2native run does it)`,
       })),
     };
 
@@ -129,7 +129,7 @@ export const journeyGate = (scope: GateScope): GateOutcome => {
   const network = ensureOnline(device);
   if (!network.ok) return { status: "INFRA", failures: [{ id: "device-offline", message: network.message ?? `${device} is offline` }] };
   // Build the native E2E app from the feature's worktree (the gate may run from the main checkout,
-  // as mm run's agents do) and install it; over-top keeps the session when mm put it there.
+  // as rn2native run's agents do) and install it; over-top keeps the session when rn2native put it there.
   const built = build(["--platform", scope.platform, "--app", "native", "--variant", "e2e"], scope.root);
   if (built.status !== "PASS") return { status: built.status, failures: built.failures };
   const transition = readInstalled(device)?.app === "native" ? "over-top" : "fresh";

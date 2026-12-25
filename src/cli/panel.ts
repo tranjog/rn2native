@@ -1,11 +1,11 @@
 // Panel choices (owner 2026-11-28): a worker's escalation that a choice can settle doesn't wait for
-// the owner. `mm run` puts it to a panel of agents on different models (mm-panel): one proposes
+// the owner. `rn2native run` puts it to a panel of agents on different models (port-panel): one proposes
 // options and recommends one, two others vote, and the majority's option is taken (the
 // recommendation when no option has a majority). A writer applies a `relock` or `plan` option to the
-// locked files or the plan only, and `mm` itself relocks the tests or checks the plan; a `port`
+// locked files or the plan only, and `rn2native` itself relocks the tests or checks the plan; a `port`
 // option is guidance for the next run of the step that escalated: the port agent, or the tests
 // agent, whose checkpoint tests aren't locked yet, so a change to them is guidance, not a relock. Each choice is recorded in plans/<feature>.choices
-// (only `mm` commits it, MM-Choice) and listed in the PR for the owner to confirm. The owner's own
+// (only `rn2native` commits it, Port-Choice) and listed in the PR for the owner to confirm. The owner's own
 // actions stay theirs: approving decisions, rejecting findings, and high-risk escalations.
 
 import { ghRun } from "./gh.ts";
@@ -35,8 +35,8 @@ export const MAX_CHOICES_PER_SCOPE = 3;
 const CHANGE_MAX = 2000;
 
 export type PanelOption = { id: string; action: Action; title: string; change: string; files: string[]; keeps_checks: boolean; why: string };
-export type Proposal = { schema: "mm-panel/1"; kind: "proposal"; summary: string; options: PanelOption[]; recommended: string; owner_only: boolean };
-export type Vote = { schema: "mm-panel/1"; kind: "vote"; vote: string; why: string; concerns: string };
+export type Proposal = { schema: "rn2native-panel/1"; kind: "proposal"; summary: string; options: PanelOption[]; recommended: string; owner_only: boolean };
+export type Vote = { schema: "rn2native-panel/1"; kind: "vote"; vote: string; why: string; concerns: string };
 
 export type Escalation = {
   run_id: string;
@@ -72,13 +72,13 @@ export const readChoices = (root: string, feature: string): Choice[] => {
   return existsSync(path) ? ((JSON.parse(readFileSync(path, "utf8")) as { choices: Choice[] }).choices ?? []) : [];
 };
 
-/** The last mm-panel/1 JSON of `kind` in a model's output, as extractReview finds mm-review/1. */
+/** The last rn2native-panel/1 JSON of `kind` in a model's output, as extractReview finds rn2native-review/1. */
 export const extractPanel = (output: string, kind: "proposal" | "vote"): unknown => {
   const end = output.lastIndexOf("}");
   for (let start = output.lastIndexOf("{", end); start >= 0; start = output.lastIndexOf("{", start - 1)) {
     try {
       const parsed = JSON.parse(output.slice(start, end + 1));
-      if (parsed?.schema === "mm-panel/1" && parsed.kind === kind) return parsed;
+      if (parsed?.schema === "rn2native-panel/1" && parsed.kind === kind) return parsed;
     } catch {
       // keep looking further back
     }
@@ -89,7 +89,7 @@ export const extractPanel = (output: string, kind: "proposal" | "vote"): unknown
 /** A proposal's problems: each option's action, its files (locked files for relock, the plan for plan, none for port). */
 export const validateProposal = (value: unknown, feature: string, lockedFiles: Set<string>): { proposal: Proposal | null; errors: string[] } => {
   const p = value as Proposal | null;
-  if (!p) return { proposal: null, errors: ["no mm-panel/1 proposal JSON in the answer"] };
+  if (!p) return { proposal: null, errors: ["no rn2native-panel/1 proposal JSON in the answer"] };
   const errors: string[] = [];
   const options = Array.isArray(p.options) ? p.options : [];
   if (options.length < 1 || options.length > 4) errors.push("options: one to four");
@@ -164,7 +164,7 @@ export const escalationOf = (root: string, outcome: Result): Escalation | null =
 };
 
 export type PanelDeps = {
-  /** `mm agent run` with a role, in the feature's worktree: the model's output, or the failure. */
+  /** `rn2native agent run` with a role, in the feature's worktree: the model's output, or the failure. */
   agent: (role: string, prompt: string) => Result;
   relock: (args: string[]) => Result;
   planCheck: () => Result;
@@ -202,7 +202,7 @@ const ask = <T>(deps: PanelDeps, role: string, base: string, parse: (output: str
     const parsed = parse(String(out.data?.output ?? ""));
     if (parsed.value) return { value: parsed.value, model, failures: [] };
     errors = parsed.errors;
-    prompt = `${base}\nYour previous answer was rejected: ${errors.join("; ")}. Answer again with only the mm-panel/1 JSON.`;
+    prompt = `${base}\nYour previous answer was rejected: ${errors.join("; ")}. Answer again with only the rn2native-panel/1 JSON.`;
   }
   return { value: null, model, failures: [{ id: "panel-invalid", message: `panel ${role}: ${errors.join("; ")}` }] };
 };
@@ -228,7 +228,7 @@ export const settle = (root: string, feature: string, escalation: Escalation, de
   if (scoped.length >= MAX_CHOICES_PER_SCOPE)
     return stop("panel-exhausted", `the panel already settled ${scoped.length} escalations on ${escalation.checkpoint} ${escalation.platform}; this one is the owner's`);
   const scopes = lockedScopes(root, feature);
-  const dir = join("evidence/.mm/panel", `${feature}-${escalation.checkpoint}-${escalation.platform}-${stamp()}`);
+  const dir = join("evidence/.rn2native/panel", `${feature}-${escalation.checkpoint}-${escalation.platform}-${stamp()}`);
   const packetPath = join(dir, "packet.json");
   writeArtifact(
     join(root, packetPath),
@@ -267,7 +267,7 @@ export const settle = (root: string, feature: string, escalation: Escalation, de
   const votes = VOTERS.map((role) => {
     const asked = ask<Vote>(deps, role, `vote: the packet is ${packetPath} and the proposal ${proposalPath}`, (output) => {
       const v = extractPanel(output, "vote") as Vote | null;
-      return v && ids.has(v.vote) ? { value: v, errors: [] } : { value: null, errors: [v ? `vote names one of ${[...ids].join(", ")}` : "no mm-panel/1 vote JSON in the answer"] };
+      return v && ids.has(v.vote) ? { value: v, errors: [] } : { value: null, errors: [v ? `vote names one of ${[...ids].join(", ")}` : "no rn2native-panel/1 vote JSON in the answer"] };
     });
     // A voter that can't answer abstains: the panel goes on with the others.
     return { role, model: asked.model, vote: asked.value?.vote ?? null, why: asked.value?.why ?? asked.failures.map((f) => f.message).join("; "), concerns: asked.value?.concerns ?? "" };
@@ -288,11 +288,11 @@ export const settle = (root: string, feature: string, escalation: Escalation, de
     const changed = deps.changed();
     const allowed = new Set(option.files);
     // Anything the writer changed outside the option's files goes back as it was, but not the other
-    // lane's work in progress (mm run --parallel): it changes files while the writer runs, too.
+    // lane's work in progress (rn2native run --parallel): it changes files while the writer runs, too.
     const outside = changed.filter((f) => !allowed.has(f) && !otherLane(f, escalation.platform));
     for (const f of outside) deps.restore(f, before.get(f) ?? null);
     const applied = changed.filter((f) => allowed.has(f));
-    // Both lanes share the checkpoint's plan (mm run --parallel): when both escalate the same plan gap,
+    // Both lanes share the checkpoint's plan (rn2native run --parallel): when both escalate the same plan gap,
     // the other lane's panel may have written and committed the fix while this one ran, leaving its
     // writer nothing to change. That committed plan choice is this one's change.
     const sibling = applied.length || option.action !== "plan" ? null : siblingPlanChoice(root, feature, escalation);
@@ -330,8 +330,8 @@ export const settle = (root: string, feature: string, escalation: Escalation, de
   // Read again: the other lane's panel may have recorded a choice while this one ran. The write and
   // its commit hold the repo lock, so the other lane's integrity gate never sees it uncommitted.
   deps.locked(() => {
-    writeFileSync(join(root, choicesPath(feature)), `${JSON.stringify({ schema: "mm-choices/1", feature, choices: [...readChoices(root, feature), choice] }, null, 2)}\n`);
-    deps.commit([choicesPath(feature)], `choice: ${feature} ${escalation.checkpoint} ${escalation.platform}: ${option.title}`.slice(0, 120), `MM-Choice: ${feature}/${escalation.checkpoint}/${escalation.platform} ${id}`);
+    writeFileSync(join(root, choicesPath(feature)), `${JSON.stringify({ schema: "rn2native-choices/1", feature, choices: [...readChoices(root, feature), choice] }, null, 2)}\n`);
+    deps.commit([choicesPath(feature)], `choice: ${feature} ${escalation.checkpoint} ${escalation.platform}: ${option.title}`.slice(0, 120), `Port-Choice: ${feature}/${escalation.checkpoint}/${escalation.platform} ${id}`);
   });
   if (escalation.url)
     deps.comment(escalation.url, `Settled by the panel (\`${id}\`, ${tally_}, ${rule}): **${option.title}** (${option.action}). The run goes on; confirm it in the PR's Panel choices.\n\n🤖 Posted by \`rn2native run\`'s panel.`);
@@ -340,10 +340,10 @@ export const settle = (root: string, feature: string, escalation: Escalation, de
 
 /** The real dependencies, in the feature's worktree. */
 /**
- * In a lane of `mm run --parallel` (MM_LANE), a file outside this lane's platform directory and
+ * In a lane of `rn2native run --parallel` (RN2NATIVE_LANE), a file outside this lane's platform directory and
  * plans/: the other lane may be writing it, so the panel never puts it back.
  */
-export const otherLane = (path: string, platform: string, lane = process.env.MM_LANE): boolean =>
+export const otherLane = (path: string, platform: string, lane = process.env.RN2NATIVE_LANE): boolean =>
   !!lane && !path.startsWith(`${platform}/`) && !path.startsWith("plans/");
 
 export const panelDeps = (root: string, feature: string): PanelDeps => {
@@ -358,7 +358,7 @@ export const panelDeps = (root: string, feature: string): PanelDeps => {
   return {
     agent: (role, prompt) => {
       try {
-        return agentRun(["--skill", "mm-panel", "--role", role, "--prompt", prompt], root);
+        return agentRun(["--skill", "port-panel", "--role", role, "--prompt", prompt], root);
       } catch (error) {
         if (error instanceof Stop) return result("agent run", error.status, [error.failure]);
         throw error;

@@ -1,10 +1,10 @@
-// mm pr open <run-id> [--draft] [--dry-run] and mm escalate <run-id> --reason <code> --note "<line>"
+// rn2native pr open <run-id> [--draft] [--dry-run] and rn2native escalate <run-id> --reason <code> --note "<line>"
 // (TOOLING_CONTRACT §2, §8). These are the only commands that write to GitHub. They push the
 // feature branch, never main, and never merge.
 //
 // pr open: every plan checkpoint must be committed on both platforms. It records the feature's
 // acceptance in the manifest (feature status and the flows it completes set to `accepted`, in an
-// `MM-PR:` commit, so merging the PR is the acceptance), pushes, and opens the PR (or updates the
+// `Port-PR:` commit, so merging the PR is the acceptance), pushes, and opens the PR (or updates the
 // feature's open PR, such as an escalation's draft). --dry-run does neither and returns the body.
 // escalate: records the reason, releases the run's device lock, commits the stopped checkpoint's
 // summary and opens a draft PR with the reason (or comments on the open one).
@@ -157,7 +157,7 @@ export const renderBody = (input: {
   checklist?: string;
   /** Bug decision ids the owner approved (plans/<feature>.decisions); the rest are the plan's proposals, #38. */
   approved?: Set<string>;
-  /** Commits on the branch without an `mm` trailer (gate.ts commitsOutsideMm), #44. */
+  /** Commits on the branch without an `rn2native` trailer (gate.ts commitsOutsideMm), #44. */
   outside?: Array<{ sha: string; subject: string }>;
 }): string => {
   const plan = parsePlan(input.plan);
@@ -216,7 +216,7 @@ export const renderBody = (input: {
     "",
     "## Rejected review findings",
     "",
-    "Review findings you rejected with `mm finding reject`; later reviews didn't raise them again.",
+    "Review findings you rejected with `rn2native finding reject`; later reviews didn't raise them again.",
     "",
     ...rejectionLines(input.scopes),
     "",
@@ -241,7 +241,7 @@ export const renderBody = (input: {
   }
   if (input.guarded.length) out.push("", "## Flows whose guarded paths this PR changes", "", ...input.guarded.map((f) => `- [ ] \`${f.id}\`: run it again on both platforms`));
   if (input.outside?.length)
-    out.push("", "## Commits outside mm", "", "These commits carry no trailer `mm` writes. Check each was meant:", "", ...input.outside.map((c) => `- ${c.sha} ${c.subject}`));
+    out.push("", "## Commits outside rn2native", "", "These commits carry no trailer `rn2native` writes. Check each was meant:", "", ...input.outside.map((c) => `- ${c.sha} ${c.subject}`));
   if (input.checklist) out.push("", input.checklist);
   out.push("", "🤖 Opened by `rn2native pr open`; only the owner merges.");
   return `${out.join("\n")}\n`;
@@ -277,14 +277,14 @@ const push = (root: string, branch: string, verify = true) => {
 // --- pr open -----------------------------------------------------------------------------
 
 /**
- * `mm pr open`'s argument is a checkpoint run id (`<feature>-<checkpoint>-<platform>-<stamp>`), the
+ * `rn2native pr open`'s argument is a checkpoint run id (`<feature>-<checkpoint>-<platform>-<stamp>`), the
  * last run's: its platform decides which checkpoints must be committed. A feature name gets the usage
  * line and what to pass instead.
  */
 export const prOpenRunId = (arg: string): string => {
   if (/-(ios|android)-\d{8}T\d{6}Z$/.test(arg)) return arg;
   throw new UsageError(
-    `mm pr open <run-id> [--draft] [--dry-run]: "${arg}" isn't a checkpoint run id; pass the run_id of the feature's last checkpoint (from checkpoint start, such as ${arg}-<checkpoint>-ios-20261120T101500Z)`,
+    `rn2native pr open <run-id> [--draft] [--dry-run]: "${arg}" isn't a checkpoint run id; pass the run_id of the feature's last checkpoint (from checkpoint start, such as ${arg}-<checkpoint>-ios-20261120T101500Z)`,
   );
 };
 
@@ -299,7 +299,7 @@ export const acceptedOnMain = (root: string, feature: string): boolean => {
   return false;
 };
 
-/** The issue a repair checkpoint came from (`issue-<n>-repair-<k>`, mm pr feedback --issue), as a list. */
+/** The issue a repair checkpoint came from (`issue-<n>-repair-<k>`, rn2native pr feedback --issue), as a list. */
 export const issueOf = (checkpoint: string): number[] => {
   const m = /^issue-(\d+)-repair-\d+$/.exec(checkpoint);
   return m ? [Number(m[1])] : [];
@@ -307,12 +307,12 @@ export const issueOf = (checkpoint: string): number[] => {
 
 export type FollowUpCommit = { sha: string; subject: string; trailers: string[] };
 
-/** A merged feature's follow-up PR body: the commits since main, each with its `MM-` trailers, and the checks. */
+/** A merged feature's follow-up PR body: the commits since main, each with its `Port-` trailers, and the checks. */
 export const renderFollowUpBody = (feature: string, commits: FollowUpCommit[], checklist: string, issues: number[] = []): string =>
   [
     `Follow-up to \`${feature}\`, which main already accepts on iOS and Android: commits made on its branch after its PR merged, such as the owner's bug decisions or a repair checkpoint.`,
     "",
-    // A repair from an issue (mm pr feedback --issue) closes it when this merges.
+    // A repair from an issue (rn2native pr feedback --issue) closes it when this merges.
     ...(issues.length ? [...issues.map((n) => `Closes #${n}.`), ""] : []),
     "## Commits",
     "",
@@ -340,7 +340,7 @@ const publishPr = (root: string, branch: string, title: string, body: string, fl
 };
 
 /**
- * `mm pr open` for a feature main already accepts: the checkpoints and the manifest's acceptance are
+ * `rn2native pr open` for a feature main already accepts: the checkpoints and the manifest's acceptance are
  * on main, so only the commits since then go up, after the local checks, as their own PR.
  */
 const prFollowUp = (root: string, feature: string, runId: string, flags: Set<string>): Result => {
@@ -351,7 +351,7 @@ const prFollowUp = (root: string, feature: string, runId: string, flags: Set<str
     .filter(Boolean)
     .map((entry) => {
       const [sha, subject, trailers = ""] = entry.split("\x1f");
-      return { sha, subject, trailers: trailers.split("\n").filter((line) => line.startsWith("MM-")) };
+      return { sha, subject, trailers: trailers.split("\n").filter((line) => line.startsWith("Port-")) };
     });
   if (!commits.length) throw new Stop("BLOCKED", { id: "nothing-to-open", message: `${feature} is accepted on main and its branch has no commits since` });
   const head = () => git(root, "rev-parse", "HEAD").stdout.trim();
@@ -375,7 +375,7 @@ const prFollowUp = (root: string, feature: string, runId: string, flags: Set<str
 
 const prOpen = (args: string[]): Result => {
   const { flags, positional } = parseArgs(args, [], ["draft", "dry-run"]);
-  if (positional.length !== 1) throw new UsageError("mm pr open <run-id> [--draft] [--dry-run]");
+  if (positional.length !== 1) throw new UsageError("rn2native pr open <run-id> [--draft] [--dry-run]");
   const { root, run: started } = findRun(prOpenRunId(positional[0]));
   const { feature } = started;
   if ((started.kind ?? "checkpoint") !== "checkpoint") throw new Stop("BLOCKED", { id: "not-a-checkpoint-run", message: `${started.run_id} is a ${started.kind} run; pass the run id from checkpoint start` });
@@ -429,7 +429,7 @@ const prOpen = (args: string[]): Result => {
   text = acceptInManifest(text, "feature", feature, "status", PLATFORMS);
   for (const { flow, platforms } of flows) text = acceptInManifest(text, "id", flow.id, "human", platforms);
   writeFileSync(join(root, MANIFEST), text);
-  commitPaths(root, [MANIFEST], `manifest: accept ${feature}`, `MM-PR: ${feature}`);
+  commitPaths(root, [MANIFEST], `manifest: accept ${feature}`, `Port-PR: ${feature}`);
 
   // The local checks replace CI (#64): opening, updating or readying the PR needs them to pass on
   // the commit it pushes. Checks that passed on an earlier commit, with no relevant changes since, aren't rerun.
@@ -447,7 +447,7 @@ export const pr = (args: string[]): Result => {
   if (sub === "open") return prOpen(rest);
   if (sub === "feedback") return prFeedback(rest);
   if (sub === "harvest") return prHarvest(rest);
-  throw new UsageError("mm pr open <run-id> [--draft] [--dry-run] | mm pr feedback <pr> | mm pr harvest <pr> [--open]");
+  throw new UsageError("rn2native pr open <run-id> [--draft] [--dry-run] | rn2native pr feedback <pr> | rn2native pr harvest <pr> [--open]");
 };
 
 // --- escalate ----------------------------------------------------------------------------
@@ -456,7 +456,7 @@ export const pr = (args: string[]): Result => {
 export const NOTE_MAX = 300;
 
 export const escalate = (args: string[]): Result => {
-  const usage = `mm escalate <run-id> --reason <${ESCALATION_CODES.join("|")}> --note "<one line, at most ${NOTE_MAX} characters>" [--dry-run]`;
+  const usage = `rn2native escalate <run-id> --reason <${ESCALATION_CODES.join("|")}> --note "<one line, at most ${NOTE_MAX} characters>" [--dry-run]`;
   const { options, flags, positional } = parseArgs(args, ["reason", "note"], ["dry-run"]);
   if (positional.length !== 1 || !options.reason || !options.note) throw new UsageError(usage);
   if (!ESCALATION_CODES.includes(options.reason)) throw new UsageError(usage);
@@ -508,7 +508,7 @@ export const escalate = (args: string[]): Result => {
   // checkpoint keeps the summary it was committed with).
   if (isCheckpoint && !isCommitted(root, started.feature, started.checkpoint, started.platform)) {
     const summary = writeSummary(root, started);
-    commitPaths(root, [summary], `escalate: ${started.feature} ${started.checkpoint} ${started.platform}`, `MM-Escalation: ${started.feature}/${started.checkpoint}/${started.platform} ${options.reason}`);
+    commitPaths(root, [summary], `escalate: ${started.feature} ${started.checkpoint} ${started.platform}`, `Port-Escalation: ${started.feature}/${started.checkpoint}/${started.platform} ${options.reason}`);
   }
   const branch = branchFor(started.feature);
   push(root, branch, false);

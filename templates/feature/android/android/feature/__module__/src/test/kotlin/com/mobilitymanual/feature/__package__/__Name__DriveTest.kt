@@ -7,7 +7,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 
-/** `mm feature drive __feature__ --platform android` runs this with MM_DRIVE_ACTIONS and MM_DRIVE_OUT set; otherwise it does nothing. */
+/** `rn2native feature drive __feature__ --platform android` runs this with RN2NATIVE_DRIVE_ACTIONS and RN2NATIVE_DRIVE_OUT set; otherwise it does nothing. */
 class __Name__DriveTest {
     @get:Rule val mainDispatcher = MainDispatcherRule()
 

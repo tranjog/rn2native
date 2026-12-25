@@ -1,4 +1,4 @@
-// mm app sign-in (TOOLING_CONTRACT §2): signs the Maestro test account in on a device without the
+// rn2native app sign-in (TOOLING_CONTRACT §2): signs the Maestro test account in on a device without the
 // app's sign-in screens, which the native app doesn't have until they're ported.
 //
 // The host authenticates against Craft with the account from accountEnv(), then seeds the session
@@ -40,7 +40,7 @@ export type ShownGuides = { shownAppGuide: boolean; shownExerciseGuide: boolean 
 
 /**
  * The storage RN's login screen writes (app/screens/auth-screens/login/login-screen.tsx), as an
- * mm-legacy-state/1 fixture for `bin/seed-legacy-fixture --merge`.
+ * rn2native-legacy-state/1 fixture for `bin/seed-legacy-fixture --merge`.
  */
 export const sessionFixture = (auth: Authenticated, guides: ShownGuides, restored?: string, appVersion?: string | null) => {
   const u = auth.user;
@@ -74,9 +74,9 @@ export const sessionFixture = (auth: Authenticated, guides: ShownGuides, restore
   };
   const text = (value: string) => ({ type: "string", value });
   return {
-    format: "mm-legacy-state/1",
+    format: "rn2native-legacy-state/1",
     name: "mm-app-sign-in",
-    description: "The test account's session from mm app sign-in (temporary; never committed).",
+    description: "The test account's session from rn2native app sign-in (temporary; never committed).",
     mmkv: {
       user_token: text(`JWT ${auth.jwt}`),
       refresh_token: text(auth.refreshToken),
@@ -210,7 +210,7 @@ const deviceProgress = (id: string, userId: number, scratch: string): string | u
 export const signIn = (args: string[]): Result => {
   const { options } = parseArgs(args, ["device", "backup", "progress"]);
   if (!options.device || (options.backup !== undefined && options.backup !== "empty"))
-    throw new UsageError("mm app sign-in --device <id> [--backup empty] [--progress <fixture.json>]");
+    throw new UsageError("rn2native app sign-in --device <id> [--backup empty] [--progress <fixture.json>]");
   const id = options.device;
   checkLock(id);
   const env = accountEnv();

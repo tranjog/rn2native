@@ -39,7 +39,7 @@ test("each feature changes only its own module", () => {
 
 test("protected paths cover tooling, settings, the lock and generated code", () => {
   const isProtected = (path: string) => PROTECTED.some((p) => p.test(path));
-  for (const path of [".rn2native/config.json", ".agents/skills/mm-port/SKILL.md", "plans/today.index.lock", "ios/Modules/Package.swift", ".swiftlint.yml", "ios/Modules/Sources/Core/Generated/TestIDs.swift", "android/core/src/main/kotlin/com/mobilitymanual/core/generated/TestIds.kt", "docs/architecture-ios.md", "reference/rn"])
+  for (const path of [".rn2native/config.json", ".agents/skills/port-implement/SKILL.md", "plans/today.index.lock", "ios/Modules/Package.swift", ".swiftlint.yml", "ios/Modules/Sources/Core/Generated/TestIDs.swift", "android/core/src/main/kotlin/com/mobilitymanual/core/generated/TestIds.kt", "docs/architecture-ios.md", "reference/rn"])
     assert.ok(isProtected(path), path);
   for (const path of ["plans/today.index.md", "ios/Modules/Sources/Features/TodayIndex/A.swift", "android/app/build.gradle.kts", "shared/e2e/checkpoints/today.index/skeleton.yaml"]) assert.ok(!isProtected(path), path);
 });
@@ -56,7 +56,7 @@ const repo = (commits: Array<{ files: Record<string, string>; message: string }>
   git("config", "user.name", "test");
   mkdirSync(join(dir, "ios/Modules"), { recursive: true });
   mkdirSync(join(dir, "plans"), { recursive: true });
-  writeFileSync(join(dir, "ios/Modules/Package.swift"), 'let features = [\n  // mm-scaffold: features\n    "MenuIndex"\n]\n');
+  writeFileSync(join(dir, "ios/Modules/Package.swift"), 'let features = [\n  // port-scaffold: features\n    "MenuIndex"\n]\n');
   writeFileSync(join(dir, "plans/today.index.lock"), "{}\n");
   git("add", ".");
   git("commit", "-q", "-m", "main");
@@ -72,17 +72,17 @@ const repo = (commits: Array<{ files: Record<string, string>; message: string }>
   return dir;
 };
 
-test("the lock may change only in mm plan check, mm tests lock and mm tests relock commits", () => {
-  const ok = repo([{ files: { "plans/today.index.lock": '{"a":1}\n' }, message: "tests: today.index\n\nMM-Tests: today.index/skeleton/ios" }]);
+test("the lock may change only in rn2native plan check, rn2native tests lock and rn2native tests relock commits", () => {
+  const ok = repo([{ files: { "plans/today.index.lock": '{"a":1}\n' }, message: "tests: today.index\n\nPort-Tests: today.index/skeleton/ios" }]);
   assert.deepEqual(protectedChanges(ok, "today.index", changedSinceMain(ok)), []);
   const relocked = repo([
-    { files: { "plans/today.index.lock": '{"a":1}\n' }, message: "tests: today.index\n\nMM-Tests: today.index/skeleton/android" },
-    { files: { "plans/today.index.lock": '{"a":4}\n' }, message: "tests: relock today.index skeleton/android\n\nMM-Tests-Relock: today.index/skeleton/android" },
+    { files: { "plans/today.index.lock": '{"a":1}\n' }, message: "tests: today.index\n\nPort-Tests: today.index/skeleton/android" },
+    { files: { "plans/today.index.lock": '{"a":4}\n' }, message: "tests: relock today.index skeleton/android\n\nPort-Tests-Relock: today.index/skeleton/android" },
   ]);
   assert.deepEqual(protectedChanges(relocked, "today.index", changedSinceMain(relocked)), []);
   const bad = repo([{ files: { "plans/today.index.lock": '{"a":2}\n' }, message: "edit the lock" }]);
   assert.deepEqual(protectedChanges(bad, "today.index", changedSinceMain(bad)).map((f) => f.file), ["plans/today.index.lock"]);
-  // Uncommitted changes to the lock are never mm's.
+  // Uncommitted changes to the lock are never rn2native's.
   writeFileSync(join(ok, "plans/today.index.lock"), '{"a":3}\n');
   assert.deepEqual(protectedChanges(ok, "today.index", changedSinceMain(ok)).map((f) => f.file), ["plans/today.index.lock"]);
 });
@@ -98,18 +98,18 @@ test("another feature's files are protected unless a writes line grants its main
   assert.deepEqual(protectedChanges(ungranted, "today.index", changedSinceMain(ungranted)).map((f) => f.file), [source]);
 });
 
-test("the manifest may change only in mm pr open commits", () => {
-  const ok = repo([{ files: { "docs/parity-manifest.yaml": "accepted\n" }, message: "manifest: accept today.index\n\nMM-PR: today.index" }]);
+test("the manifest may change only in rn2native pr open commits", () => {
+  const ok = repo([{ files: { "docs/parity-manifest.yaml": "accepted\n" }, message: "manifest: accept today.index\n\nPort-PR: today.index" }]);
   assert.deepEqual(protectedChanges(ok, "today.index", changedSinceMain(ok)), []);
   const bad = repo([{ files: { "docs/parity-manifest.yaml": "edited\n" }, message: "edit the manifest" }]);
   assert.deepEqual(protectedChanges(bad, "today.index", changedSinceMain(bad)).map((f) => f.file), ["docs/parity-manifest.yaml"]);
 });
 
 test("main's changes to a protected file, merged in by a sync, don't count against the feature", () => {
-  const dir = repo([{ files: { "docs/parity-manifest.yaml": "base\n" }, message: "manifest: start\n\nMM-PR: today.index" }]);
+  const dir = repo([{ files: { "docs/parity-manifest.yaml": "base\n" }, message: "manifest: start\n\nPort-PR: today.index" }]);
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
   const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", env });
-  // Main accepts another feature in the manifest, and the sync merges it in (mm feature sync).
+  // Main accepts another feature in the manifest, and the sync merges it in (rn2native feature sync).
   git("checkout", "-q", "main");
   writeFileSync(join(dir, "docs-other.txt"), "x\n");
   mkdirSync(join(dir, "docs"), { recursive: true });
@@ -126,14 +126,14 @@ test("main's changes to a protected file, merged in by a sync, don't count again
   }
   writeFileSync(join(dir, "docs/parity-manifest.yaml"), "main\naccepted\n");
   git("add", ".");
-  git("commit", "-q", "-m", "manifest: accept today.index\n\nMM-PR: today.index");
+  git("commit", "-q", "-m", "manifest: accept today.index\n\nPort-PR: today.index");
   assert.deepEqual(protectedChanges(dir, "today.index", changedSinceMain(dir)), []);
 });
 
 test("Package.swift may only gain this feature, as the scaffolder adds it", () => {
-  const scaffolded = repo([{ files: { "ios/Modules/Package.swift": 'let features = [\n  // mm-scaffold: features\n    "MenuIndex",\n    "TodayIndex",\n]\n' }, message: "scaffold" }]);
+  const scaffolded = repo([{ files: { "ios/Modules/Package.swift": 'let features = [\n  // port-scaffold: features\n    "MenuIndex",\n    "TodayIndex",\n]\n' }, message: "scaffold" }]);
   assert.deepEqual(protectedChanges(scaffolded, "today.index", changedSinceMain(scaffolded)), []);
-  const edited = repo([{ files: { "ios/Modules/Package.swift": 'let features = [\n  // mm-scaffold: features\n    "MenuIndex",\n    "Other",\n]\n' }, message: "edit" }]);
+  const edited = repo([{ files: { "ios/Modules/Package.swift": 'let features = [\n  // port-scaffold: features\n    "MenuIndex",\n    "Other",\n]\n' }, message: "edit" }]);
   assert.deepEqual(protectedChanges(edited, "today.index", changedSinceMain(edited)).map((f) => f.file), ["ios/Modules/Package.swift"]);
 });
 
@@ -184,9 +184,9 @@ test("the journey's unported screens are other features' not accepted on the pla
   assert.deepEqual(unportedScreens(manifest, "today.flow-index", "android"), []);
 });
 
-test("the review's JSON is the last mm-review/1 object in the output", () => {
-  const output = 'Thinking {"not":"it"}\n```json\n{ "schema": "mm-review/1", "findings": [] }\n```\n';
-  assert.deepEqual(extractReview(output), { schema: "mm-review/1", findings: [] });
+test("the review's JSON is the last rn2native-review/1 object in the output", () => {
+  const output = 'Thinking {"not":"it"}\n```json\n{ "schema": "rn2native-review/1", "findings": [] }\n```\n';
+  assert.deepEqual(extractReview(output), { schema: "rn2native-review/1", findings: [] });
   assert.equal(extractReview("no json here"), null);
 });
 
@@ -194,7 +194,7 @@ test("a finding needs a known rule, an existing rn_ref or two locations", () => 
   const rules = new Set(["IOS-ARCH-001"]);
   const refOk = (ref: string) => ref === "reference/rn/app/a.tsx:3";
   const finding = (extra: Record<string, unknown>) => ({ severity: "major", rule: null, rn_ref: null, locations: ["ios/A.swift:1"], problem: "p", fix: "f", ...extra });
-  const check = (...findings: unknown[]) => validateReview({ schema: "mm-review/1", findings }, rules, refOk);
+  const check = (...findings: unknown[]) => validateReview({ schema: "rn2native-review/1", findings }, rules, refOk);
   assert.deepEqual(check(finding({ rule: "IOS-ARCH-001" })).errors, []);
   assert.deepEqual(check(finding({ rn_ref: "reference/rn/app/a.tsx:3" })).errors, []);
   assert.deepEqual(check(finding({ locations: ["a:1", "b:2"] })).errors, []);
@@ -217,7 +217,7 @@ test("review routing and retries: high-risk features get reviewer-high-risk; a t
 test("answered findings: the reviewer restates one by its answer id, which makes it a disputed finding", () => {
   const rules = new Set(["IOS-ARCH-001"]);
   const finding = { severity: "major", rule: "IOS-ARCH-001", rn_ref: null, locations: ["ios/A.swift:1"], problem: "p", fix: "f" };
-  const check = (extra: Record<string, unknown>, ids = new Set(["A1"])) => validateReview({ schema: "mm-review/1", findings: [{ ...finding, ...extra }] }, rules, () => false, ids);
+  const check = (extra: Record<string, unknown>, ids = new Set(["A1"])) => validateReview({ schema: "rn2native-review/1", findings: [{ ...finding, ...extra }] }, rules, () => false, ids);
   assert.deepEqual(check({ answer: "A1" }).errors, []);
   assert.deepEqual(check({ answer: null, needs: "plan" }).errors, []);
   assert.equal(check({ answer: "A2" }).errors.length, 1);
@@ -237,7 +237,7 @@ test("answered findings: the reviewer restates one by its answer id, which makes
 });
 
 test("a later review reads only the changes: snapshots diff, and new findings outside them are noted", () => {
-  const repo = mkdtempSync(join(tmpdir(), "mm-review-"));
+  const repo = mkdtempSync(join(tmpdir(), "port-review-"));
   const git = (...args: string[]) => run("git", args, { cwd: repo, timeoutMinutes: 1 });
   git("init", "-q");
   git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base");
@@ -278,7 +278,7 @@ test("a later review reads only the changes: snapshots diff, and new findings ou
 
 test("a restated finding names one of the packet's previous findings", () => {
   const finding = { severity: "major", rule: "IOS-ARCH-001", rn_ref: null, locations: ["ios/A.swift:1"], problem: "p", fix: "f" };
-  const check = (previous: string) => validateReview({ schema: "mm-review/1", findings: [{ ...finding, previous }] }, new Set(["IOS-ARCH-001"]), () => false, new Set(), new Set(["arch-1"]));
+  const check = (previous: string) => validateReview({ schema: "rn2native-review/1", findings: [{ ...finding, previous }] }, new Set(["IOS-ARCH-001"]), () => false, new Set(), new Set(["arch-1"]));
   assert.deepEqual(check("arch-1").errors, []);
   assert.equal(check("arch-2").errors.length, 1);
   assert.equal(toFailure("arch", check("arch-1").findings[0], "o", "arch-1").previous, "arch-1");
@@ -287,7 +287,7 @@ test("a restated finding names one of the packet's previous findings", () => {
 test("a test file a later checkpoint locks again must match that lock, not the earlier one", () => {
   const files = (model: string) => ({ "ios/Tests/ModelTests.swift": model });
   const hashes = lockedHashes({
-    schema: "mm-lock/1",
+    schema: "rn2native-lock/1",
     feature: "today.index",
     plan: null,
     tests: {
@@ -301,7 +301,7 @@ test("a test file a later checkpoint locks again must match that lock, not the e
 
 test("an owner's relock of an earlier checkpoint makes its hash the one that counts", () => {
   const hashes = lockedHashes({
-    schema: "mm-lock/1",
+    schema: "rn2native-lock/1",
     feature: "today.index",
     plan: null,
     tests: {
@@ -312,11 +312,11 @@ test("an owner's relock of an earlier checkpoint makes its hash the one that cou
   assert.equal(hashes.get("t.swift")?.hash, "relocked");
 });
 
-test("commits on the branch without an mm trailer are listed, not failed", () => {
+test("commits on the branch without an rn2native trailer are listed, not failed", () => {
   const dir = repo([
-    { files: { "plans/today.index.md": "plan" }, message: "plan: today.index\n\nMM-Plan: today.index" },
-    { files: { "ios/x.swift": "x" }, message: "scaffold by hand\n\nMM-Scaffold is mentioned but not as a trailer" },
-    { files: { "ios/y.swift": "y" }, message: "checkpoint: today.index skeleton ios\n\nMM-Checkpoint: today.index/skeleton/ios" },
+    { files: { "plans/today.index.md": "plan" }, message: "plan: today.index\n\nPort-Plan: today.index" },
+    { files: { "ios/x.swift": "x" }, message: "scaffold by hand\n\nPort-Scaffold is mentioned but not as a trailer" },
+    { files: { "ios/y.swift": "y" }, message: "checkpoint: today.index skeleton ios\n\nPort-Checkpoint: today.index/skeleton/ios" },
   ]);
   assert.deepEqual(commitsOutsideMm(dir).map((c) => c.subject), ["scaffold by hand"]);
 });
@@ -331,7 +331,7 @@ test("in a lane, the gate leaves the other platform's locked test files to that 
   }
   mkdirSync(join(root, "plans"));
   const locked = (file: string) => ({ files: { [file]: fileHash(join(root, file)) }, tests: [], flow: null, locked_at: "2026-12-06T07:00:00Z" });
-  writeFileSync(join(root, "plans/a.b.lock"), JSON.stringify({ schema: "mm-lock/1", feature: "a.b", plan: null, tests: { "skeleton/ios": locked(ios), "skeleton/android": locked(android) } }));
+  writeFileSync(join(root, "plans/a.b.lock"), JSON.stringify({ schema: "rn2native-lock/1", feature: "a.b", plan: null, tests: { "skeleton/ios": locked(ios), "skeleton/android": locked(android) } }));
   // The iOS lane's tests agent adds the next checkpoint's tests to its locked file.
   writeFileSync(join(root, ios), "locked\nand the next checkpoint's tests\n");
   assert.deepEqual(lockedTestChanges(root, "a.b", "android"), []);

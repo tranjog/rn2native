@@ -11,7 +11,7 @@ import { type Result, Stop } from "./result.ts";
 import { judgeRnCapture, otherLanes, ownsShared, testWritePaths } from "./tests.ts";
 
 const capture = (status: Result["status"], failures: Result["failures"] = []): Result =>
-  ({ schema: "mm-result/1", command: "reference capture", status, failures, failures_total: failures.length, artifacts: "/ev/x-failed-1", data: { reference: "/ev/x" } }) as Result;
+  ({ schema: "rn2native-result/1", command: "reference capture", status, failures, failures_total: failures.length, artifacts: "/ev/x-failed-1", data: { reference: "/ev/x" } }) as Result;
 
 test("a new flow RN can't pass fails tests check; device trouble skips the check", () => {
   const failed = judgeRnCapture(capture("FAIL", [{ id: "flow-failed", message: "segment 01-Login failed: Element not found: Login_PasswordError" }]), "ios");
@@ -23,7 +23,7 @@ test("a new flow RN can't pass fails tests check; device trouble skips the check
 });
 
 test("a capture is the reference only for the flow it ran", () => {
-  const dir = mkdtempSync(join(tmpdir(), "mm-capture-"));
+  const dir = mkdtempSync(join(tmpdir(), "rn2native-capture-"));
   const flow = join(dir, "flow.yaml");
   writeFileSync(flow, "appId: x\n---\n- launchApp\n");
   const out = join(dir, "ref");

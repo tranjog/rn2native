@@ -9,7 +9,7 @@
 #   rn2native scaffold list | apply <template> <feature> --platform <p>|both | verify <feature> --platform <p>|both
 #   rn2native gen | lint | manifest | parity | sync-reference | user-token [args]   (helpers, plain output)
 #
-# Prints one mm-result/1 object. Exit 0 PASS, 1 FAIL, 2 INVALID, 3 INFRA, 4 BLOCKED, 64 usage.
+# Prints one rn2native-result/1 object. Exit 0 PASS, 1 FAIL, 2 INVALID, 3 INFRA, 4 BLOCKED, 64 usage.
 set -euo pipefail
 tool="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"
 
