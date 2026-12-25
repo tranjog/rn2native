@@ -4,7 +4,7 @@
 #   rn2native gen [--check] [swift|kotlin|apollo-ios ...]   committed outputs; --check fails on stale ones
 #   rn2native gen assets <ios|android> <out-dir>              build-time asset sync (not committed)
 #
-# apollo-ios builds apollo-ios with SwiftPM on first use, so it needs macOS and Xcode.
+# apollo-ios (a GraphQL data layer only) builds apollo-ios with SwiftPM on first use, so it needs macOS and Xcode.
 set -euo pipefail
 
 tool="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { type TraceOp, compareState, compareTrace, normalizeTrace } from "./compare.ts";
+import { type TraceOp, compareState, compareTrace, normalizeJsonDocument, normalizeTrace } from "./compare.ts";
 import { projectRnState } from "./project-rn-state.ts";
 
 // Shaped like the RN probe's state.json (app/services/parity-probe), already redacted.
@@ -173,14 +173,15 @@ const backup = (ids: number[]) =>
   });
 
 test("trace normalization strips timestamps, response data and backup record ids", () => {
+  const rules = { traceVariables: {}, traceJsonVariables: { BackupProgress: { progressBackup: { unordered_lists: ["manualProgress"], drop_keys: ["id"] } } } };
   const a = normalizeTrace(trace(
     op("Flows", "todayIndex", { startDate: ">=2026-11-06", sentAt: "2026-11-07T08:00:02.770Z" }),
     op("BackupProgress", "manualDayCelebration", { progressBackup: backup([1756492883, 1759072370]) }),
-  ));
+  ), [], rules);
   const b = normalizeTrace(trace(
     op("Flows", "todayIndex", { startDate: ">=2026-11-06", sentAt: "2026-11-07T09:12:00Z" }),
     op("BackupProgress", "manualDayCelebration", { progressBackup: backup([1800000001, 1800000002]) }),
-  ));
+  ), [], rules);
   assert.deepEqual(compareTrace(a, b), []);
   assert.equal((a[0].variables as any).sentAt, "<timestamp>");
   assert.equal((a[0].variables as any).startDate, ">=2026-11-06", "dates without a time stay");
@@ -196,9 +197,30 @@ test("backup rows match whatever order each platform writes their keys in", () =
         { id: 2, date: "2026-11-07T08:00:00Z", score: 50 },
       ].map(({ id, date, score }) => (rnOrder ? { id, score, date } : { date, id, score })),
     });
-  const rn = normalizeTrace(trace(op("BackupProgress", "assessmentCelebration", { progressBackup: rows(true) })));
-  const native = normalizeTrace(trace(op("BackupProgress", "assessmentCelebration", { progressBackup: rows(false) })));
-  assert.deepEqual(compareTrace(rn, native), []);
+  // parity-ignore.json "traceJsonVariables": {"BackupProgress": {"progressBackup": rule}}
+  const rule = { unordered_lists: ["assementResults"], drop_keys: ["id"] };
+  assert.deepEqual(normalizeJsonDocument(rows(true), rule), normalizeJsonDocument(rows(false), rule));
+  assert.deepEqual(normalizeJsonDocument(rows(true), rule), { assementResults: [{ date: "<timestamp>", score: 50 }, { date: "<timestamp>", score: 71 }] });
+  assert.equal(normalizeJsonDocument("not json", rule), "not json");
+});
+
+test("an HTTP request is an operation: named by its endpoint, else by method and path; GET reads", () => {
+  const endpoints = [{ name: "User", method: "GET", path: "/users/:id" }];
+  const [named, unnamed, write, failed] = normalizeTrace(
+    trace(
+      { kind: "http", method: "get", url: "https://api.example.com/users/42?full=1&a=2", route: "profile", status: 200 },
+      { kind: "http", method: "GET", url: "/posts/9f1c2d3e4b5a69788796a5b4c3d2e1f0/comments/", route: "post" },
+      { kind: "http", method: "POST", url: "/posts", body: { title: "Hi", at: "2026-11-07T08:00:00Z" }, route: "compose" },
+      { kind: "http", method: "DELETE", path: "/posts/7", status: 404, route: "post", mocked: true },
+    ),
+    endpoints,
+  );
+  assert.deepEqual(named, { operationName: "User", operationType: "query", route: "profile", variables: { params: { id: "42" }, query: { a: "2", full: "1" } }, errors: false, mocked: false });
+  assert.equal(unnamed.operationName, "GET /posts/:id/comments");
+  assert.deepEqual([write.operationName, write.operationType, write.variables], ["POST /posts", "mutation", { body: { at: "<timestamp>", title: "Hi" } }]);
+  assert.deepEqual([failed.operationName, failed.errors, failed.mocked], ["DELETE /posts/:id", true, true]);
+  // A GraphQL line in the same trace stays as it is.
+  assert.equal(normalizeTrace(trace(op("Viewer", "home")), endpoints)[0].operationName, "Viewer");
 });
 
 test("trace diffs catch counts, order, routes, variables and errors", () => {

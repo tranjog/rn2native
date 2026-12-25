@@ -10,7 +10,7 @@
 // `run` writes <out>/<NN>-<Screen>/{state.json, trace.jsonl, trace-full.jsonl, screen.png or screen-error.txt, mask.json}, run.json and
 // persisted.json (storage after the journey: a native probe's own persisted.json, or for RN
 // bin/dump-legacy-fixture).
-// trace.jsonl is the checkpoint's window: the GraphQL responses since the previous checkpoint.
+// trace.jsonl is the checkpoint's window: the network requests (GraphQL or HTTP) since the previous checkpoint.
 // Every run starts from a seeded fixture: the flow's own, or BASELINE_FIXTURE for flows that
 // declare none. Those flows otherwise start wherever the previous flow left the device, which no
 // other run (RN or native) can reproduce. The flow files and the manifest are unchanged.
@@ -38,6 +38,7 @@
 // the device must be an E2E build (E2E=1). The native apps keep the same bundle ids and probe
 // storage, so the same runner captures them.
 
+import { traceFile } from "./network.ts";
 import { type SpawnSyncOptionsWithStringEncoding, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -253,7 +254,7 @@ const runFlow = (
   const pullTrace = (name: string): string[] | null => {
     const dir = join(work, name);
     const pull = rnScript("bin/parity-pull", [dir, "--device", `${device.platform}:${device.id}`], { encoding: "utf8" });
-    return pull.status === 0 ? lines(readFileSync(join(dir, "graphql-trace.jsonl"), "utf8")) : null;
+    return pull.status === 0 ? lines(readFileSync(traceFile(dir), "utf8")) : null;
   };
   // Seeding resets the probe's records; this only matters if a seed is ever skipped.
   let previous: string[] = segments[0]?.yaml.startsWith("# fixture:") ? [] : (pullTrace("pull-before") ?? []);
@@ -319,7 +320,7 @@ const runFlow = (
 
       const dir = join(out, name);
       mkdirSync(dir, { recursive: true });
-      const full = lines(readFileSync(join(pulled, "graphql-trace.jsonl"), "utf8"));
+      const full = lines(readFileSync(traceFile(pulled), "utf8"));
       const window = traceWindow(previous, full);
       previous = full;
       writeFileSync(join(dir, "state.json"), readFileSync(join(pulled, "state.json")));

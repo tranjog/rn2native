@@ -78,3 +78,38 @@ export const injectedEnvName = (key: string, prefix = secretsSettings().prefix) 
 
 /** An injected key's Gradle property: payments_sdk_key → app.payments_sdk_key. */
 export const injectedGradleName = (key: string, prefix = secretsSettings().prefix) => `${prefix.toLowerCase()}.${key}`;
+
+/**
+ * The "data" block: how the app talks to its backend (docs/data-layer.md).
+ *
+ *   "data": { "api": "rest", "android_module": ":data" }
+ *   "data": { "api": "graphql", "android_module": ":graphql",
+ *             "graphql": { "ios_codegen_config": "ios/apollo-codegen-config.json", "ios_output": "ios/Modules/Sources/APIGraphQL" } }
+ *
+ * `api` is rest, graphql or both (default rest). `android_module` is the Gradle module every
+ * feature depends on for its data (default :data). With GraphQL, rn2native gen runs Apollo iOS
+ * codegen from `ios_codegen_config` into `ios_output`, which is then generated code: never edited,
+ * linted or reviewed.
+ */
+export type DataSettings = {
+  api: "rest" | "graphql" | "both";
+  android_module: string;
+  graphql?: { ios_codegen_config: string; ios_output: string };
+};
+
+export const dataSettings = (path = configFile("config.json")): DataSettings => {
+  const raw = existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as { data?: Partial<DataSettings> }).data : undefined;
+  const api = raw?.api ?? "rest";
+  if (!["rest", "graphql", "both"].includes(api)) throw new AppUnset(`data.api "${api}" must be rest, graphql or both`);
+  const android_module = raw?.android_module ?? ":data";
+  if (!/^(:[a-z][a-z0-9-]*)+$/.test(android_module)) throw new AppUnset(`data.android_module "${android_module}" isn't a Gradle module path like :data`);
+  if (api !== "rest" && !(raw?.graphql?.ios_codegen_config && raw.graphql.ios_output))
+    throw new AppUnset(`data.api is ${api}: set data.graphql.ios_codegen_config and data.graphql.ios_output (docs/data-layer.md)`);
+  return { api, android_module, graphql: api === "rest" ? undefined : raw!.graphql };
+};
+
+export const usesGraphql = (data = dataSettings()) => data.api !== "rest";
+
+/** Paths rn2native generates from the data layer's own sources: Apollo's iOS output with GraphQL. */
+export const generatedDataPaths = (data = dataSettings()): RegExp[] =>
+  data.graphql ? [new RegExp(`^${data.graphql.ios_output.replace(/\/+$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/`)] : [];

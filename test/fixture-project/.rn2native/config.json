@@ -16,6 +16,14 @@
     "prefix": "MYAPP",
     "rn_values": "src/config/config.json"
   },
+  "data": {
+    "api": "graphql",
+    "android_module": ":graphql",
+    "graphql": {
+      "ios_codegen_config": "ios/apollo-codegen-config.json",
+      "ios_output": "ios/Modules/Sources/APIGraphQL"
+    }
+  },
   "no_progress_cycles": 2,
   "pr_wip_limit": 2,
   "agent_timeout_minutes": 90,

@@ -13,7 +13,7 @@
 //
 // Generated code is never linted: change shared/ and regenerate instead (AGENTS.md).
 
-import { androidAppPackage, appIdentity } from "../app.ts";
+import { androidAppPackage, appIdentity, generatedDataPaths } from "../app.ts";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -29,7 +29,6 @@ type Language = "swift" | "kotlin";
 /** Paths no tool lints: generated code and build output. */
 export const EXCLUDED = [
   /^ios\/Modules\/Sources\/[^/]+\/Generated\//,
-  /^ios\/Modules\/Sources\/MMGraphQL\//,
   /^ios\/Generated\//,
   /(^|\/)\.build\//,
   /(^|\/)build\//,
@@ -368,7 +367,7 @@ export const TOOLS: Tool[] = [swiftFormat, swiftLint, ktlint, konsist, androidLi
 const git = (...args: string[]) => run("git", args).stdout.split("\n").filter(Boolean);
 
 export const lintable = (files: string[], language: Language): string[] =>
-  files.filter((file) => SOURCES[language].test(file) && !EXCLUDED.some((pattern) => pattern.test(file)) && existsSync(join(ROOT, file))).sort();
+  files.filter((file) => SOURCES[language].test(file) && ![...EXCLUDED, ...generatedDataPaths()].some((pattern) => pattern.test(file)) && existsSync(join(ROOT, file))).sort();
 
 const changedFiles = (): string[] => {
   const base = run("git", ["merge-base", "HEAD", "origin/main"]).stdout.trim() || run("git", ["merge-base", "HEAD", "main"]).stdout.trim();

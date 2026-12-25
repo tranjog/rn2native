@@ -9,6 +9,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { type Endpoint, asOperation, loadEndpoints } from "./network.ts";
 import { type ParityPersisted, type ParityState, projectRnPersisted, projectRnState } from "./project-rn-state.ts";
 import { configFile } from "../home.ts";
 
@@ -20,6 +21,11 @@ export type Failure = { id: string; message: string; path?: string; expected?: u
 const IGNORE = JSON.parse(readFileSync(configFile("parity-ignore.json"), "utf8")) as {
   state: string[];
   traceVariables: Record<string, string[]>;
+  /**
+   * Variables an operation sends as a JSON string (a whole document in one field): compared parsed,
+   * with `drop_keys` removed from the rows of each `unordered_lists` list and those rows sorted.
+   */
+  traceJsonVariables?: Record<string, Record<string, { unordered_lists?: string[]; drop_keys?: string[] }>>;
 };
 
 // --- State --------------------------------------------------------------------------------
@@ -107,21 +113,23 @@ const normalizeValue = (value: unknown): unknown => {
   return value;
 };
 
-// BackupProgress sends the whole progress file as a JSON string. Its record ids are creation
-// timestamps, so compare what it says, not how it's numbered. Rows are normalized before they're
-// sorted, so the order a platform writes a row's keys in can't change where the row sorts.
-const PROGRESS_LISTS = ["manualProgress", "protocolProgress", "assementResults"];
-const normalizeProgressBackup = (json: string): unknown => {
+/**
+ * A JSON-string variable, parsed: the rows of each unordered list lose `dropKeys` (ids that are
+ * creation timestamps, say) and are sorted, so the comparison sees what the document says, not how
+ * it's numbered or ordered. Rows are normalized before they're sorted, so the order a platform
+ * writes a row's keys in can't change where the row sorts. Unparseable text is compared as is.
+ */
+export const normalizeJsonDocument = (json: string, rule: { unordered_lists?: string[]; drop_keys?: string[] }): unknown => {
   try {
-    const progress = JSON.parse(json) as Json;
-    for (const list of PROGRESS_LISTS) {
-      if (Array.isArray(progress[list])) {
-        progress[list] = progress[list]
-          .map(({ id: _id, ...rest }: Json) => normalizeValue(rest))
+    const document = JSON.parse(json) as Json;
+    for (const list of rule.unordered_lists ?? []) {
+      if (Array.isArray(document[list])) {
+        document[list] = document[list]
+          .map((row: Json) => normalizeValue(row && typeof row === "object" ? Object.fromEntries(Object.entries(row).filter(([key]) => !(rule.drop_keys ?? []).includes(key))) : row))
           .sort((a: unknown, b: unknown) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
       }
     }
-    return normalizeValue(progress);
+    return normalizeValue(document);
   } catch {
     return json;
   }
@@ -151,21 +159,23 @@ const coerceSingletonLists = (variables: Json | null): Json | null =>
       )
     : variables;
 
-export const normalizeTrace = (jsonl: string): TraceOp[] =>
+export type TraceRules = Pick<typeof IGNORE, "traceVariables" | "traceJsonVariables">;
+
+export const normalizeTrace = (jsonl: string, endpoints: Endpoint[] = loadEndpoints(), rules: TraceRules = IGNORE): TraceOp[] =>
   jsonl
     .split("\n")
     .filter((line) => line.trim())
-    .map((line) => JSON.parse(line) as Json)
+    .map((line) => asOperation(JSON.parse(line) as Json, endpoints))
     .map((line) => {
       let variables = coerceSingletonLists(normalizeValue(line.variables ?? null) as Json | null);
-      if (line.operationName === "BackupProgress" && typeof line.variables?.progressBackup === "string") {
-        variables = { ...variables, progressBackup: normalizeProgressBackup(line.variables.progressBackup) };
+      for (const [name, rule] of Object.entries(rules.traceJsonVariables?.[line.operationName] ?? {})) {
+        if (typeof line.variables?.[name] === "string") variables = { ...variables, [name]: normalizeJsonDocument(line.variables[name], rule) };
       }
       return {
         operationName: line.operationName ?? null,
         operationType: line.operationType ?? null,
         route: line.route ?? null,
-        variables: dropPaths(variables, IGNORE.traceVariables[line.operationName] ?? []),
+        variables: dropPaths(variables, rules.traceVariables[line.operationName] ?? []),
         errors: Array.isArray(line.errors) ? line.errors.length > 0 : Boolean(line.errors),
         mocked: line.mocked === true,
       };

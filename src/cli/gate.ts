@@ -8,6 +8,7 @@
 // reuses that result instead of running it again (reusableCycle): the gate's artifacts are copied
 // into the new cycle's directory, and `data.cached` names the cycle each result came from.
 
+import { generatedDataPaths } from "../app.ts";
 import { cpSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -119,7 +120,6 @@ export const PROTECTED: RegExp[] = [
   /^docs\/architecture-(ios|android)\.md$/,
   // Generated from shared/ (rn2native gen): change the source and regenerate.
   /^ios\/Modules\/Sources\/[^/]+\/Generated\//,
-  /^ios\/Modules\/Sources\/MMGraphQL\//,
   /^ios\/Generated(\/|\.stamp$)/,
   /^android\/.*\/generated\//,
 ];
@@ -165,7 +165,7 @@ export const protectedChanges = (root: string, feature: string, changed: string[
       failures.push({ id: "protected-path", message: `${path} belongs to another feature`, file: path });
       continue;
     }
-    if (!PROTECTED.some((pattern) => pattern.test(path))) continue;
+    if (![...PROTECTED, ...generatedDataPaths()].some((pattern) => pattern.test(path))) continue;
     if (path === lock && !uncommitted.has(path) && onlyMmCommits(root, base, lock, /^Port-(Plan|Tests|Tests-Relock): /m)) continue;
     // The owner's bug decisions (#38): only `rn2native decision approve` commits.
     if (path === `plans/${feature}.decisions` && !uncommitted.has(path) && onlyMmCommits(root, base, path, /^Port-Decision: /m)) continue;

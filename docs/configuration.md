@@ -15,6 +15,7 @@ elsewhere:
     "android": { "application_id": "com.example.app", "namespace": "com.example" }
   },
   "secrets": { "prefix": "APP", "rn_values": "src/config/config.json" },
+  "data": { "api": "rest", "android_module": ":data" },
   "rn_checkout": "../example-rn-app",
   "rn_reference_devices": { "ios": "<simulator UDID>", "android": "<AVD name>" },
   "no_progress_cycles": 2,
@@ -72,6 +73,11 @@ only which keys are set, never their values.
 `rn_values` is only for values the RN app already commits and ships in every build, such as public
 SDK keys and endpoints. Native must use the same ones. Set real secrets yourself, in the same two
 places; without `rn_values`, `rn2native config secrets` stops with `BLOCKED rn-values-unset`.
+
+## `data`: GraphQL, REST or both
+
+How the app talks to its backend: what `rn2native gen` generates, the module features depend on, and
+how traces name requests. See [data-layer.md](data-layer.md).
 
 ## The RN app
 
