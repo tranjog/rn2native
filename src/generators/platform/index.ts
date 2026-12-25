@@ -4,6 +4,7 @@
 //
 // Each generator owns its paths: files there that it no longer produces are deleted.
 // --check writes nothing and exits 1 if any owned path is stale.
+import { usesGraphql } from "../../app.ts";
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
@@ -13,7 +14,8 @@ import { kotlin } from "./kotlin.ts";
 import { swift } from "./swift.ts";
 
 type PlatformGenerator = { owns: string[]; generate: () => Map<string, Buffer> };
-const ALL: Record<string, PlatformGenerator> = { swift, kotlin, "apollo-ios": apolloIos };
+// Apollo iOS codegen only for a GraphQL data layer (.rn2native/config.json "data").
+const ALL: Record<string, PlatformGenerator> = { swift, kotlin, ...(usesGraphql() ? { "apollo-ios": apolloIos } : {}) };
 
 const args = process.argv.slice(2);
 const check = args.includes("--check");

@@ -10,7 +10,7 @@ test("generated code and build output are never linted", () => {
   const files = [
     "ios/App/ExampleApp.swift",
     "ios/Modules/Sources/Core/Generated/MMStrings.swift",
-    "ios/Modules/Sources/MMGraphQL/Schema/SchemaMetadata.graphql.swift",
+    "ios/Modules/Sources/APIGraphQL/Schema/SchemaMetadata.graphql.swift",
     "ios/Modules/.build/checkouts/x.swift",
     "ios/Generated/Media/x.swift",
     "apollo-ios/Sources/main.swift",

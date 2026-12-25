@@ -6,9 +6,10 @@
 // pins: its own build is reused when it's newer than that checkout, or made with
 // `E2E=1 ./gradlew :app:assembleE2e` (Android) or `E2E=1 xcodebuild` (iOS, its README's command).
 
+import { TRACE_FILES, traceFile } from "../parity/network.ts";
 import { appIdentity, iosProduct } from "../app.ts";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 
 import { accountSecrets, redact } from "./account.ts";
 import { appId, ROOT_TEST_IDS, adb, checkLock, deviceDir, platformOf, readInstalled, rel, simctl, toolId, writeInstalled } from "./device.ts";
@@ -258,12 +259,12 @@ const probePull = (args: string[]): Result => {
     run(join(ROOT, RN, "bin/parity-pull"), [join(ROOT, dir), "--device", `${platformOf(options.device)}:${toolId(options.device)}`], { env, timeoutMinutes: 2 }),
   );
   if (pull.status !== 0) throw new Stop("INFRA", { id: "probe-empty", message: `no probe records: ${tail(pull)}` });
-  // The probe records the app's state and GraphQL responses; tokens are redacted before anything reads them.
-  for (const name of ["state.json", "graphql-trace.jsonl"]) {
+  // The probe records the app's state and network requests; tokens are redacted before anything reads them.
+  for (const name of ["state.json", ...TRACE_FILES]) {
     const path = join(ROOT, dir, name);
     if (existsSync(path)) writeFileSync(path, redact(readFileSync(path, "utf8"), accountSecrets()));
   }
-  return result("probe pull", "PASS", [], { device: options.device, app, state: join(dir, "state.json"), trace: join(dir, "graphql-trace.jsonl") }, { artifacts: dir });
+  return result("probe pull", "PASS", [], { device: options.device, app, state: join(dir, "state.json"), trace: relative(ROOT, traceFile(join(ROOT, dir))) }, { artifacts: dir });
 };
 
 export const appCommand = (args: string[]): Result => {

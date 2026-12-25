@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { AppUnset, androidAppPackage, androidPackage, appIdentity, appIds, iosProduct, packagePath } from "./app.ts";
+import { AppUnset, androidAppPackage, androidPackage, appIdentity, appIds, dataSettings, generatedDataPaths, iosProduct, packagePath, usesGraphql } from "./app.ts";
 
 const configWith = (app: unknown) => {
   const path = join(mkdtempSync(join(tmpdir(), "config-")), "config.json");
@@ -27,4 +27,21 @@ test("a missing or malformed app block says what to set", () => {
   assert.throws(() => appIdentity(configWith(undefined)), AppUnset);
   assert.throws(() => appIdentity(configWith({ ios: { bundle_id: "a.b" }, android: {} })), /app\.name, app\.ios\.project, app\.ios\.scheme, app\.android\.application_id, app\.android\.namespace/);
   assert.throws(() => appIdentity(configWith({ name: "A", ios: { bundle_id: "a.b", project: "p", scheme: "s" }, android: { application_id: "a.b", namespace: "Com.Example" } })), /isn't a package name/);
+});
+
+test("the data layer is REST by default; GraphQL names its codegen paths, which are then generated code", () => {
+  const rest = dataSettings(configWith(undefined));
+  assert.deepEqual(rest, { api: "rest", android_module: ":data", graphql: undefined });
+  assert.equal(usesGraphql(rest), false);
+  assert.deepEqual(generatedDataPaths(rest), []);
+  const path = join(mkdtempSync(join(tmpdir(), "config-")), "config.json");
+  writeFileSync(path, JSON.stringify({ data: { api: "graphql", android_module: ":graphql", graphql: { ios_codegen_config: "ios/apollo.json", ios_output: "ios/Modules/Sources/API/" } } }));
+  const graphql = dataSettings(path);
+  assert.ok(usesGraphql(graphql));
+  assert.ok(generatedDataPaths(graphql)[0].test("ios/Modules/Sources/API/Schema.swift"));
+  assert.ok(!generatedDataPaths(graphql)[0].test("ios/Modules/Sources/APIClient/Client.swift"));
+  writeFileSync(path, JSON.stringify({ data: { api: "both" } }));
+  assert.throws(() => dataSettings(path), /data\.graphql\.ios_codegen_config/);
+  writeFileSync(path, JSON.stringify({ data: { api: "soap" } }));
+  assert.throws(() => dataSettings(path), /rest, graphql or both/);
 });

@@ -1,0 +1,17 @@
+{
+  "description": "Reviewed exceptions for src/parity/compare.ts. Extending them needs owner approval (PARITY_EVALUATION \u00a73.3).",
+  "state": [],
+  "traceVariables": {},
+  "traceJsonVariables": {
+    "SyncProgress": {
+      "payload": {
+        "unordered_lists": [
+          "items"
+        ],
+        "drop_keys": [
+          "id"
+        ]
+      }
+    }
+  }
+}

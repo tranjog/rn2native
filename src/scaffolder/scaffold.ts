@@ -8,7 +8,7 @@
 // object: data.write[] lists every path created or changed, data.manual_steps[] what's left.
 // Exit 0 PASS, 4 BLOCKED (the module exists), 64 usage (INVALID status).
 
-import { androidAppPackage, appIdentity, packagePath } from "../app.ts";
+import { androidAppPackage, appIdentity, dataSettings, packagePath } from "../app.ts";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
@@ -40,7 +40,7 @@ export const TEMPLATE_INFO: Record<string, string> = {
  * package (__namespace__, com.example) and a path (__namespace_path__, com/example). The namespace
  * comes from .rn2native/config.json "app" unless given.
  */
-export const names = (feature: string, namespace = appIdentity().android.namespace) => {
+export const names = (feature: string, namespace = appIdentity().android.namespace, dataModule = dataSettings().android_module) => {
   const parts = feature.split(/[.-]/);
   return {
     __feature__: feature,
@@ -50,6 +50,8 @@ export const names = (feature: string, namespace = appIdentity().android.namespa
     // Before __namespace__: substitution replaces keys in order, and this one contains that one.
     __namespace_path__: namespace.replaceAll(".", "/"),
     __namespace__: namespace,
+    // The Gradle module features take their data from (config "data.android_module").
+    __data_module__: dataModule,
   };
 };
 

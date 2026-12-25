@@ -13,7 +13,7 @@
 // Each run is recorded in <git-common-dir>/rn2native/ci/<commit>.json. `--update-pr` writes the checklist
 // into the open PR's body, between the rn2native-ci markers (.github/pull_request_template.md).
 
-import { appIdentity } from "../app.ts";
+import { appIdentity, usesGraphql } from "../app.ts";
 import { ghRun } from "./gh.ts";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
@@ -192,7 +192,7 @@ const runCheck = (id: string, tier: Tier, root: string, worktree: () => string):
     case "ios": {
       const wt = worktree();
       return runSteps([
-        { cmd: tool("gen"), args: ["--check", "apollo-ios"], cwd: wt },
+        ...(usesGraphql() ? [{ cmd: tool("gen"), args: ["--check", "apollo-ios"], cwd: wt }] : []),
         { cmd: "swift", args: ["test", "--package-path", "ios/Modules"], cwd: wt },
         { cmd: tool("gen"), args: ["assets", "ios", "ios/Generated"], cwd: wt },
         {

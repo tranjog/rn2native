@@ -16,7 +16,7 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation(project(":designsystem"))
-    implementation(project(":graphql"))
+    implementation(project("__data_module__"))
     implementation(platform(libs.compose.bom))
     // BackHandler, for the hardware back a screen consumes (assess-guide, auth-register,
     // assess-grading-scale).
