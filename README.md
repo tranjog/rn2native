@@ -39,7 +39,7 @@ rn2native gen | lint | manifest     # helpers: code generation, lint, the parity
 | File | What it holds | Default |
 |---|---|---|
 | `config.json` | Timeouts, WIP limit, the RN checkout and reference devices | none: required |
-| `agents.json` | The agent harness command, and the model and tools per role | `defaults/agents.json` |
+| `agents.json` | Which agent CLI (Claude Code, Codex, pi/OpenRouter or any other), model and tool set runs each role: [docs/agents.md](docs/agents.md) | `defaults/agents.json` (Claude Code) |
 | `checks.json` | The local checks `rn2native ci` and the pre-push hook run | none: required for `ci` |
 | `visual.json` | Visual gate masks and allowlist | `defaults/visual.json` |
 | `agent-excludes` | RN paths agent worktrees never receive | none: required for worktrees |

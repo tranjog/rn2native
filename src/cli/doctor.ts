@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { type AgentsConfig, loadAgents } from "./agent.ts";
 import { type Failure, type Result, result } from "./result.ts";
 import { injectedStatus } from "./secrets.ts";
 import { ROOT, config, run } from "./util.ts";
@@ -44,8 +45,29 @@ export const tools = (pins = misePins()): Tool[] => [
   // The iOS secrets mask reads idb's accessibility tree (under 1 s) before `maestro hierarchy` (~15 s).
   { name: "idb", needed_for: "fast iOS secrets masks", probe: ["uv", "tool", "list"], version: /fb-idb v(\d+\.\d+\.\d+)/, required: null, hint: "uv tool install fb-idb", optional: true },
   { name: "idb_companion", needed_for: "fast iOS secrets masks", probe: ["idb_companion", "--version"], version: /"build_date":"([^"]+)"/, required: null, hint: "brew install facebook/fb/idb-companion", optional: true },
-  { name: "pi", needed_for: "rn2native agent run", probe: ["pi", "--version"], version: /(\d+\.\d+\.\d+)/, required: null, hint: "install the pi harness (.rn2native/agents.json)" },
+  ...agentTools(),
 ];
+
+const AGENT_HINTS: Record<string, string> = {
+  claude: "install Claude Code (docs/agents.md) and sign in with `claude`",
+  codex: "install Codex (docs/agents.md) and sign in with `codex login`",
+  pi: "install the pi harness (docs/agents.md) and set OPENROUTER_API_KEY",
+};
+
+/** The agent CLIs the project's roles use (.rn2native/agents.json): each adapter's program. */
+export const agentTools = (agents?: AgentsConfig): Tool[] => {
+  let config: AgentsConfig;
+  try {
+    config = agents ?? loadAgents();
+  } catch {
+    return [];
+  }
+  const names = new Set(Object.values(config.roles).flatMap((role) => (role.transport ? [] : [role.adapter ?? config.default_adapter ?? ""])).filter(Boolean));
+  return [...names].map((name) => {
+    const program = config.adapters?.[name]?.command[0] ?? name;
+    return { name: program, needed_for: `agent roles on the ${name} adapter`, probe: [program, "--version"], version: /(\d+\.\d+(?:\.\d+)?)/, required: null, hint: AGENT_HINTS[name] ?? `install ${program} (agents.json "adapters".${name})` };
+  });
+};
 
 /** A version satisfies a required prefix when it equals it or continues it with a dot. */
 export const satisfies = (version: string, required: string | null) => required === null || version === required || version.startsWith(`${required}.`);

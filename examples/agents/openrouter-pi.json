@@ -1,0 +1,54 @@
+{
+  "schema": "rn2native-agents/2",
+  "default_adapter": "pi",
+  "roles": {
+    "worker": {
+      "model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+      "tools": "write"
+    },
+    "reasoner": {
+      "model": "openrouter/z-ai/glm-5.3-flash",
+      "tools": "write"
+    },
+    "reviewer": {
+      "model": "openrouter/z-ai/glm-5.3-flash",
+      "tools": "read-only"
+    },
+    "reviewer-high-risk": {
+      "model": "openrouter/meta/muse-ember-1.1",
+      "tools": "read-only"
+    },
+    "vision": {
+      "model": "openrouter/meta/muse-ember-1.1",
+      "tools": "read-only"
+    },
+    "panel-proposer": {
+      "model": "openrouter/meta/muse-ember-1.1",
+      "tools": "read-only"
+    },
+    "panel-voter-a": {
+      "model": "openrouter/z-ai/glm-5.3-flash",
+      "tools": "read-only"
+    },
+    "panel-voter-b": {
+      "model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+      "tools": "read-only"
+    },
+    "panel-writer": {
+      "model": "openrouter/z-ai/glm-5.3-flash",
+      "tools": "write"
+    }
+  },
+  "skills": {
+    "port-plan": "reasoner",
+    "port-tests": "reasoner",
+    "port-implement": "worker",
+    "port-scaffold": "worker",
+    "port-device": "worker",
+    "port-visual": "worker",
+    "port-review": "reviewer",
+    "port-harvest": "reasoner",
+    "port-vision": "vision",
+    "port-panel": "panel-proposer"
+  }
+}

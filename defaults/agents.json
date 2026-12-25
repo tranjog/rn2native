@@ -1,63 +1,41 @@
 {
-  "schema": "rn2native-agents/1",
-  "harness": {
-    "command": [
-      "pi",
-      "--model",
-      "{model}",
-      "--skill",
-      "{skill}",
-      "--no-skills",
-      "--no-extensions",
-      "--no-mcp",
-      "--tools",
-      "{tools}",
-      "--session-dir",
-      "{dir}",
-      "--print",
-      "--",
-      "/skill:{name} {prompt}"
-    ]
-  },
-  "tools": {
-    "write": "read,bash,edit,write",
-    "read-only": "read,grep,find,ls"
-  },
+  "schema": "rn2native-agents/2",
+  "default_adapter": "claude",
   "roles": {
     "worker": {
-      "model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+      "model": "claude-sonnet-5-6",
       "tools": "write"
     },
     "reasoner": {
-      "model": "openrouter/z-ai/glm-5.3-flash",
+      "model": "claude-opus-5-6",
       "tools": "write"
     },
     "reviewer": {
-      "model": "openrouter/z-ai/glm-5.3-flash",
+      "model": "claude-sonnet-5-6",
       "tools": "read-only"
     },
     "reviewer-high-risk": {
-      "model": "openrouter/meta/muse-ember-1.1",
+      "model": "claude-opus-5-6",
       "tools": "read-only"
     },
     "vision": {
-      "model": "openrouter/meta/muse-ember-1.1",
+      "model": "claude-sonnet-5-6",
       "tools": "read-only"
     },
     "panel-proposer": {
-      "model": "openrouter/meta/muse-ember-1.1",
+      "model": "claude-opus-5-6",
       "tools": "read-only"
     },
     "panel-voter-a": {
-      "model": "openrouter/z-ai/glm-5.3-flash",
+      "model": "claude-sonnet-5-6",
       "tools": "read-only"
     },
     "panel-voter-b": {
-      "model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+      "model": "claude-haiku-5-5",
       "tools": "read-only"
     },
     "panel-writer": {
-      "model": "openrouter/z-ai/glm-5.3-flash",
+      "model": "claude-sonnet-5-6",
       "tools": "write"
     }
   },
