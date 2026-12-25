@@ -275,7 +275,7 @@ const maestroAlive = (id: string, reinstall = false) =>
 /**
  * Whether Android has validated the active network's internet access, from `dumpsys connectivity`:
  * its NetworkAgentInfo's capabilities hold VALIDATED. Null when there's no active network to read.
- * An emulator left running for a day can lose it ("No internet"), and every Craft request then fails.
+ * An emulator left running for a day can lose it ("No internet"), and every backend request then fails.
  */
 export const networkValidated = (dumpsys: string): boolean | null => {
   const active = dumpsys.match(/Active default network: (\d+)/)?.[1];
@@ -296,7 +296,7 @@ const restartEmulator = (device: Device): string | undefined => {
 };
 
 /**
- * An Android emulator without validated internet fails every Craft request (sign-in, flows,
+ * An Android emulator without validated internet fails every backend request (sign-in, flows,
  * backups): restart it cold, which brings the network back. iOS simulators share the host's network.
  * Run by `device doctor`, and before RN captures and the journey gate on Android.
  */

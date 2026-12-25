@@ -10,6 +10,7 @@ elsewhere:
 {
   "schema": "rn2native-config/1",
   "app": {
+    "name": "My App",
     "ios": { "bundle_id": "com.example.app", "project": "ios/Example.xcodeproj", "scheme": "Example" },
     "android": { "application_id": "com.example.app", "namespace": "com.example" }
   },
@@ -31,6 +32,7 @@ Everything rn2native builds, installs, generates or scaffolds takes the app's na
 
 | Key | Meaning |
 |---|---|
+| `name` | The name the system shows for the app: an "isn't responding" dialog naming it is the app's own failure, one naming any other app is the device's |
 | `ios.bundle_id` | The iOS app's bundle identifier: what is installed, launched and seeded on a simulator |
 | `ios.project` | The Xcode project, relative to the project root |
 | `ios.scheme` | The scheme that builds the app |
@@ -64,7 +66,7 @@ only which keys are set, never their values.
 
 | Key | Meaning |
 |---|---|
-| `prefix` | Upper-case letters and digits. Default `APP`: `APP_ADAPTY_SDK_KEY`, `app.adapty_sdk_key` |
+| `prefix` | Upper-case letters and digits. Default `APP`: `APP_PAYMENTS_SDK_KEY`, `app.payments_sdk_key` |
 | `rn_values` | A JSON file in the RN checkout holding the public values the RN app ships with, keyed like `injected`. `rn2native config secrets` copies them into both places |
 
 `rn_values` is only for values the RN app already commits and ships in every build, such as public

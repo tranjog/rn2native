@@ -50,7 +50,7 @@
         ".swift-format",
         ".swiftlint.yml",
         ".swiftlint-analyze.yml",
-        "ios/MobilityManual.xcodeproj/**",
+        "ios/MyApp.xcodeproj/**",
         "mise.toml"
       ],
       "ignore": [

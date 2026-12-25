@@ -46,7 +46,7 @@ rn2native gen | lint | manifest     # helpers: code generation, lint, the parity
 | `strings.overrides.json` | Copy corrections for the strings generator | none: required for `gen` strings |
 | `parity-ignore.json` | Reviewed exceptions for the parity comparison | `defaults/parity-ignore.json` |
 
-`examples/mmnative/.rn2native/` is a complete configuration. `project-kit/` holds the pre-push hook
+`examples/myapp/.rn2native/` is a complete configuration. `project-kit/` holds the pre-push hook
 and PR template a project copies in.
 
 ## Layout

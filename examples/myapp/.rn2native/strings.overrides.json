@@ -1,0 +1,18 @@
+{
+  "include": [
+    "Cancel",
+    "Continue",
+    "Delete",
+    "Week"
+  ],
+  "exclude": [
+    "FaceID",
+    "TouchID"
+  ],
+  "corrections": {
+    "profile.saved_message": {
+      "from": "Your changes has been saved",
+      "to": "Your changes have been saved"
+    }
+  }
+}

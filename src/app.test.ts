@@ -14,7 +14,7 @@ const configWith = (app: unknown) => {
 
 test("the app's identity comes from config, with the product and app package defaulted", () => {
   const app = appIdentity(
-    configWith({ ios: { bundle_id: "com.example.app", project: "ios/Example.xcodeproj", scheme: "Example" }, android: { application_id: "com.example.app", namespace: "com.example" } }),
+    configWith({ name: "Example", ios: { bundle_id: "com.example.app", project: "ios/Example.xcodeproj", scheme: "Example" }, android: { application_id: "com.example.app", namespace: "com.example" } }),
   );
   assert.deepEqual(appIds(app), { ios: "com.example.app", android: "com.example.app" });
   assert.equal(iosProduct(app), "Example");
@@ -25,6 +25,6 @@ test("the app's identity comes from config, with the product and app package def
 
 test("a missing or malformed app block says what to set", () => {
   assert.throws(() => appIdentity(configWith(undefined)), AppUnset);
-  assert.throws(() => appIdentity(configWith({ ios: { bundle_id: "a.b" }, android: {} })), /app\.ios\.project, app\.ios\.scheme, app\.android\.application_id, app\.android\.namespace/);
-  assert.throws(() => appIdentity(configWith({ ios: { bundle_id: "a.b", project: "p", scheme: "s" }, android: { application_id: "a.b", namespace: "Com.Example" } })), /isn't a package name/);
+  assert.throws(() => appIdentity(configWith({ ios: { bundle_id: "a.b" }, android: {} })), /app\.name, app\.ios\.project, app\.ios\.scheme, app\.android\.application_id, app\.android\.namespace/);
+  assert.throws(() => appIdentity(configWith({ name: "A", ios: { bundle_id: "a.b", project: "p", scheme: "s" }, android: { application_id: "a.b", namespace: "Com.Example" } })), /isn't a package name/);
 });

@@ -4,14 +4,14 @@
 import PackageDescription
 
 let package = Package(
-    name: "mm-apollo-ios",
+    name: "rn2native-apollo-ios",
     platforms: [.macOS(.v13)],
     dependencies: [
         .package(url: "https://github.com/apollographql/apollo-ios-codegen.git", exact: "2.5.0"),
     ],
     targets: [
         .executableTarget(
-            name: "mm-apollo-ios",
+            name: "rn2native-apollo-ios",
             dependencies: [.product(name: "ApolloCodegenLib", package: "apollo-ios-codegen")]
         ),
     ]

@@ -3,6 +3,7 @@
 // takes these names from here.
 //
 //   "app": {
+//     "name": "My App",
 //     "ios": { "bundle_id": "com.example.app", "project": "ios/Example.xcodeproj", "scheme": "Example", "product": "Example" },
 //     "android": { "application_id": "com.example.app", "namespace": "com.example" }
 //   }
@@ -17,6 +18,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { configFile } from "./home.ts";
 
 export type AppIdentity = {
+  /** The name the system shows for the app (an ANR dialog's "<name> isn't responding"). */
+  name: string;
   ios: { bundle_id: string; project: string; scheme: string; product?: string };
   android: { application_id: string; namespace: string; app_package?: string };
 };
@@ -29,6 +32,7 @@ const PACKAGE = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/;
 export const appIdentity = (path = configFile("config.json")): AppIdentity => {
   const raw = existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as { app?: AppIdentity }).app : undefined;
   const missing = [
+    ["app.name", raw?.name],
     ["app.ios.bundle_id", raw?.ios?.bundle_id],
     ["app.ios.project", raw?.ios?.project],
     ["app.ios.scheme", raw?.ios?.scheme],
@@ -69,8 +73,8 @@ export const secretsSettings = (path = configFile("config.json")): SecretsSettin
   return { prefix, rn_values: raw?.rn_values };
 };
 
-/** An injected key's environment and xcconfig name: adapty_sdk_key → APP_ADAPTY_SDK_KEY. */
+/** An injected key's environment and xcconfig name: payments_sdk_key → APP_PAYMENTS_SDK_KEY. */
 export const injectedEnvName = (key: string, prefix = secretsSettings().prefix) => `${prefix}_${key.toUpperCase()}`;
 
-/** An injected key's Gradle property: adapty_sdk_key → app.adapty_sdk_key. */
+/** An injected key's Gradle property: payments_sdk_key → app.payments_sdk_key. */
 export const injectedGradleName = (key: string, prefix = secretsSettings().prefix) => `${prefix.toLowerCase()}.${key}`;

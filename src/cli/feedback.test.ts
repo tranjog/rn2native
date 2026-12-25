@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 import { UsageError } from "./result.ts";
 
-import { MM_SIGNATURE, appendRepair, feedbackAllowed, feedbackArgs, feedbackText, platformOf } from "./feedback.ts";
+import { TOOL_SIGNATURE, appendRepair, feedbackAllowed, feedbackArgs, feedbackText, platformOf } from "./feedback.ts";
 import { validateProposals } from "./harvest.ts";
 import { appliesTo, checkPlan, isRepair, parsePlan, refsOf } from "./plan.ts";
 
@@ -56,11 +56,11 @@ test("harvest proposals account for every comment and every changed file", () =>
 });
 
 test("rn2native's own posts aren't feedback: escalations, the PR, and the panel's settled choices", () => {
-  assert.ok(MM_SIGNATURE.test("Run x.\n\n🤖 Opened by `rn2native escalate`; only the owner merges."));
-  assert.ok(MM_SIGNATURE.test("Settled by the panel (`t-ios-1`, A:3, majority): **Do A** (relock). The run goes on; confirm it in the PR's Panel choices."));
-  assert.ok(MM_SIGNATURE.test("Settled by the panel (`t-ios-1`, A:3, majority): **Do A** (relock).\n\n🤖 Posted by `rn2native run`'s panel."));
-  assert.ok(!MM_SIGNATURE.test("Exercise timer pauses (owner): keep the 2s pause between sides."));
-  assert.ok(!MM_SIGNATURE.test("Why was this Settled by the panel (`x`)? Please redo it."));
+  assert.ok(TOOL_SIGNATURE.test("Run x.\n\n🤖 Opened by `rn2native escalate`; only the owner merges."));
+  assert.ok(TOOL_SIGNATURE.test("Settled by the panel (`t-ios-1`, A:3, majority): **Do A** (relock). The run goes on; confirm it in the PR's Panel choices."));
+  assert.ok(TOOL_SIGNATURE.test("Settled by the panel (`t-ios-1`, A:3, majority): **Do A** (relock).\n\n🤖 Posted by `rn2native run`'s panel."));
+  assert.ok(!TOOL_SIGNATURE.test("Exercise timer pauses (owner): keep the 2s pause between sides."));
+  assert.ok(!TOOL_SIGNATURE.test("Why was this Settled by the panel (`x`)? Please redo it."));
 });
 
 test("an issue's feedback is its own repair checkpoint, on the platform asked for, and may follow a merged PR", () => {

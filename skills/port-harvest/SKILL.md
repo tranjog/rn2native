@@ -4,7 +4,7 @@ description: Turn a merged PR's review comments into proposed edits to the stand
 ---
 Input: the path to `comments.json` and the path to write `proposals.json`.
 
-1. Read `comments.json`, then `AGENTS.md`, `ios/AGENTS.md`, `android/AGENTS.md`, `docs/architecture-ios.md`, `docs/architecture-android.md`, `.swiftlint.yml`, `android/app/src/test/kotlin/com/mobilitymanual/mobility/ArchitectureTest.kt` and the skills in `skills/`.
+1. Read `comments.json`, then `AGENTS.md`, `ios/AGENTS.md`, `android/AGENTS.md`, `docs/architecture-ios.md`, `docs/architecture-android.md`, `.swiftlint.yml`, `android/app/src/test/kotlin/<app package>/ArchitectureTest.kt` and the skills in `skills/`.
 2. For each comment, decide whether it states something that should hold for every feature. A fix that only concerns that PR's code is `no-rule`.
 3. For each rule, make the smallest edit in the file where agents will meet it: a line in an `AGENTS.md` or a skill step for how to work; a numbered rule in an architecture doc (next free `IOS-ARCH-…` or `AND-ARCH-…` ID) for code structure; a SwiftLint custom rule or Konsist check when it can be checked mechanically, with its rule in the architecture doc. Do not restate a rule that already exists; sharpen it instead.
 4. Edit only those files. Keep the existing style and wording.

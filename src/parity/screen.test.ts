@@ -50,7 +50,7 @@ const idbNode = (type: string, frame: [number, number, number, number], attrs: R
 
 test("idb's tree: the application's frame is the screen, and elements holding a secret are boxed outward", () => {
   const json = JSON.stringify([
-    idbNode("Application", [0, 0, 440, 956], { AXLabel: "Mobility Manual" }),
+    idbNode("Application", [0, 0, 440, 956], { AXLabel: "My App" }),
     idbNode("TextField", [30, 450.67, 380, 52], { AXValue: "Jo.Tester@Example.dev", AXUniqueId: "Login_EmailInput" }),
     idbNode("StaticText", [30.5, 520, 200, 20], { AXLabel: "Signed in as jo.tester@example.dev" }),
     idbNode("Button", [30, 600, 380, 52], { AXLabel: "SIGN IN", AXUniqueId: "Login_SignInButton" }),

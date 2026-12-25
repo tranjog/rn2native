@@ -39,7 +39,7 @@ test("each feature changes only its own module", () => {
 
 test("protected paths cover tooling, settings, the lock and generated code", () => {
   const isProtected = (path: string) => PROTECTED.some((p) => p.test(path));
-  for (const path of [".rn2native/config.json", ".agents/skills/port-implement/SKILL.md", "plans/today.index.lock", "ios/Modules/Package.swift", ".swiftlint.yml", "ios/Modules/Sources/Core/Generated/TestIDs.swift", "android/core/src/main/kotlin/com/mobilitymanual/core/generated/TestIds.kt", "docs/architecture-ios.md", "reference/rn"])
+  for (const path of [".rn2native/config.json", ".agents/skills/port-implement/SKILL.md", "plans/today.index.lock", "ios/Modules/Package.swift", ".swiftlint.yml", "ios/Modules/Sources/Core/Generated/TestIDs.swift", "android/core/src/main/kotlin/com/example/myapp/core/generated/TestIds.kt", "docs/architecture-ios.md", "reference/rn"])
     assert.ok(isProtected(path), path);
   for (const path of ["plans/today.index.md", "ios/Modules/Sources/Features/TodayIndex/A.swift", "android/app/build.gradle.kts", "shared/e2e/checkpoints/today.index/skeleton.yaml"]) assert.ok(!isProtected(path), path);
 });

@@ -167,14 +167,14 @@ test("a writes line grants paths outside the module; plan check vets them", () =
       "",
       "## skeleton",
       "- behavior: x | reference/rn/a.ts:1",
-      "- writes: ios/App/MobilityManualApp.swift android/app/src/main/kotlin/com/mobilitymanual/mobility/MainActivity.kt | the feature owns the launch route",
+      "- writes: ios/App/MyAppApp.swift android/app/src/main/kotlin/com/example/myapp/MainActivity.kt | the feature owns the launch route",
       "- writes: rn2native ios/Modules/Package.swift android/feature/today-index/x.kt ../etc ios/../tooling | bad",
     ].join("\n"),
   );
   assert.deepEqual(plan.errors, []);
   const cp = plan.checkpoints[0];
-  assert.deepEqual(writesFor(cp, "ios"), ["ios/App/MobilityManualApp.swift", "ios/Modules/Package.swift", "ios/../tooling"]);
-  assert.deepEqual(writesFor(cp, "android"), ["android/app/src/main/kotlin/com/mobilitymanual/mobility/MainActivity.kt", "android/feature/today-index/x.kt"]);
+  assert.deepEqual(writesFor(cp, "ios"), ["ios/App/MyAppApp.swift", "ios/Modules/Package.swift", "ios/../tooling"]);
+  assert.deepEqual(writesFor(cp, "android"), ["android/app/src/main/kotlin/com/example/myapp/MainActivity.kt", "android/feature/today-index/x.kt"]);
   const problems = checkPlan(plan, "auth.initialise", [], () => true).filter((f) => f.message.startsWith("writes:")).map((f) => f.message);
   assert.deepEqual(problems, [
     'writes: "rn2native" isn\'t a path in ios/ or android/',
@@ -183,7 +183,7 @@ test("a writes line grants paths outside the module; plan check vets them", () =
     'writes: "../etc" isn\'t a path in ios/ or android/',
     'writes: "ios/../tooling" isn\'t a path in ios/ or android/',
   ]);
-  assert.equal(writesProblem("ios/App/MobilityManualApp.swift", "auth.initialise"), null);
+  assert.equal(writesProblem("ios/App/MyAppApp.swift", "auth.initialise"), null);
 });
 
 test("a writes line may grant another feature's main sources, never its tests, snapshots or build", () => {

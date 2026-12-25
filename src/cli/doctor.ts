@@ -94,7 +94,7 @@ export const doctor = (list = tools()): Result => {
       message: `${tool.name} ${tool.version ?? "not found"}${tool.required ? `, needs ${tool.required}` : ""} (for ${tool.needed_for}): ${tool.hint}`,
     }));
   // Injected build values (set or not, never the values) and free disk: a build without the values
-  // succeeds but lacks Adapty, and a full disk breaks builds with misleading errors (#40).
+  // succeeds but lacks the SDKs those values unlock, and a full disk breaks builds with misleading errors (#40).
   const injected = { ios: injectedStatus("ios"), android: injectedStatus("android") };
   for (const [platform, keys] of Object.entries(injected))
     for (const [key, set] of Object.entries(keys))

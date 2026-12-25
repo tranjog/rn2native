@@ -55,7 +55,7 @@ export const build = (args: string[], root = ROOT): Result => {
   const variant = options.variant;
   if (variant !== "e2e" && variant !== "release") throw new UsageError("--variant must be e2e or release");
   if (app === "rn") return rnBuild(platform, variant);
-  // An app built without the injected values runs, but silently lacks Adapty and signed-out requests (#40).
+  // An app built without the injected values runs, but silently lacks the SDKs and requests those values unlock (#40).
   requireInjected(platform, { root });
   const dir = join("evidence/app", `${stamp()}-${platform}-${variant}`);
   // E2E builds are debuggable (Android's run-as needs it) and carry the parity probe once the app has one.

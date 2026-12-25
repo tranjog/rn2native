@@ -13,7 +13,7 @@
 //
 // Generated code is never linted: change shared/ and regenerate instead (AGENTS.md).
 
-import { androidAppPackage } from "../app.ts";
+import { androidAppPackage, appIdentity } from "../app.ts";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -303,7 +303,7 @@ const analyzeBuild = () => {
   const assets = run(tool("gen"), ["assets", "ios", "ios/Generated"]);
   if (assets.status !== 0) throw new Error(`rn2native gen assets failed: ${`${assets.stdout}${assets.stderr}`.trim().slice(-2000)}`);
   mkdirSync(ANALYZE, { recursive: true });
-  const project = ["-project", "ios/MobilityManual.xcodeproj", "-scheme", "MobilityManual", "-configuration", "Debug"];
+  const project = ["-project", appIdentity().ios.project, "-scheme", appIdentity().ios.scheme, "-configuration", "Debug"];
   const result = run("xcodebuild", [...project, "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", "ios/build/analyze", "CODE_SIGNING_ALLOWED=NO", "clean", "build"]);
   writeFileSync(ANALYZE_LOG, `${result.stdout}${result.stderr}`);
   if (result.status !== 0) throw new Error(`the analysis build failed (${relative(ROOT, ANALYZE_LOG)}): ${result.stdout.trim().slice(-2000)}`);
@@ -351,7 +351,7 @@ const periphery: Tool = {
     analyzeBuild();
     // Public API counts as used: shared modules are built ahead of the features that will call them.
     const result = run("mise", [
-      "exec", "--", "periphery", "scan", "--quiet", "--project", "ios/MobilityManual.xcodeproj", "--schemes", "MobilityManual",
+      "exec", "--", "periphery", "scan", "--quiet", "--project", appIdentity().ios.project, "--schemes", appIdentity().ios.scheme,
       "--index-store-path", join(ANALYZE, "Index.noindex/DataStore"), "--retain-public", "--format", "json", "--relative-results",
     ]);
     if (result.status !== 0) throw new Error(`periphery failed: ${`${result.stderr}`.trim().slice(-2000)}`);

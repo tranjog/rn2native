@@ -19,7 +19,7 @@ test("a feature id names the module on both platforms", () => {
     __namespace__: "com.example",
   });
   // Without one, the namespace is the project's (.rn2native/config.json "app").
-  assert.equal(names("today.index").__namespace__, "com.mobilitymanual");
+  assert.equal(names("today.index").__namespace__, "com.example.myapp");
   assert.ok(FEATURE_ID.test("today.index"));
   assert.ok(!FEATURE_ID.test("Today.Index") && !FEATURE_ID.test("today") && !FEATURE_ID.test("today..index"));
 });
@@ -41,8 +41,8 @@ test("the feature template has the same parts on both platforms", () => {
   const android = plan("feature", "android", "today.index").map(([, to]) => to);
   assert.ok(ios.includes("ios/Modules/Sources/Features/TodayIndex/TodayIndexModel.swift"));
   assert.ok(ios.includes("ios/Modules/Tests/Features/TodayIndexSnapshots/TodayIndexSnapshots.swift"));
-  assert.ok(android.includes("android/feature/today-index/src/main/kotlin/com/mobilitymanual/feature/todayindex/TodayIndexViewModel.kt"));
-  assert.ok(android.includes("android/feature/today-index/src/test/kotlin/com/mobilitymanual/feature/todayindex/TodayIndexSnapshotTest.kt"));
+  assert.ok(android.includes("android/feature/today-index/src/main/kotlin/com/example/myapp/feature/todayindex/TodayIndexViewModel.kt"));
+  assert.ok(android.includes("android/feature/today-index/src/test/kotlin/com/example/myapp/feature/todayindex/TodayIndexSnapshotTest.kt"));
   assert.ok([...ios, ...android].every((path) => !path.includes("__")), "every placeholder is replaced");
 });
 
