@@ -68,11 +68,12 @@ only which keys are set, never their values.
 | Key | Meaning |
 |---|---|
 | `prefix` | Upper-case letters and digits. Default `APP`: `APP_PAYMENTS_SDK_KEY`, `app.payments_sdk_key` |
-| `rn_values` | A JSON file in the RN checkout holding the public values the RN app ships with, keyed like `injected`. `rn2native config secrets` copies them into both places |
+| `rn_values` | A JSON file in the RN checkout holding the public values the RN app ships with, keyed like `injected`. Default: `rn_sources.config.file`. `rn2native config secrets` copies them into both places |
 
 `rn_values` is only for values the RN app already commits and ships in every build, such as public
 SDK keys and endpoints. Native must use the same ones. Set real secrets yourself, in the same two
-places; without `rn_values`, `rn2native config secrets` stops with `BLOCKED rn-values-unset`.
+places; with neither `rn_values` nor `rn_sources.config`, `rn2native config secrets` stops with
+`BLOCKED rn-values-unset`.
 
 ## `data`: GraphQL, REST or both
 
@@ -83,6 +84,40 @@ how traces name requests. See [data-layer.md](data-layer.md).
 
 MMKV or AsyncStorage, which instances, and where they live on each platform. It's detected from
 the RN app when left out. See [storage.md](storage.md).
+
+## `rn_sources`: where `rn2native gen` reads the RN app
+
+`rn2native gen` builds `shared/` (strings, design tokens, assets, config and constants) from the RN
+checkout. These keys say where that app keeps each part. Paths are relative to the checkout, and
+every key is optional.
+
+| Key | Meaning | Default |
+|---|---|---|
+| `source_dirs` | The app's own code. Strings are extracted from its `.ts`/`.tsx` files | `src` and `app`, those that exist |
+| `strings.exclude` | Path prefixes left out of string extraction: data files, test IDs, the theme. Tests, `.d.ts` files and `__generated__/` are always left out | `<first source dir>/theme/` |
+| `assets.dirs` | Folders searched for images, fonts, sounds and videos | the source dirs and `assets` |
+| `assets.strip_prefixes` | Path prefixes dropped from an asset's key; the first that matches is used | `<dir>/components/`, `assets/fonts/`, `assets/images/`, `assets/` |
+| `assets.native` | Files RN keeps in its native projects (a sound in the iOS project), each with an optional `same_as` copy that must be identical | none |
+| `theme` | `dir` and the module names of `colors`, `fonts` and `sizing`. Each module exports a value under its own name | `<first source dir>/theme`, `color`, `typography`, `sizing` |
+| `constants` | Data RN keeps in code: `{ "module", "export", "out" }`. The export is written to `shared/constants/<out>` as JSON | none |
+| `config` | The RN app's JSON config: `file`, and each key listed under `public` (copied into `shared/config`) or `injected` (a secret, see `secrets`) | none: an empty config |
+
+```json
+"rn_sources": {
+  "source_dirs": ["src"],
+  "strings": { "exclude": ["src/theme/", "src/constants/testIds", "src/data/"] },
+  "assets": { "native": [{ "source": "ios/MyApp/tap.mp3", "same_as": "android/app/src/main/res/raw/tap.mp3" }] },
+  "constants": [{ "module": "src/constants/tips.ts", "export": "tips", "out": "tips.json" }],
+  "config": { "file": "src/config/config.json", "public": ["api_url"], "injected": ["payments_sdk_key"] }
+}
+```
+
+`gen` fails on a config key that is in neither list, so a key added to the RN app can't reach the
+native apps until someone decides which it is.
+
+The native apps bundle each constants file: iOS as `Content/constants_<out>`, Android as the asset
+`constants/<out>`. Each file is `{ "format": "rn2native-constant/1", "source", "value" }`. The app
+decodes `value` into its own types, and any correction to RN's data is the app's own code.
 
 ## The RN app
 

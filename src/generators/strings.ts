@@ -1,16 +1,15 @@
-// shared/strings/, from the RN source, which hardcodes its copy.
+// shared/strings/, from the RN source (rn_sources.source_dirs), which hardcodes its copy.
 //   en.json      the copy both apps show
-//   manual-day-instructions.json  workout points per manual day, which RN keeps outside its content
 //   review.json  single-word literals that might be copy; decide them in strings.overrides.json
-// strings.overrides.json also holds the owner's copy corrections (`corrections` by en.json key,
-// `instructionCorrections` by workout point), each with the RN text it replaces.
+// strings.overrides.json also holds the owner's copy corrections (`corrections` by en.json key),
+// each with the RN text it replaces.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { parse } from "@babel/parser";
 
 import { type Generator, type Output, REF, ROOT, json, trackedFiles } from "./lib.ts";
+import { excludedFromStrings, rnSources } from "./sources.ts";
 import { configFile } from "../home.ts";
 
 type Node = { type: string; loc?: { start: { line: number } }; [key: string]: any };
@@ -31,14 +30,13 @@ const NON_TEXT_PROPS = new Set([
   "source", "style", "testID", "textContentType", "type", "uri", "variant",
 ]);
 const SILENT_CALLS = /^(console\.|require$|navigation\.|navigate$|push$|replace$|itemTestId$|storage\.|load|save|remove|createMMKV$|Platform\.select$|useRoute$|Error$|getItem$|setItem$)/;
-const EXCLUDED = /^app\/(services\/app-data\/data\/|services\/parity-probe\/|constants\/testIds|constants\/manual-day-instructions|models\/|theme\/|utils\/ignore-warnings|.*\.d\.ts$|.*\.test\.)/;
 const NOISE = /\dpx\b|^(query|mutation)\s|yyyy|^d{1,2} M+$|^to (top|bottom|left|right)$|^rgba?\(/;
 const SKIPPED_KEYS = new Set(["loc", "start", "end", "range", "extra", "leadingComments", "trailingComments", "innerComments"]);
 
 export const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
 /**
- * A string or template literal's text as RN renders it: its line breaks are real (`"Mobility
- * \nprotocol \nintroduction"`, `"Ooops!\nSomething has\ngone wrong"`), so they stay; the spaces
+ * A string or template literal's text as RN renders it: its line breaks are real (`"Daily
+ * \nroutine \nintroduction"`, `"Ooops!\nSomething has\ngone wrong"`), so they stay; the spaces
  * around a break and any other run of whitespace collapse, as nothing shows them (#296). JSX text
  * goes through `normalize`, as RN joins its lines with spaces.
  */
@@ -275,7 +273,6 @@ type Overrides = {
   include: string[];
   exclude: string[];
   corrections?: Record<string, Correction>;
-  instructionCorrections?: Record<string, string>;
   native?: Record<string, string>;
 };
 
@@ -306,23 +303,6 @@ export const addNative = (
   return strings;
 };
 
-/** The owner's corrections to the workout points, by the whole RN point; each must match one. */
-export const correctPoints = (days: Record<string, string[]>, corrections: Record<string, string>) => {
-  const used = new Set<string>();
-  const corrected = Object.fromEntries(
-    Object.entries(days).map(([day, points]) => [
-      day,
-      points.map((point) => {
-        if (!(point in corrections)) return point;
-        used.add(point);
-        return corrections[point];
-      }),
-    ]),
-  );
-  const unused = Object.keys(corrections).filter((point) => !used.has(point));
-  if (unused.length) throw new Error(`strings.overrides.json corrects workout points RN doesn't have: ${unused.join("; ")}`);
-  return corrected;
-};
 
 export const strings: Generator = {
   dir: "strings",
@@ -332,7 +312,8 @@ export const strings: Generator = {
     );
     const found: Found[] = [];
     const candidates: Found[] = [];
-    for (const file of trackedFiles("app").filter((path) => /\.tsx?$/.test(path) && !EXCLUDED.test(path))) {
+    const sources = rnSources(REF);
+    for (const file of trackedFiles(...sources.source_dirs).filter((path) => /\.tsx?$/.test(path) && !excludedFromStrings(path, sources))) {
       extract(readFileSync(join(REF, file), "utf8"), file, found, candidates);
     }
     const include = new Set(overrides.include);
@@ -342,15 +323,6 @@ export const strings: Generator = {
     const final = [...found, ...usable.filter(promoted)].filter((item) => !exclude.has(item.value));
     const shownValues = new Set(final.map((item) => item.value));
     const pending = usable.filter((item) => !shownValues.has(item.value) && !exclude.has(item.value));
-    const { manualDayInstructions } = await import(
-      pathToFileURL(join(REF, "app/constants/manual-day-instructions.ts")).href
-    );
-    const days = Object.fromEntries(
-      (manualDayInstructions as { manual_day_id: number; points: string[] }[]).map((day) => [
-        String(day.manual_day_id),
-        day.points.map(normalize),
-      ]),
-    );
     return new Map([
       [
         "en.json",
@@ -358,10 +330,6 @@ export const strings: Generator = {
           format: "rn2native-strings/1",
           strings: addNative(correct(keyed(final), overrides.corrections ?? {}), overrides.native ?? {}),
         }),
-      ],
-      [
-        "manual-day-instructions.json",
-        json({ format: "rn2native-manual-day-instructions/1", days: correctPoints(days, overrides.instructionCorrections ?? {}) }),
       ],
       ["review.json", json({ format: "rn2native-strings-review/1", candidates: keyed(pending) })],
     ]);

@@ -119,24 +119,6 @@ const tokens = (): Buffer => {
   return file(lines);
 };
 
-/**
- * RN's `manualDayInstructions` (app/constants/manual-day-instructions.ts), the workout points per
- * manual day, from `shared/strings/manual-day-instructions.json` with the owner's corrections (#296).
- */
-const manualDayInstructions = (): Buffer => {
-  const { days } = readShared<{ days: Record<string, string[]> }>("strings/manual-day-instructions.json");
-  const lines = [
-    "/// The workout points per manual day id, in RN's order (`shared/strings/manual-day-instructions.json`).",
-    "public enum ManualDayInstructions {",
-    "    public static let byDay: [Int: [String]] = [",
-  ];
-  for (const [day, points] of Object.entries(days).sort(([a], [b]) => Number(a) - Number(b))) {
-    lines.push(`        ${day}: [`, ...points.map((point) => `            ${swiftString(point)},`), "        ],");
-  }
-  lines.push("    ]", "}");
-  return file(lines);
-};
-
 export const swift = {
   owns: [`${CORE}/Generated`, `${CORE}/Resources`, `${DESIGN}/Generated`],
   generate: (): Map<string, Buffer> =>
@@ -144,7 +126,6 @@ export const swift = {
       [`${CORE}/Generated/TestID.swift`, testIds()],
       [`${CORE}/Generated/AppConfig.swift`, appConfig()],
       [`${CORE}/Generated/MMStrings.swift`, stringAccessors()],
-      [`${CORE}/Generated/ManualDayInstructions.swift`, manualDayInstructions()],
       [`${CORE}/Resources/en.lproj/Localizable.strings`, stringTable()],
       [`${DESIGN}/Generated/Tokens.swift`, tokens()],
     ]),

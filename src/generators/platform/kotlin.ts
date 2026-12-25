@@ -159,25 +159,6 @@ const tokens = (): Buffer => {
   return file(designPkg(), lines);
 };
 
-/**
- * RN's `manualDayInstructions` (app/constants/manual-day-instructions.ts), the workout points per
- * manual day, from `shared/strings/manual-day-instructions.json` with the owner's corrections (#296).
- */
-const manualDayInstructions = (): Buffer => {
-  const { days } = readShared<{ days: Record<string, string[]> }>("strings/manual-day-instructions.json");
-  const lines = [
-    "/** The workout points per manual day id, in RN's order (`shared/strings/manual-day-instructions.json`). */",
-    "object ManualDayInstructions {",
-    "    val byDay: Map<Int, List<String>> by lazy {",
-    "        mapOf(",
-  ];
-  for (const [day, points] of Object.entries(days).sort(([a], [b]) => Number(a) - Number(b))) {
-    lines.push(`            ${day} to`, "                listOf(", ...points.map((point) => `                    ${kotlinString(point)},`), "                ),");
-  }
-  lines.push("        )", "    }", "}");
-  return file(corePkg(), lines);
-};
-
 const kotlinDir = (main: string, pkg: string) => `${main}/kotlin/${pkg.replace(/\./g, "/")}`;
 
 export const kotlin = {
@@ -190,7 +171,6 @@ export const kotlin = {
       [`${kotlinDir(CORE, corePkg())}/TestTags.kt`, testTags()],
       [`${kotlinDir(CORE, corePkg())}/AppConfig.kt`, appConfig()],
       [`${kotlinDir(CORE, corePkg())}/EnglishCopy.kt`, englishStrings()],
-      [`${kotlinDir(CORE, corePkg())}/ManualDayInstructions.kt`, manualDayInstructions()],
       [`${CORE}/res/values/mm_strings.xml`, strings()],
       [`${kotlinDir(DESIGN, designPkg())}/Tokens.kt`, tokens()],
     ]),
