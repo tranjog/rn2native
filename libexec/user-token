@@ -2,7 +2,7 @@
 // Prints the session token of the RN Maestro test account, read from a booted simulator or emulator
 // where the RN app is signed in. Only for introspecting the signed-in GraphQL schema:
 //
-//   MM_GRAPHQL_TOKEN="$(rn2native user-token)" rn2native sync-reference
+//   RN2NATIVE_GRAPHQL_TOKEN="$(rn2native user-token)" rn2native sync-reference
 //   rn2native user-token android[:<serial>] | ios[:<udid>]     (default: ios)
 //
 // Refuses accounts not flagged isTestUser. Never echo, log or commit the output.

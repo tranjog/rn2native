@@ -13,6 +13,7 @@
 //
 // Generated code is never linted: change shared/ and regenerate instead (AGENTS.md).
 
+import { androidAppPackage, appIdentity } from "../app.ts";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -206,7 +207,8 @@ const swiftLint: Tool = {
 // android/app/src/test/.../ArchitectureTest.kt, run through Gradle; each violation is one line of
 // an assertion message: `AND-ARCH-nnn <path>:<line> <problem>`.
 
-const KONSIST_RESULTS = join(ROOT, "android/app/build/test-results/testDebugUnitTest/TEST-com.mobilitymanual.mobility.ArchitectureTest.xml");
+/** Konsist's JUnit report: the app module's ArchitectureTest, in its package. */
+const konsistResults = () => join(ROOT, `android/app/build/test-results/testDebugUnitTest/TEST-${androidAppPackage()}.ArchitectureTest.xml`);
 
 const unescapeXml = (text: string) =>
   text.replace(/&#10;/g, "\n").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -224,13 +226,13 @@ const konsist: Tool = {
   language: "kotlin",
   missing: () => (run("java", ["-version"]).status === 0 ? null : "java not found: install JDK 17 (brew install openjdk@17)."),
   lint: () => {
-    rmSync(KONSIST_RESULTS, { force: true });
+    rmSync(konsistResults(), { force: true });
     const result = spawnSync("./gradlew", ["-q", ":app:testDebugUnitTest", "--tests", "*ArchitectureTest"], {
       cwd: join(ROOT, "android"),
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
     });
-    const findings = existsSync(KONSIST_RESULTS) ? parseKonsist(readFileSync(KONSIST_RESULTS, "utf8")) : [];
+    const findings = existsSync(konsistResults()) ? parseKonsist(readFileSync(konsistResults(), "utf8")) : [];
     if (result.status !== 0 && findings.length === 0) throw new Error(`Konsist tests failed to run: ${`${result.stdout}${result.stderr}`.trim().slice(-2000)}`);
     return findings;
   },
@@ -301,7 +303,7 @@ const analyzeBuild = () => {
   const assets = run(tool("gen"), ["assets", "ios", "ios/Generated"]);
   if (assets.status !== 0) throw new Error(`rn2native gen assets failed: ${`${assets.stdout}${assets.stderr}`.trim().slice(-2000)}`);
   mkdirSync(ANALYZE, { recursive: true });
-  const project = ["-project", "ios/MobilityManual.xcodeproj", "-scheme", "MobilityManual", "-configuration", "Debug"];
+  const project = ["-project", appIdentity().ios.project, "-scheme", appIdentity().ios.scheme, "-configuration", "Debug"];
   const result = run("xcodebuild", [...project, "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", "ios/build/analyze", "CODE_SIGNING_ALLOWED=NO", "clean", "build"]);
   writeFileSync(ANALYZE_LOG, `${result.stdout}${result.stderr}`);
   if (result.status !== 0) throw new Error(`the analysis build failed (${relative(ROOT, ANALYZE_LOG)}): ${result.stdout.trim().slice(-2000)}`);
@@ -349,7 +351,7 @@ const periphery: Tool = {
     analyzeBuild();
     // Public API counts as used: shared modules are built ahead of the features that will call them.
     const result = run("mise", [
-      "exec", "--", "periphery", "scan", "--quiet", "--project", "ios/MobilityManual.xcodeproj", "--schemes", "MobilityManual",
+      "exec", "--", "periphery", "scan", "--quiet", "--project", appIdentity().ios.project, "--schemes", appIdentity().ios.scheme,
       "--index-store-path", join(ANALYZE, "Index.noindex/DataStore"), "--retain-public", "--format", "json", "--relative-results",
     ]);
     if (result.status !== 0) throw new Error(`periphery failed: ${`${result.stderr}`.trim().slice(-2000)}`);

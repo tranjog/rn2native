@@ -6,7 +6,7 @@ plugins {
 
 // __feature__ in docs/parity-manifest.yaml. Depends on the core modules only (AND-ARCH-001).
 android {
-    namespace = "com.mobilitymanual.feature.__package__"
+    namespace = "__namespace__.feature.__package__"
     compileSdk = 37
     defaultConfig { minSdk = 26 }
     buildFeatures { compose = true }

@@ -26,8 +26,8 @@ export const HARVEST_PATHS: RegExp[] = [
   /^(ios\/|android\/)?AGENTS\.md$/,
   /^docs\/architecture-(ios|android)\.md$/,
   /^\.swiftlint\.yml$/,
-  /^android\/app\/src\/test\/kotlin\/com\/mobilitymanual\/mobility\/ArchitectureTest\.kt$/,
-  /^\.agents\/skills\/mm-[a-z-]+\/SKILL\.md$/,
+  /^android\/app\/src\/test\/kotlin\/.+\/ArchitectureTest\.kt$/,
+  /^\.agents\/skills\/[a-z-]+\/SKILL\.md$/,
 ];
 
 export type Proposal = { comment: number; decision: "rule" | "no-rule"; files: string[]; summary: string };

@@ -17,24 +17,24 @@ test("generated code and build output are never linted", () => {
   ];
   assert.deepEqual(lintable(files, "swift"), ["ios/App/ExampleApp.swift"]);
   const kotlin = [
-    "android/app/src/main/kotlin/com/mobilitymanual/mobility/MainActivity.kt",
-    "android/core/src/main/kotlin/com/mobilitymanual/core/generated/TestTags.kt",
+    "android/app/src/main/kotlin/com/example/myapp/MainActivity.kt",
+    "android/core/src/main/kotlin/com/example/myapp/core/generated/TestTags.kt",
     "android/app/build/generated/source/x.kt",
     "android/build.gradle.kts",
   ];
-  assert.deepEqual(lintable(kotlin, "kotlin"), ["android/app/src/main/kotlin/com/mobilitymanual/mobility/MainActivity.kt", "android/build.gradle.kts"]);
+  assert.deepEqual(lintable(kotlin, "kotlin"), ["android/app/src/main/kotlin/com/example/myapp/MainActivity.kt", "android/build.gradle.kts"]);
 });
 
 test("swift-format findings name the rule, file and position", () => {
   const output = [
-    "ios/App/MobilityManualApp.swift:7:1: error: [Indentation] unindent by 2 spaces",
+    "ios/App/MyAppApp.swift:7:1: error: [Indentation] unindent by 2 spaces",
     "warning: something unrelated",
     "ios/Modules/Package.swift:20:89: warning: [TrailingComma] remove trailing comma",
   ].join("\n");
   assert.deepEqual(
     parseSwiftFormat(output).map((f) => [f.file, f.line, f.column, f.rule]),
     [
-      ["ios/App/MobilityManualApp.swift", 7, 1, "Indentation"],
+      ["ios/App/MyAppApp.swift", 7, 1, "Indentation"],
       ["ios/Modules/Package.swift", 20, 89, "TrailingComma"],
     ],
   );
@@ -98,13 +98,13 @@ test("Android Lint's XML report: errors and warnings are findings, hints aren't"
 
 test("Periphery's JSON: one finding per declaration, at its relative location", () => {
   const json = JSON.stringify([
-    { kind: "var.instance", name: "probe", hints: ["assignOnlyProperty"], location: "ios/App/MobilityManualApp.swift:28:21" },
+    { kind: "var.instance", name: "probe", hints: ["assignOnlyProperty"], location: "ios/App/MyAppApp.swift:28:21" },
     { kind: "function.method.instance", name: "goBack()", hints: [], location: "ios/Modules/Sources/Core/AppRoute.swift:20:10" },
   ]);
   assert.deepEqual(
     parsePeriphery(json).map((f) => [f.rule, f.file, f.line, f.column, f.message]),
     [
-      ["assignOnlyProperty", "ios/App/MobilityManualApp.swift", 28, 21, "var.instance probe: assignOnlyProperty"],
+      ["assignOnlyProperty", "ios/App/MyAppApp.swift", 28, 21, "var.instance probe: assignOnlyProperty"],
       ["unused", "ios/Modules/Sources/Core/AppRoute.swift", 20, 10, "function.method.instance goBack(): unused"],
     ],
   );

@@ -15,11 +15,11 @@ const generate = (): Map<string, Buffer> => {
   execFileSync("swift", ["build", "-c", "release", "--package-path", PACKAGE], { stdio: ["ignore", "ignore", "inherit"] });
   const binary = join(
     execFileSync("swift", ["build", "-c", "release", "--package-path", PACKAGE, "--show-bin-path"], { encoding: "utf8" }).trim(),
-    "mm-apollo-ios",
+    "rn2native-apollo-ios",
   );
   const config = JSON.parse(readFileSync(CONFIG, "utf8"));
   const base = resolve(ROOT, "ios");
-  const temp = mkdtempSync(join(tmpdir(), "mm-apollo-ios-"));
+  const temp = mkdtempSync(join(tmpdir(), "rn2native-apollo-ios-"));
   try {
     config.input.schemaSearchPaths = config.input.schemaSearchPaths.map((path: string) => resolve(base, path));
     config.input.operationSearchPaths = config.input.operationSearchPaths.map((path: string) => resolve(base, path));

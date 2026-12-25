@@ -1,5 +1,6 @@
 // Reading Maestro's results. Shared by rn2native flow run and rn2native parity.
 
+import { appIdentity } from "../app.ts";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,17 +19,21 @@ export const classifyFailure = (reportMessages: string[], output: string): "FAIL
 /**
  * A system dialog saying some other app stopped responding ("Pixel Launcher isn't responding",
  * "System UI keeps stopping"), in a screen hierarchy Maestro saved: the emulator is struggling, and
- * the dialog covers the app under test. Not the app's own ANR (Mobility Manual), which is its failure.
+ * the dialog covers the app under test. Not the app's own ANR, which is its failure.
  */
-export const FOREIGN_SYSTEM_DIALOG = /"text"\s*:\s*"(?!Mobility)[^"]*(?:isn['’]t responding|keeps stopping)"/i;
+const DIALOG = /"text"\s*:\s*"([^"]*?)\s*(?:isn['’]t responding|keeps stopping)"/gi;
 
-/** Whether a Maestro debug output directory's screen hierarchies show a FOREIGN_SYSTEM_DIALOG. */
+/** Whether a screen hierarchy's text holds such a dialog for an app other than `appName`. */
+export const foreignDialogIn = (text: string, appName = appIdentity().name): boolean =>
+  [...text.matchAll(DIALOG)].some(([, who]) => who.toLowerCase() !== appName.toLowerCase());
+
+/** Whether a Maestro debug output directory's screen hierarchies show a dialog for another app. */
 export const showsForeignSystemDialog = (dir: string): boolean => {
   if (!existsSync(dir)) return false;
   return readdirSync(dir).some((name) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return showsForeignSystemDialog(path);
-    return name.endsWith(".json") && FOREIGN_SYSTEM_DIALOG.test(readFileSync(path, "utf8"));
+    return name.endsWith(".json") && foreignDialogIn(readFileSync(path, "utf8"));
   });
 };
 

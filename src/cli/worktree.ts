@@ -63,7 +63,7 @@ export const ensureWorktree = (feature: string, root = ROOT): { path: string; cr
 
 /**
  * Git-ignored files a worktree shares with the main checkout, as links: the tooling's dependencies
- * and the injected build values, without which a worktree's app builds lack Adapty and signed-out
+ * and the injected build values, without which a worktree's app builds lack the payments SDK and signed-out
  * requests (#40). The secrets link is made even before `rn2native config secrets` writes the file.
  */
 export const SHARED = ["ios/Config/Secrets.xcconfig"];

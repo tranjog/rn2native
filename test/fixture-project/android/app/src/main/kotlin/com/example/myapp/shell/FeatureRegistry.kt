@@ -1,8 +1,8 @@
-package com.mobilitymanual.mobility.shell
+package com.example.myapp.shell
 
 import androidx.compose.runtime.Composable
-import com.mobilitymanual.core.AppEnvironment
-import com.mobilitymanual.core.AppRoute
+import com.example.myapp.core.AppEnvironment
+import com.example.myapp.core.AppRoute
 // port-scaffold: imports
 
 /**

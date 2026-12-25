@@ -81,7 +81,7 @@ test("prompts with secrets are found before anything is sent", () => {
   assert.deepEqual(findSecrets("token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIzNDgyMCJ9abc.c2lnbmF0dXJlc2lnbmF0dXJl"), ["jwt"]);
   assert.deepEqual(findSecrets('storePassword "hunter22"'), ["password-assignment"]);
   assert.deepEqual(findSecrets('let password = "hunter22"'), ["password-assignment"]);
-  assert.deepEqual(findSecrets("MM_KEY_PASSWORD=hunter22"), []);
+  assert.deepEqual(findSecrets("MYAPP_KEY_PASSWORD=hunter22"), []);
   assert.deepEqual(findSecrets("keyPassword=hunter22"), ["password-assignment"]);
   // Code that handles a password isn't one (KeychainBiometricLogin.swift).
   assert.deepEqual(findSecrets("let password = String(data: data, encoding: .utf8)"), []);
@@ -134,7 +134,7 @@ test("render states must be a non-empty object with plain names", () => {
 });
 
 test("build and test output become failures with file and line", () => {
-  const swiftc = "/x/MMNative/ios/A.swift:51:19: \x1b[1;31merror: \x1b[1;39mcannot convert value\x1b[0;0m\n   |  `- error: cannot convert value";
+  const swiftc = "/x/myapp/ios/A.swift:51:19: \x1b[1;31merror: \x1b[1;39mcannot convert value\x1b[0;0m\n   |  `- error: cannot convert value";
   assert.deepEqual(parseSwiftCompile(swiftc).map((f) => [f.id, f.line, f.message]), [["build-failed", 51, "cannot convert value"]]);
   assert.deepEqual(
     parseKotlinCompile("e: warnings found and -Werror specified\ne: file:///x/A.kt:12:5 'fun x(): Int' is deprecated.").map((f) => [f.line, f.message]),
@@ -159,7 +159,7 @@ test("scaffold verify commits the feature's module, test targets and shell regis
     "ios/Modules/Sources/Features/TodayIndex",
     "ios/Modules/Tests/Features/TodayIndexTests",
     "ios/Modules/Tests/Features/TodayIndexSnapshots",
-    "android/app/src/main/kotlin/com/mobilitymanual/mobility/shell/FeatureRegistry.kt",
+    "android/app/src/main/kotlin/com/example/myapp/shell/FeatureRegistry.kt",
     "android/feature/today-index",
   ]);
   assert.deepEqual(scaffoldPaths("today.index", ["android"]).length, 2);
@@ -214,10 +214,10 @@ test("feature sync settles a registry conflict when each side only added feature
 
 test("feature sync's conflict names every file, the ones it never settles first", () => {
   const registry = "ios/Modules/Sources/AppShell/FeatureRegistry.swift";
-  const stores = "android/core/src/main/kotlin/com/mobilitymanual/core/AppStores.kt";
+  const stores = "android/core/src/main/kotlin/com/example/myapp/core/AppStores.kt";
   // git's tail named only the registry; the stores conflict is the one that stopped the sync.
   const both = conflictMessage("feature/x", [registry, stores], "CONFLICT (content): Merge conflict in " + registry);
-  assert.match(both, /sync never settles: android\/core\/src\/main\/kotlin\/com\/mobilitymanual\/core\/AppStores\.kt;/);
+  assert.match(both, /sync never settles: android\/core\/src\/main\/kotlin\/com\/example\/myapp\/core\/AppStores\.kt;/);
   assert.match(both, /which sync settles alone: ios\/Modules\/Sources\/AppShell\/FeatureRegistry\.swift$/);
   assert.match(conflictMessage("feature/x", [registry], "tail"), /the scaffold's ios\/Modules\/Sources\/AppShell\/FeatureRegistry\.swift conflict in a way sync doesn't settle/);
   assert.equal(conflictMessage("feature/x", [], "fatal: refusing"), "merging main into feature/x failed and was aborted: fatal: refusing");

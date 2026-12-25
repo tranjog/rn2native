@@ -25,7 +25,7 @@ export type Comment = { id: number; kind: "review" | "inline" | "conversation"; 
  * The panel's comments carry no signature before 2026-12-05, so their opening line matches too: they
  * are posted with the owner's gh login, and counted as the owner's feedback (PR 204).
  */
-export const MM_SIGNATURE = /Opened by `rn2native (escalate|pr open)`|Posted by `rn2native run`'s panel|^Settled by the panel \(`/m;
+export const TOOL_SIGNATURE = /Opened by `rn2native (escalate|pr open)`|Posted by `rn2native run`'s panel|^Settled by the panel \(`/m;
 
 export const gh = (root: string, args: string[]) => {
   const step = ghRun(args, { cwd: root, timeoutMinutes: 5 });
@@ -49,7 +49,7 @@ export const fetchComments = (root: string, pr: number): Comment[] => {
     ...reviews.map((c) => ({ ...c, kind: "review" as const, path: null, line: null })),
     ...inline.map((c) => ({ ...c, kind: "inline" as const, path: c.path ?? null, line: c.line ?? null })),
     ...conversation.map((c) => ({ ...c, kind: "conversation" as const, path: null, line: null })),
-  ].filter((c) => (c.body ?? "").trim() && !MM_SIGNATURE.test(c.body));
+  ].filter((c) => (c.body ?? "").trim() && !TOOL_SIGNATURE.test(c.body));
 };
 
 /** An issue's body (as the issue's own id) and its human comments, as feedback. */
@@ -68,7 +68,7 @@ export const fetchIssue = (root: string, issue: number): Comment[] => {
   return [
     { id: view.id, kind: "conversation" as const, author: view.author, body: `${view.title}\n\n${view.body ?? ""}`, path: null, line: null, url: view.url },
     ...comments.map((c) => ({ ...c, kind: "conversation" as const, path: null, line: null })),
-  ].filter((c) => (c.body ?? "").trim() && !MM_SIGNATURE.test(c.body));
+  ].filter((c) => (c.body ?? "").trim() && !TOOL_SIGNATURE.test(c.body));
 };
 
 /** Which platform a comment is about: its file's, or both. */

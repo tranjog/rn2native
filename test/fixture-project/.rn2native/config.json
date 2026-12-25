@@ -1,5 +1,21 @@
 {
   "schema": "rn2native-config/1",
+  "app": {
+    "name": "My App",
+    "ios": {
+      "bundle_id": "com.example.myapp",
+      "project": "ios/MyApp.xcodeproj",
+      "scheme": "MyApp"
+    },
+    "android": {
+      "application_id": "com.example.myapp",
+      "namespace": "com.example.myapp"
+    }
+  },
+  "secrets": {
+    "prefix": "MYAPP",
+    "rn_values": "src/config/config.json"
+  },
   "no_progress_cycles": 2,
   "pr_wip_limit": 2,
   "agent_timeout_minutes": 90,

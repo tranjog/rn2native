@@ -1,3 +1,4 @@
+import { androidPackage, injectedEnvName } from "../../app.ts";
 import { camel, HEADER, kotlinName, kotlinString, pascal, placeholders, readShared, unique } from "./names.ts";
 import {
   type AssetManifest,
@@ -12,8 +13,9 @@ import {
 
 const CORE = "android/core/src/main";
 const DESIGN = "android/designsystem/src/main";
-const CORE_PKG = "com.mobilitymanual.core.generated";
-const DESIGN_PKG = "com.mobilitymanual.designsystem.generated";
+// The project's packages (.rn2native/config.json "app"), read when generating.
+const corePkg = () => androidPackage("core.generated");
+const designPkg = () => androidPackage("designsystem.generated");
 
 const file = (pkg: string, lines: string[]): Buffer =>
   Buffer.from(`// ${HEADER}\npackage ${pkg}\n\n${lines.join("\n")}\n`);
@@ -39,13 +41,13 @@ const testTags = (): Buffer => {
     lines.push("    }");
   }
   lines.push("}");
-  return file(CORE_PKG, lines);
+  return file(corePkg(), lines);
 };
 
 const appConfig = (): Buffer => {
   const config = readShared<Config>("config/production.json");
   const lines = [
-    "import com.mobilitymanual.core.BuildConfig",
+    `import ${androidPackage("core.BuildConfig")}`,
     "",
     "/** Production configuration. Injected values come from Gradle properties or the environment (android/core/build.gradle.kts). */",
     "object AppConfig {",
@@ -55,10 +57,10 @@ const appConfig = (): Buffer => {
     lines.push(`    const val ${kotlinName(camel(key))} = ${literal}`);
   }
   for (const key of [...config.injected].sort()) {
-    lines.push(`    val ${camel(key)}: String get() = BuildConfig.MM_${key.toUpperCase()}`);
+    lines.push(`    val ${camel(key)}: String get() = BuildConfig.${injectedEnvName(key)}`);
   }
   lines.push("}");
-  return file(CORE_PKG, lines);
+  return file(corePkg(), lines);
 };
 
 const xmlText = (value: string, formatted: boolean): string => {
@@ -106,7 +108,7 @@ const englishStrings = (): Buffer => {
     "EnglishCopy",
   ).sort(([a], [b]) => a.localeCompare(b));
   const lines = [
-    "import com.mobilitymanual.core.R",
+    `import ${androidPackage("core.R")}`,
     "",
     "/** `shared/strings/en.json` by `R.string` id, as `mm_strings.xml` resolves it. */",
     "internal object EnglishCopy {",
@@ -120,7 +122,7 @@ const englishStrings = (): Buffer => {
     lines.push(`            R.string.${name} to ${kotlinString(format)},`);
   }
   lines.push("        )", "    }", "}");
-  return file(CORE_PKG, lines);
+  return file(corePkg(), lines);
 };
 
 const tokens = (): Buffer => {
@@ -135,7 +137,7 @@ const tokens = (): Buffer => {
     "import androidx.compose.ui.graphics.Color",
     "import androidx.compose.ui.text.font.Font",
     "import androidx.compose.ui.text.font.FontFamily",
-    "import com.mobilitymanual.designsystem.R",
+    `import ${androidPackage("designsystem.R")}`,
     "",
     "/** Colors from the RN theme (app/theme/colors.ts). */",
     "object MMColors {",
@@ -154,7 +156,7 @@ const tokens = (): Buffer => {
     lines.push(`    const val ${kotlinName(camel(name))} = ${value}`);
   }
   lines.push("}");
-  return file(DESIGN_PKG, lines);
+  return file(designPkg(), lines);
 };
 
 /**
@@ -173,20 +175,23 @@ const manualDayInstructions = (): Buffer => {
     lines.push(`            ${day} to`, "                listOf(", ...points.map((point) => `                    ${kotlinString(point)},`), "                ),");
   }
   lines.push("        )", "    }", "}");
-  return file(CORE_PKG, lines);
+  return file(corePkg(), lines);
 };
 
 const kotlinDir = (main: string, pkg: string) => `${main}/kotlin/${pkg.replace(/\./g, "/")}`;
 
 export const kotlin = {
-  owns: [kotlinDir(CORE, CORE_PKG), `${CORE}/res/values/mm_strings.xml`, kotlinDir(DESIGN, DESIGN_PKG)],
+  // A getter: the packages come from the project's config, read when the generator runs.
+  get owns() {
+    return [kotlinDir(CORE, corePkg()), `${CORE}/res/values/mm_strings.xml`, kotlinDir(DESIGN, designPkg())];
+  },
   generate: (): Map<string, Buffer> =>
     new Map([
-      [`${kotlinDir(CORE, CORE_PKG)}/TestTags.kt`, testTags()],
-      [`${kotlinDir(CORE, CORE_PKG)}/AppConfig.kt`, appConfig()],
-      [`${kotlinDir(CORE, CORE_PKG)}/EnglishCopy.kt`, englishStrings()],
-      [`${kotlinDir(CORE, CORE_PKG)}/ManualDayInstructions.kt`, manualDayInstructions()],
+      [`${kotlinDir(CORE, corePkg())}/TestTags.kt`, testTags()],
+      [`${kotlinDir(CORE, corePkg())}/AppConfig.kt`, appConfig()],
+      [`${kotlinDir(CORE, corePkg())}/EnglishCopy.kt`, englishStrings()],
+      [`${kotlinDir(CORE, corePkg())}/ManualDayInstructions.kt`, manualDayInstructions()],
       [`${CORE}/res/values/mm_strings.xml`, strings()],
-      [`${kotlinDir(DESIGN, DESIGN_PKG)}/Tokens.kt`, tokens()],
+      [`${kotlinDir(DESIGN, designPkg())}/Tokens.kt`, tokens()],
     ]),
 };

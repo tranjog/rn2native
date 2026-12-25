@@ -6,11 +6,12 @@
 // pins: its own build is reused when it's newer than that checkout, or made with
 // `E2E=1 ./gradlew :app:assembleE2e` (Android) or `E2E=1 xcodebuild` (iOS, its README's command).
 
+import { appIdentity, iosProduct } from "../app.ts";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { accountSecrets, redact } from "./account.ts";
-import { APP_IDS, ROOT_TEST_IDS, adb, checkLock, deviceDir, platformOf, readInstalled, rel, simctl, toolId, writeInstalled } from "./device.ts";
+import { appId, ROOT_TEST_IDS, adb, checkLock, deviceDir, platformOf, readInstalled, rel, simctl, toolId, writeInstalled } from "./device.ts";
 import { runMaestro } from "./flow.ts";
 import { withScratchTmp } from "./maestro.ts";
 import { parseKotlinCompile, parseSwiftCompile } from "./parse.ts";
@@ -40,7 +41,7 @@ const tail = (step: Run) => (step.missing ? "command not found" : step.timedOut 
 /** Where each native build puts the installable app. */
 export const nativeArtifact = (platform: string, variant: Variant) =>
   platform === "ios"
-    ? `ios/build/rn2native/${variant}/Build/Products/${variant === "e2e" ? "Debug" : "Release"}-iphonesimulator/MobilityManual.app`
+    ? `ios/build/rn2native/${variant}/Build/Products/${variant === "e2e" ? "Debug" : "Release"}-iphonesimulator/${iosProduct()}.app`
     : `android/app/build/outputs/apk/${variant === "e2e" ? "debug" : "release"}/app-${variant === "e2e" ? "debug" : "release-unsigned"}.apk`;
 
 /**
@@ -54,7 +55,7 @@ export const build = (args: string[], root = ROOT): Result => {
   const variant = options.variant;
   if (variant !== "e2e" && variant !== "release") throw new UsageError("--variant must be e2e or release");
   if (app === "rn") return rnBuild(platform, variant);
-  // An app built without the injected values runs, but silently lacks Adapty and signed-out requests (#40).
+  // An app built without the injected values runs, but silently lacks the SDKs and requests those values unlock (#40).
   requireInjected(platform, { root });
   const dir = join("evidence/app", `${stamp()}-${platform}-${variant}`);
   // E2E builds are debuggable (Android's run-as needs it) and carry the parity probe once the app has one.
@@ -68,7 +69,7 @@ export const build = (args: string[], root = ROOT): Result => {
     if (sync.status !== 0) throw new Stop("INFRA", { id: "asset-sync-failed", message: `rn2native gen assets ios failed: ${tail(sync)}` });
     step = run(
       "xcodebuild",
-      ["-project", "ios/MobilityManual.xcodeproj", "-scheme", "MobilityManual", "-configuration", variant === "e2e" ? "Debug" : "Release", "-sdk", "iphonesimulator", "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", `ios/build/rn2native/${variant}`, "build"],
+      ["-project", appIdentity().ios.project, "-scheme", appIdentity().ios.scheme, "-configuration", variant === "e2e" ? "Debug" : "Release", "-sdk", "iphonesimulator", "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", `ios/build/rn2native/${variant}`, "build"],
       { cwd: root, env, timeoutMinutes: config().build_timeout_minutes },
     );
     failures = parseSwiftCompile(`${step.stdout}\n${step.stderr}`);
@@ -179,10 +180,10 @@ export const install = (args: string[]): Result => {
   // Only `fresh` removes data. `over-top` never uninstalls or clears: it's the store update path.
   let step: Run;
   if (platform === "ios") {
-    if (transition === "fresh") simctl(["uninstall", target, APP_IDS.ios], 1);
+    if (transition === "fresh") simctl(["uninstall", target, appId("ios")], 1);
     step = simctl(["install", target, built.path], 5);
   } else {
-    if (transition === "fresh") adb(target, ["uninstall", APP_IDS.android], 1);
+    if (transition === "fresh") adb(target, ["uninstall", appId("android")], 1);
     step = adb(target, ["install", ...(transition === "over-top" ? ["-r"] : []), built.path], 5);
   }
   if (step.status !== 0 || /Failure/.test(step.stdout)) throw new Stop("INFRA", { id: "install-failed", message: `install failed: ${tail(step)}` });
@@ -191,7 +192,7 @@ export const install = (args: string[]): Result => {
 };
 
 export const isInstalled = (platform: string, target: string) =>
-  platform === "ios" ? simctl(["get_app_container", target, APP_IDS.ios], 0.5).status === 0 : adb(target, ["shell", "pm", "path", APP_IDS.android], 0.5).stdout.includes("package:");
+  platform === "ios" ? simctl(["get_app_container", target, appId("ios")], 0.5).status === 0 : adb(target, ["shell", "pm", "path", appId("android")], 0.5).stdout.includes("package:");
 
 // --- seed ---------------------------------------------------------------------------------
 
@@ -238,7 +239,7 @@ const launch = (args: string[]): Result => {
   checkLock(options.device);
   const dir = join(deviceDir(options.device), `${stamp()}-launch`);
   const flow = join(ROOT, dir, "launch.yaml");
-  writeArtifact(flow, launchFlow(APP_IDS[platformOf(options.device)]));
+  writeArtifact(flow, launchFlow(appId(platformOf(options.device))));
   const outcome = runMaestro(options.device, flow, dir);
   const failures = outcome.failures.map((f) => (f.id === "flow-failed" ? { ...f, id: "launch-failed", message: `no root test ID (${ROOT_TEST_IDS.join(", ")}) appeared: ${f.message}` } : f));
   return result("app launch", outcome.status, failures, { device: options.device, seconds: outcome.seconds }, { artifacts: dir });

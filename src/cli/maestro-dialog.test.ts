@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { driverDiedIn, showsForeignSystemDialog, sweepScratchTmp, withScratchTmp } from "./maestro.ts";
+import { driverDiedIn, foreignDialogIn, showsForeignSystemDialog, sweepScratchTmp, withScratchTmp } from "./maestro.ts";
 
 test("another app's ANR dialog in Maestro's hierarchy is the device's trouble, our own app's isn't", () => {
   const debug = (text: string) => {
@@ -15,7 +15,7 @@ test("another app's ANR dialog in Maestro's hierarchy is the device's trouble, o
   };
   assert.equal(showsForeignSystemDialog(debug("Pixel Launcher isn't responding")), true);
   assert.equal(showsForeignSystemDialog(debug("System UI keeps stopping")), true);
-  assert.equal(showsForeignSystemDialog(debug("Mobility Manual isn't responding")), false, "the app under test's ANR is its own failure");
+  assert.equal(showsForeignSystemDialog(debug("My App isn't responding")), false, "the app under test's ANR is its own failure");
   assert.equal(showsForeignSystemDialog(debug("LET'S GO!")), false);
   assert.equal(showsForeignSystemDialog("/no/such/dir"), false);
 });
@@ -73,4 +73,11 @@ test("sweepScratchTmp removes idle scratch dirs the driver recreated, not live o
   assert.ok(existsSync(join(base, "rn2native-scratch-tmp-recent")));
   assert.ok(existsSync(join(base, "rn2native-scratch-tmp-live")));
   assert.ok(existsSync(join(base, "other-dir")));
+});
+
+test("only another app's ANR dialog is the device's trouble, whatever the app under test is called", () => {
+  assert.equal(foreignDialogIn('"text" : "Pixel Launcher isn\'t responding"', "Example"), true);
+  assert.equal(foreignDialogIn('"text" : "Example isn\'t responding"', "Example"), false);
+  assert.equal(foreignDialogIn('"text" : "Example keeps stopping"', "example"), false);
+  assert.equal(foreignDialogIn('"text" : "Continue"', "Example"), false);
 });

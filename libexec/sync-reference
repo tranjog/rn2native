@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Regenerates shared/ from the frozen RN reference. Deterministic: a re-sync gives an empty diff.
 #
-#   MM_GRAPHQL_TOKEN="$(rn2native user-token)" rn2native sync-reference [--endpoint <url>]
+#   RN2NATIVE_GRAPHQL_TOKEN="$(rn2native user-token)" rn2native sync-reference [--endpoint <url>]
 #   rn2native sync-reference --no-schema
 #
-# The schema comes from the production endpoint, so it needs network. Craft scopes the schema to
+# The schema comes from the production endpoint, so it needs network. The backend scopes the schema to
 # the token: the app's public bearer token lacks `viewer`, `updateViewer` and `updatePassword`, so
 # the schema is introspected with the test account's session token (rn2native user-token).
 # shared/e2e/ is copied only if absent, because this repo owns the flows after the freeze.
@@ -24,8 +24,8 @@ if [[ -n "$(git -C "$ref" status --porcelain)" ]]; then
   echo "reference/rn has local changes" >&2; exit 4
 fi
 
-if [[ " $* " != *" --no-schema "* && -z "${MM_GRAPHQL_TOKEN:-}" ]]; then
-  echo 'Set MM_GRAPHQL_TOKEN="$(rn2native user-token)" for the signed-in schema, or pass --no-schema' >&2; exit 4
+if [[ " $* " != *" --no-schema "* && -z "${RN2NATIVE_GRAPHQL_TOKEN:-}" ]]; then
+  echo 'Set RN2NATIVE_GRAPHQL_TOKEN="$(rn2native user-token)" for the signed-in schema, or pass --no-schema' >&2; exit 4
 fi
 
 [[ -d "$ref/node_modules" ]] || (cd "$ref" && yarn install --frozen-lockfile --ignore-scripts --silent)
