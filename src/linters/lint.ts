@@ -13,6 +13,7 @@
 //
 // Generated code is never linted: change shared/ and regenerate instead (AGENTS.md).
 
+import { androidAppPackage } from "../app.ts";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -206,7 +207,8 @@ const swiftLint: Tool = {
 // android/app/src/test/.../ArchitectureTest.kt, run through Gradle; each violation is one line of
 // an assertion message: `AND-ARCH-nnn <path>:<line> <problem>`.
 
-const KONSIST_RESULTS = join(ROOT, "android/app/build/test-results/testDebugUnitTest/TEST-com.mobilitymanual.mobility.ArchitectureTest.xml");
+/** Konsist's JUnit report: the app module's ArchitectureTest, in its package. */
+const konsistResults = () => join(ROOT, `android/app/build/test-results/testDebugUnitTest/TEST-${androidAppPackage()}.ArchitectureTest.xml`);
 
 const unescapeXml = (text: string) =>
   text.replace(/&#10;/g, "\n").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -224,13 +226,13 @@ const konsist: Tool = {
   language: "kotlin",
   missing: () => (run("java", ["-version"]).status === 0 ? null : "java not found: install JDK 17 (brew install openjdk@17)."),
   lint: () => {
-    rmSync(KONSIST_RESULTS, { force: true });
+    rmSync(konsistResults(), { force: true });
     const result = spawnSync("./gradlew", ["-q", ":app:testDebugUnitTest", "--tests", "*ArchitectureTest"], {
       cwd: join(ROOT, "android"),
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
     });
-    const findings = existsSync(KONSIST_RESULTS) ? parseKonsist(readFileSync(KONSIST_RESULTS, "utf8")) : [];
+    const findings = existsSync(konsistResults()) ? parseKonsist(readFileSync(konsistResults(), "utf8")) : [];
     if (result.status !== 0 && findings.length === 0) throw new Error(`Konsist tests failed to run: ${`${result.stdout}${result.stderr}`.trim().slice(-2000)}`);
     return findings;
   },

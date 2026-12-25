@@ -8,6 +8,7 @@
 // object: data.write[] lists every path created or changed, data.manual_steps[] what's left.
 // Exit 0 PASS, 4 BLOCKED (the module exists), 64 usage (INVALID status).
 
+import { androidAppPackage, appIdentity, packagePath } from "../app.ts";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
@@ -19,7 +20,10 @@ export const MARKER = "// port-scaffold: features";
 /** Where the app shell looks up which feature draws a route. */
 export const REGISTRY: Record<Platform, string> = {
   ios: "ios/Modules/Sources/AppShell/FeatureRegistry.swift",
-  android: "android/app/src/main/kotlin/com/mobilitymanual/mobility/shell/FeatureRegistry.kt",
+  // The app module's package (.rn2native/config.json "app"), read when used.
+  get android() {
+    return `android/app/src/main/kotlin/${packagePath(androidAppPackage())}/shell/FeatureRegistry.kt`;
+  },
 };
 export const IMPORTS = "// port-scaffold: imports";
 export const ROUTES = "// port-scaffold: routes";
@@ -31,14 +35,21 @@ export const TEMPLATE_INFO: Record<string, string> = {
     "A screen feature: model/ViewModel with send(Action) and state, a stateless screen, behavior tests and host-side snapshots",
 };
 
-/** today.index → TodayIndex, today-index, todayindex. */
-export const names = (feature: string) => {
+/**
+ * today.index → TodayIndex, today-index, todayindex, and the project's Android namespace as a
+ * package (__namespace__, com.example) and a path (__namespace_path__, com/example). The namespace
+ * comes from .rn2native/config.json "app" unless given.
+ */
+export const names = (feature: string, namespace = appIdentity().android.namespace) => {
   const parts = feature.split(/[.-]/);
   return {
     __feature__: feature,
     __Name__: parts.map((part) => part[0].toUpperCase() + part.slice(1)).join(""),
     __module__: parts.join("-"),
     __package__: parts.join(""),
+    // Before __namespace__: substitution replaces keys in order, and this one contains that one.
+    __namespace_path__: namespace.replaceAll(".", "/"),
+    __namespace__: namespace,
   };
 };
 
@@ -90,7 +101,7 @@ export const addRoutes = (registry: string, platform: Platform, values: ReturnTy
     platform === "ios"
       ? [`import ${values.__Name__}Feature`, `        case ${routes.map((r) => `"${r}"`).join(", ")}:\n            return AnyView(${values.__Name__}View(environment: environment))`]
       : [
-          `import com.mobilitymanual.feature.${values.__package__}.${values.__Name__}Route`,
+          `import ${values.__namespace__}.feature.${values.__package__}.${values.__Name__}Route`,
           `            ${routes.map((r) => `"${r}"`).join(", ")} -> { environment -> ${values.__Name__}Route(environment) }`,
         ];
   return addEntries(registry, platform, [importLine], [caseLines]);

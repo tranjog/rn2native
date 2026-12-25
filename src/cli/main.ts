@@ -1,6 +1,7 @@
 // rn2native: the single entry point for agents and people (docs/TOOLING_CONTRACT.md).
 // Prints exactly one rn2native-result/1 object on stdout and exits with its status code.
 
+import { AppUnset } from "../app.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -107,6 +108,10 @@ export const main = (argv: string[]): { output: Result; exit: number } => {
     if (error instanceof UsageError) return { output: result(command, "INVALID", [{ id: "usage", message: error.message }]), exit: 64 };
     if (error instanceof Stop) {
       const output = result(command, error.status, [error.failure], error.data);
+      return { output, exit: exitCode(output) };
+    }
+    if (error instanceof AppUnset) {
+      const output = result(command, "BLOCKED", [{ id: "app-unset", message: error.message }]);
       return { output, exit: exitCode(output) };
     }
     const message = error instanceof Error ? error.message : String(error);

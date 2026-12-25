@@ -18,7 +18,7 @@ export const classifyFailure = (reportMessages: string[], output: string): "FAIL
 /**
  * A system dialog saying some other app stopped responding ("Pixel Launcher isn't responding",
  * "System UI keeps stopping"), in a screen hierarchy Maestro saved: the emulator is struggling, and
- * the dialog covers the app under test. Not the app's own ANR (Mobility Manual), which is its failure.
+ * the dialog covers the app under test. Not the app's own ANR, which is its failure.
  */
 export const FOREIGN_SYSTEM_DIALOG = /"text"\s*:\s*"(?!Mobility)[^"]*(?:isn['’]t responding|keeps stopping)"/i;
 

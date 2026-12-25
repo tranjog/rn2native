@@ -1,8 +1,8 @@
-package com.mobilitymanual.feature.__package__
+package __namespace__.feature.__package__
 
-import com.mobilitymanual.testing.FixedClock
-import com.mobilitymanual.testing.MainDispatcherRule
-import com.mobilitymanual.testing.driveActions
+import __namespace__.testing.FixedClock
+import __namespace__.testing.MainDispatcherRule
+import __namespace__.testing.driveActions
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test

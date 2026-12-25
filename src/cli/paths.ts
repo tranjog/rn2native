@@ -1,5 +1,6 @@
 // Where a feature's code lives on each platform (the layout the templates create).
 
+import { androidPackage, packagePath } from "../app.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -21,12 +22,13 @@ export const featurePaths = (feature: string, platform: Platform) => {
       snapshots: `ios/Modules/Tests/Features/${n.__Name__}Snapshots/`,
       interface: `ios/Modules/Sources/Features/${n.__Name__}/${n.__Name__}Model.swift`,
     };
-  const pkg = `android/feature/${n.__module__}/src/main/kotlin/com/mobilitymanual/feature/${n.__package__}/`;
+  const featurePackage = packagePath(androidPackage(`feature.${n.__package__}`));
+  const pkg = `android/feature/${n.__module__}/src/main/kotlin/${featurePackage}/`;
   return {
     names: n,
     module: `android/feature/${n.__module__}/src/main/`,
     tests: `android/feature/${n.__module__}/src/test/`,
-    snapshots: `android/feature/${n.__module__}/src/test/kotlin/com/mobilitymanual/feature/${n.__package__}/${n.__Name__}SnapshotTest.kt`,
+    snapshots: `android/feature/${n.__module__}/src/test/kotlin/${featurePackage}/${n.__Name__}SnapshotTest.kt`,
     interface: `${pkg}${n.__Name__}ViewModel.kt`,
   };
 };

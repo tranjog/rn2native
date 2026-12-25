@@ -1,4 +1,4 @@
-package com.mobilitymanual.feature.__package__
+package __namespace__.feature.__package__
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -9,8 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.mobilitymanual.core.AppEnvironment
-import com.mobilitymanual.designsystem.generated.MMColors
+import __namespace__.core.AppEnvironment
+import __namespace__.designsystem.generated.MMColors
 
 /** Draws a state and reports actions; holds no ViewModel (AND-ARCH-005). Snapshots render this directly. */
 @Composable

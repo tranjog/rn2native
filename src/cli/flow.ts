@@ -12,7 +12,7 @@ import { basename, join, resolve } from "node:path";
 import { parseAllDocuments } from "yaml";
 
 import { accountEnv, accountSecrets, redact, scrubDir } from "./account.ts";
-import { APP_IDS, checkLock, deviceDir, platformOf, readInstalled, rel, sdkTool, sleep, toolId } from "./device.ts";
+import { appId, checkLock, deviceDir, platformOf, readInstalled, rel, sdkTool, sleep, toolId } from "./device.ts";
 import { type Failure, type Result, Stop, UsageError, result } from "./result.ts";
 import { ROOT, parseArgs, run, stamp, writeArtifact } from "./util.ts";
 import { seedFixture } from "./app.ts";
@@ -60,7 +60,7 @@ export const runMaestro = (id: string, flowPath: string, dir: string, extraEnv: 
   const outcome = withScratchTmp({ ...process.env, ...accountEnv(), ...extraEnv }, (env) =>
     run(
       "maestro",
-    ["--device", toolId(id), "test", "--no-ansi", "--debug-output", join(full, "debug"), "--flatten-debug-output", "--test-output-dir", join(full, "output"), "--format", "JUNIT", "--output", join(full, "report.xml"), "-e", `APP_ID=${APP_IDS[platform]}`, flowPath],
+    ["--device", toolId(id), "test", "--no-ansi", "--debug-output", join(full, "debug"), "--flatten-debug-output", "--test-output-dir", join(full, "output"), "--format", "JUNIT", "--output", join(full, "report.xml"), "-e", `APP_ID=${appId(platform)}`, flowPath],
       { cwd: full, env, timeoutMinutes: FLOW_MINUTES },
     ),
   );

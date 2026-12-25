@@ -1,6 +1,6 @@
-package com.mobilitymanual.feature.__package__
+package __namespace__.feature.__package__
 
-import com.mobilitymanual.testing.renderStates
+import __namespace__.testing.renderStates
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith

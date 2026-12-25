@@ -4,6 +4,7 @@
 // name (or its emulator-<port> serial once booted). A device lock in the main checkout's
 // evidence/.rn2native/locks/ keeps two runs off one device; the holder is RN2NATIVE_RUN_ID, or "local".
 
+import { appIds } from "../app.ts";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -18,7 +19,8 @@ import { mainRoot } from "./worktree.ts";
 export type Platform = "ios" | "android";
 export type Device = { platform: Platform; id: string; name: string; available: boolean; booted: boolean; serial?: string };
 
-export const APP_IDS: Record<Platform, string> = { ios: "com.mobilitymanual.live", android: "com.mobilitymanual.mobility" };
+/** The app's bundle id and application id (.rn2native/config.json "app"). */
+export const appId = (platform: Platform): string => appIds()[platform];
 /** The first screens the app can show: Today when signed in, else the start or login screen. */
 export const ROOT_TEST_IDS = ["TabBar_Today", "Initialise_Screen", "Login_Screen"];
 
@@ -161,10 +163,10 @@ export const parseVersionName = (dumpsys: string): string | null => /^\s*version
 export const installedVersion = (id: string): string | null => {
   const target = toolId(id);
   if (platformOf(id) === "android") {
-    const dump = adb(target, ["shell", "dumpsys", "package", APP_IDS.android], 0.5);
+    const dump = adb(target, ["shell", "dumpsys", "package", appId("android")], 0.5);
     return dump.status === 0 ? parseVersionName(dump.stdout) : null;
   }
-  const container = simctl(["get_app_container", target, APP_IDS.ios], 0.5);
+  const container = simctl(["get_app_container", target, appId("ios")], 0.5);
   if (container.status !== 0) return null;
   const plist = run("plutil", ["-extract", "CFBundleShortVersionString", "raw", "-o", "-", join(container.stdout.trim(), "Info.plist")], { timeoutMinutes: 0.5 });
   return plist.status === 0 && plist.stdout.trim() ? plist.stdout.trim() : null;
@@ -427,7 +429,7 @@ const logs = (args: string[]): Result => {
   let text: string;
   if (platformOf(options.device) === "ios") {
     // Only the app's own process, without Apple's frameworks: the simulator logs a great deal besides.
-    const container = simctl(["get_app_container", id, APP_IDS.ios], 0.5).stdout.trim();
+    const container = simctl(["get_app_container", id, appId("ios")], 0.5).stdout.trim();
     const executable = container ? container.split("/").pop()!.replace(/\.app$/, "") : null;
     const show = run("xcrun", ["simctl", "spawn", id, "log", "show", "--style", "compact", "--start", localTime(since), ...(executable ? ["--predicate", `process == "${executable}" AND NOT subsystem BEGINSWITH "com.apple"`] : [])], {
       timeoutMinutes: 3,
@@ -435,7 +437,7 @@ const logs = (args: string[]): Result => {
     if (show.status !== 0) throw infra("device-not-found", failed(show, "log show"));
     text = show.stdout;
   } else {
-    const pid = adb(id, ["shell", "pidof", APP_IDS.android], 0.5).stdout.trim();
+    const pid = adb(id, ["shell", "pidof", appId("android")], 0.5).stdout.trim();
     const cat = adb(id, ["logcat", "-d", "-v", "threadtime", "-T", (since.getTime() / 1000).toFixed(3), ...(pid ? [`--pid=${pid}`] : [])], 3);
     if (cat.status !== 0) throw infra("device-not-found", failed(cat, "logcat"));
     text = cat.stdout;
