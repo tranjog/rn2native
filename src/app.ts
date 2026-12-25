@@ -53,3 +53,24 @@ export const androidAppPackage = (app = appIdentity()) => app.android.app_packag
 
 /** A package as a source directory: com.example.core → com/example/core. */
 export const packagePath = (pkg: string) => pkg.replaceAll(".", "/");
+
+/**
+ * The "secrets" block: `prefix` names the injected values (APP_<KEY> in the environment and
+ * Secrets.xcconfig, app.<key> as a Gradle property; default APP), and `rn_values` is the file in
+ * the RN checkout that holds the public values the RN app ships with (no default: `rn2native config
+ * secrets` needs it).
+ */
+export type SecretsSettings = { prefix: string; rn_values?: string };
+
+export const secretsSettings = (path = configFile("config.json")): SecretsSettings => {
+  const raw = existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as { secrets?: Partial<SecretsSettings> }).secrets : undefined;
+  const prefix = raw?.prefix ?? "APP";
+  if (!/^[A-Z][A-Z0-9]*$/.test(prefix)) throw new AppUnset(`secrets.prefix "${prefix}" must be upper-case letters and digits, like APP`);
+  return { prefix, rn_values: raw?.rn_values };
+};
+
+/** An injected key's environment and xcconfig name: adapty_sdk_key → APP_ADAPTY_SDK_KEY. */
+export const injectedEnvName = (key: string, prefix = secretsSettings().prefix) => `${prefix}_${key.toUpperCase()}`;
+
+/** An injected key's Gradle property: adapty_sdk_key → app.adapty_sdk_key. */
+export const injectedGradleName = (key: string, prefix = secretsSettings().prefix) => `${prefix.toLowerCase()}.${key}`;

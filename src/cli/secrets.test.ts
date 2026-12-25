@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { Stop } from "./result.ts";
-import { configSecrets, injectedStatus, parseSettings, requireInjected, setSetting, xcconfigValue } from "./secrets.ts";
+import { configSecrets, envName, gradleName, injectedStatus, parseSettings, requireInjected, setSetting, xcconfigValue } from "./secrets.ts";
 
 /** A fake checkout with the injected keys and the RN reference's config.json. */
 const checkout = (rn: Record<string, string> = { adapty_sdk_key: "public_live_abc", graphql_bearer_token: "Bearer x/y" }) => {
@@ -15,8 +15,21 @@ const checkout = (rn: Record<string, string> = { adapty_sdk_key: "public_live_ab
   mkdirSync(join(root, "reference/rn/app/config"), { recursive: true });
   writeFileSync(join(root, "reference/rn/app/config/config.json"), JSON.stringify(rn));
   mkdirSync(join(root, "android"), { recursive: true });
+  mkdirSync(join(root, ".rn2native"), { recursive: true });
+  writeFileSync(join(root, ".rn2native/config.json"), JSON.stringify({ secrets: { prefix: "MM", rn_values: "app/config/config.json" } }));
   return { root, env: { GRADLE_USER_HOME: join(root, "gradle-home") } };
 };
+
+test("the secrets' names take the project's prefix, APP by default, and the RN values file must be named", () => {
+  const { root, env } = checkout();
+  writeFileSync(join(root, ".rn2native/config.json"), JSON.stringify({}));
+  assert.equal(envName("adapty_sdk_key", root), "APP_ADAPTY_SDK_KEY");
+  assert.equal(gradleName("adapty_sdk_key", root), "app.adapty_sdk_key");
+  assert.deepEqual(injectedStatus("android", { root, env: { ...env, APP_ADAPTY_SDK_KEY: "k" } }), { adapty_sdk_key: true, graphql_bearer_token: false });
+  assert.throws(() => configSecrets(env, root), /secrets\.rn_values/);
+  writeFileSync(join(root, ".rn2native/config.json"), JSON.stringify({ secrets: { prefix: "my_app" } }));
+  assert.throws(() => envName("k", root), /upper-case/);
+});
 
 test("settings files parse and update in place, keeping other lines", () => {
   assert.equal(parseSettings("// c\nMM_A = 1\nMM_B =\n").get("MM_B"), "");

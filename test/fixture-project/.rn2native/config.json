@@ -11,6 +11,10 @@
       "namespace": "com.mobilitymanual"
     }
   },
+  "secrets": {
+    "prefix": "MM",
+    "rn_values": "app/config/config.json"
+  },
   "no_progress_cycles": 2,
   "pr_wip_limit": 2,
   "agent_timeout_minutes": 90,

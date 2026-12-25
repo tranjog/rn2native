@@ -17,7 +17,7 @@ export type AssetManifest = {
   assets: Record<string, { file: string; kind: "images" | "videos" | "fonts" | "sounds"; sha256: string }>;
 };
 
-export const INJECTED_ENV = (key: string): string => `MM_${key.toUpperCase()}`;
+export { injectedEnvName as INJECTED_ENV } from "../../app.ts";
 
 /** Groups list-item patterns under their test-ID group: `Group_Base` → [Group, Base]. */
 /** shared/test-ids/native-test-ids.json: native elements with no RN counterpart that flows touch. */

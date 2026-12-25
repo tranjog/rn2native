@@ -1,4 +1,4 @@
-import { androidPackage } from "../../app.ts";
+import { androidPackage, injectedEnvName } from "../../app.ts";
 import { camel, HEADER, kotlinName, kotlinString, pascal, placeholders, readShared, unique } from "./names.ts";
 import {
   type AssetManifest,
@@ -57,7 +57,7 @@ const appConfig = (): Buffer => {
     lines.push(`    const val ${kotlinName(camel(key))} = ${literal}`);
   }
   for (const key of [...config.injected].sort()) {
-    lines.push(`    val ${camel(key)}: String get() = BuildConfig.MM_${key.toUpperCase()}`);
+    lines.push(`    val ${camel(key)}: String get() = BuildConfig.${injectedEnvName(key)}`);
   }
   lines.push("}");
   return file(corePkg(), lines);

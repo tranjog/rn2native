@@ -1,13 +1,16 @@
 // Injected build config (#40): the values shared/config/production.json lists under "injected",
 // which never live in the repository. iOS reads them from ios/Config/Secrets.xcconfig (git-ignored),
-// Android from the Gradle property mm.<key> or the environment variable MM_<KEY>.
+// Android from the Gradle property <prefix>.<key> or the environment variable <PREFIX>_<KEY>
+// (.rn2native/config.json "secrets.prefix", default APP).
 //
 // Nothing here prints or returns a value: only whether each key is set.
 //
-// rn2native config secrets (owner-run) copies the public values RN ships with from
-// reference/rn/app/config/config.json into both places. The RN app commits them in that file, and
-// they're in every app build, so they're the same values native must use.
+// rn2native config secrets (owner-run) copies the public values the RN app ships with, from the JSON
+// file "secrets.rn_values" names in the RN reference (reference/rn), into both places. An RN app
+// commits such values (public SDK keys, endpoints) and every build carries them, so they're the
+// same values native must use. Real secrets aren't in the RN repository: set them yourself.
 
+import { injectedEnvName, injectedGradleName, secretsSettings } from "../app.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -19,8 +22,10 @@ const XCCONFIG = "ios/Config/Secrets.xcconfig";
 
 export const injectedKeys = (root = ROOT): string[] => JSON.parse(readFileSync(join(root, "shared/config/production.json"), "utf8")).injected ?? [];
 
-export const envName = (key: string) => `MM_${key.toUpperCase()}`;
-export const gradleName = (key: string) => `mm.${key}`;
+// The names come from .rn2native/config.json "secrets.prefix" (default APP).
+const prefixOf = (root: string) => secretsSettings(join(root, ".rn2native/config.json")).prefix;
+export const envName = (key: string, root = ROOT) => injectedEnvName(key, prefixOf(root));
+export const gradleName = (key: string, root = ROOT) => injectedGradleName(key, prefixOf(root));
 
 /** Gradle's user home, where `gradle.properties` holds machine-wide properties. */
 export const gradleHome = (env = process.env) => env.GRADLE_USER_HOME ?? join(homedir(), ".gradle");
@@ -47,22 +52,23 @@ export const injectedStatus = (platform: "ios" | "android", options: { root?: st
   const keys = injectedKeys(root);
   if (platform === "ios") {
     const settings = parseSettings(read(join(root, XCCONFIG)));
-    return Object.fromEntries(keys.map((key) => [key, !!settings.get(envName(key))]));
+    return Object.fromEntries(keys.map((key) => [key, !!settings.get(envName(key, root))]));
   }
   const project = parseSettings(read(join(root, "android/gradle.properties")));
   const user = parseSettings(read(join(gradleHome(env), "gradle.properties")));
-  return Object.fromEntries(keys.map((key) => [key, !!(user.get(gradleName(key)) || project.get(gradleName(key)) || env[envName(key)])]));
+  return Object.fromEntries(keys.map((key) => [key, !!(user.get(gradleName(key, root)) || project.get(gradleName(key, root)) || env[envName(key, root)])]));
 };
 
 /** BLOCKED `config-missing` when a build would lack an injected value (`rn2native app build`). */
 export const requireInjected = (platform: "ios" | "android", options: { root?: string; env?: NodeJS.ProcessEnv } = {}) => {
+  const root = options.root ?? ROOT;
   const missing = Object.entries(injectedStatus(platform, options))
     .filter(([, set]) => !set)
     .map(([key]) => key);
   if (missing.length)
     throw new Stop("BLOCKED", {
       id: "config-missing",
-      message: `${platform} would build without ${missing.join(", ")} (${platform === "ios" ? XCCONFIG : `${gradleName("<key>")} in ${join("~/.gradle", "gradle.properties")} or ${envName("<key>")}`}): rn2native config secrets`,
+      message: `${platform} would build without ${missing.join(", ")} (${platform === "ios" ? XCCONFIG : `${gradleName("<key>", root)} in ${join("~/.gradle", "gradle.properties")} or ${envName("<KEY>", root)}`}): rn2native config secrets`,
     });
 };
 
@@ -85,12 +91,18 @@ export const xcconfigValue = (value: string) => value.replaceAll("/", "$()/");
 
 /** rn2native config secrets: the RN reference's public values into Secrets.xcconfig and gradle.properties. */
 export const configSecrets = (env = process.env, root = ROOT): Result => {
-  const source = join(root, "reference/rn/app/config/config.json");
-  if (!existsSync(source)) throw new Stop("BLOCKED", { id: "reference-missing", message: "reference/rn isn't checked out: git submodule update --init reference/rn" });
+  const { rn_values: file } = secretsSettings(join(root, ".rn2native/config.json"));
+  if (!file)
+    throw new Stop("BLOCKED", {
+      id: "rn-values-unset",
+      message: '.rn2native/config.json has no "secrets.rn_values" (the RN app\'s JSON file of public config values): set it, or set each key yourself (docs/configuration.md)',
+    });
+  const source = join(root, "reference/rn", file);
+  if (!existsSync(source)) throw new Stop("BLOCKED", { id: "reference-missing", message: `reference/rn/${file} doesn't exist: git submodule update --init reference/rn, or fix "secrets.rn_values"` });
   const rn: Record<string, unknown> = JSON.parse(readFileSync(source, "utf8"));
   const keys = injectedKeys(root);
   const absent = keys.filter((key) => typeof rn[key] !== "string" || !(rn[key] as string).trim());
-  if (absent.length) throw new Stop("BLOCKED", { id: "value-missing", message: `reference/rn/app/config/config.json has no ${absent.join(", ")}` });
+  if (absent.length) throw new Stop("BLOCKED", { id: "value-missing", message: `reference/rn/${file} has no ${absent.join(", ")}` });
 
   const xcconfig = join(root, XCCONFIG);
   let ios = read(xcconfig);
@@ -98,8 +110,8 @@ export const configSecrets = (env = process.env, root = ROOT): Result => {
   let android = read(properties);
   for (const key of keys) {
     const value = (rn[key] as string).trim();
-    ios = setSetting(ios, envName(key), `${envName(key)} = ${xcconfigValue(value)}`);
-    android = setSetting(android, gradleName(key), `${gradleName(key)}=${value}`);
+    ios = setSetting(ios, envName(key, root), `${envName(key, root)} = ${xcconfigValue(value)}`);
+    android = setSetting(android, gradleName(key, root), `${gradleName(key, root)}=${value}`);
   }
   mkdirSync(dirname(xcconfig), { recursive: true });
   writeFileSync(xcconfig, ios, { mode: 0o600 });

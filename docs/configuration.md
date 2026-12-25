@@ -13,6 +13,7 @@ elsewhere:
     "ios": { "bundle_id": "com.example.app", "project": "ios/Example.xcodeproj", "scheme": "Example" },
     "android": { "application_id": "com.example.app", "namespace": "com.example" }
   },
+  "secrets": { "prefix": "APP", "rn_values": "src/config/config.json" },
   "rn_checkout": "../example-rn-app",
   "rn_reference_devices": { "ios": "<simulator UDID>", "android": "<AVD name>" },
   "no_progress_cycles": 2,
@@ -48,6 +49,27 @@ The feature templates use `__namespace__` and `__namespace_path__` placeholders 
 
 A command that needs the identity while the block is missing or incomplete stops with
 `BLOCKED app-unset` and names the keys to set.
+
+## `secrets`: values the build injects
+
+`shared/config/production.json` lists under `injected` the config values the repository never holds,
+such as SDK keys and API tokens. The generated `AppConfig` reads each one from the build:
+
+- **iOS:** from `ios/Config/Secrets.xcconfig` (git-ignored), as `<PREFIX>_<KEY>`;
+- **Android:** from the Gradle property `<prefix>.<key>` (in `~/.gradle/gradle.properties`), or else the
+  environment variable `<PREFIX>_<KEY>`.
+
+`rn2native app build` stops with `BLOCKED config-missing` when a build would lack one. It reports
+only which keys are set, never their values.
+
+| Key | Meaning |
+|---|---|
+| `prefix` | Upper-case letters and digits. Default `APP`: `APP_ADAPTY_SDK_KEY`, `app.adapty_sdk_key` |
+| `rn_values` | A JSON file in the RN checkout holding the public values the RN app ships with, keyed like `injected`. `rn2native config secrets` copies them into both places |
+
+`rn_values` is only for values the RN app already commits and ships in every build, such as public
+SDK keys and endpoints. Native must use the same ones. Set real secrets yourself, in the same two
+places; without `rn_values`, `rn2native config secrets` stops with `BLOCKED rn-values-unset`.
 
 ## The RN app
 
