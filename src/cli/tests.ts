@@ -190,7 +190,7 @@ const changedFiles = (root: string) =>
  * them and the app never takes its error path. Every command must be one Maestro has (`flow-command`):
  * Maestro refuses the whole flow over one it doesn't know, before any step runs.
  */
-/** Starts signed out at Login through Menu's sign-out, keeping the app's data and the runner's mocks. */
+/** Starts signed out through the app's own sign-out, keeping the app's data and the runner's mocks. */
 export const SIGN_OUT_SUBFLOW = "shared/e2e/subflows/start-signed-out.yaml";
 
 export const checkFlow = (
@@ -391,7 +391,7 @@ export const testsCheck = (args: string[]): Result => {
     if (checked.failure) failures.push(checked.failure);
   }
   const passed = !failures.length;
-  const noProgress = recordProgress(`tests-${scope.feature}-${scope.checkpoint}-${scope.platform}`, failures.length, passed);
+  const noProgress = recordProgress(`tests-${scope.feature}-${scope.checkpoint}-${scope.platform}`, failures.length, passed, failures.map((f) => f.id));
   writeState(scope, { ...state, ...(passed ? { checked: hashes(scope, flowLocked) } : {}), ...(review ? { review } : {}) });
   return result(
     "tests check",

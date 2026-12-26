@@ -151,15 +151,37 @@ export const noProgress = (history: number[], cycles: number): boolean => {
   return history.slice(-cycles).every((total) => total >= best) && history[history.length - 1] > 0;
 };
 
-/** Appends this cycle's failures_total for `key` (a scope) and says whether progress has stalled. PASS resets it. */
-export const recordProgress = (key: string, failuresTotal: number, passed: boolean): boolean => {
+/** One cycle in a scope's progress record: its failure count, and the ids of its failures. */
+type Cycle = number | { total: number; ids: string[] };
+
+/**
+ * Whether the latest cycle failed for a reason no earlier cycle did: the work got further (past
+ * lint to the review, say), which is progress even when the count didn't fall.
+ */
+export const newFailure = (history: Cycle[]): boolean => {
+  const last = history.at(-1);
+  if (!last || typeof last === "number") return false;
+  const seen = new Set(history.slice(0, -1).flatMap((cycle) => (typeof cycle === "number" ? [] : cycle.ids)));
+  return last.ids.some((id) => !seen.has(id));
+};
+
+/**
+ * Appends this cycle's failures_total for `key` (a scope), with its failure ids, and says whether
+ * progress has stalled: the count hasn't fallen for `no_progress_cycles` cycles, and the latest
+ * cycle failed for nothing new. PASS resets it.
+ */
+export const recordProgress = (key: string, failuresTotal: number, passed: boolean, ids: string[] = []): boolean => {
   const path = join(PROGRESS_DIR, `${key.replace(/[^\w.-]+/g, "_")}.json`);
   if (passed) {
     writeArtifact(path, "[]");
     return false;
   }
-  const history: number[] = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : [];
-  history.push(failuresTotal);
+  const history: Cycle[] = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : [];
+  history.push({ total: failuresTotal, ids: [...new Set(ids)] });
   writeArtifact(path, JSON.stringify(history));
-  return noProgress(history, config().no_progress_cycles);
+  if (newFailure(history)) return false;
+  return noProgress(
+    history.map((cycle) => (typeof cycle === "number" ? cycle : cycle.total)),
+    config().no_progress_cycles,
+  );
 };

@@ -36,7 +36,7 @@ export const resolveFlow = (flow: string): string => {
 /**
  * Whether the flow's first command is `launchApp` with `clearState: true`: it starts signed out
  * (neither app has a user or email then), so signing in before it is wasted, and it never needs
- * Menu's sign-out (#116).
+ * the sign-out subflow (#116).
  */
 export const startsSignedOut = (text: string): boolean => {
   const docs = parseAllDocuments(text);

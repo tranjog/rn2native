@@ -328,7 +328,7 @@ export const planCheck = (feature: string): Result => {
     failures.push({ id: "decisions-edited", message: `${decisionsPath(feature)} is the owner's: it changes only through rn2native decision approve`, file: decisionsPath(feature) });
   const { mismatched, pending } = checkDecisions(feature, proposed, readDecisions(root, feature));
   failures.push(...mismatched);
-  const noProgress = recordProgress(`plan-check-${feature}`, failures.length, !failures.length);
+  const noProgress = recordProgress(`plan-check-${feature}`, failures.length, !failures.length, failures.map((f) => f.id));
   if (failures.length) return result("plan check", "FAIL", failures, { no_progress: noProgress });
   // Each line read against the code it cites (#37).
   const reviewed = reviewPlan(root, feature, parsed, file);

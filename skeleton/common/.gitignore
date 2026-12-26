@@ -1,0 +1,37 @@
+.DS_Store
+
+# Secrets and local env
+.env
+.env.*
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+
+# Parity evidence (only summaries are committed)
+evidence/**
+!evidence/**/
+!evidence/**/summary.md
+
+# iOS
+ios/build/
+ios/Generated/
+ios/Generated.stamp
+ios/Config/Secrets.xcconfig
+ios/Modules/.build/
+ios/Modules/.swiftpm/
+ios/DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# Android
+android/.gradle/
+android/build/
+android/**/build/
+android/.kotlin/
+android/local.properties
+android/.idea/
+*.iml
+
+# Feature worktrees rn2native makes (one per feature, branch feature/<feature>)
+.worktrees/

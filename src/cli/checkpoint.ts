@@ -1,6 +1,6 @@
 // rn2native checkpoint start <feature> <checkpoint> <platform> --device <id> (TOOLING_CONTRACT §2, §8).
 
-import { ghRun } from "./gh.ts";
+import { ghRun, hasRemote } from "./gh.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -29,6 +29,7 @@ export const isCommitted = (root: string, feature: string, checkpoint: string, p
 
 /** Open agent PRs (head branch feature/*) other than this feature's, from gh. */
 export const openFeaturePrs = (root: string, feature: string): string[] => {
+  if (!hasRemote(root)) return [];
   const list = ghRun(["pr", "list", "--state", "open", "--json", "headRefName", "--limit", "100"], { cwd: root, timeoutMinutes: 2 });
   if (list.missing || list.status !== 0) throw new Stop("INFRA", { id: "gh-failed", message: `gh pr list failed: ${list.stderr.trim() || "gh not found"}` });
   return (JSON.parse(list.stdout) as Array<{ headRefName: string }>)

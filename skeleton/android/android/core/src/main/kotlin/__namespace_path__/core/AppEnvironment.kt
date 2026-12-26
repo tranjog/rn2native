@@ -14,6 +14,10 @@ data class AppEnvironment(
     val navigator: AppNavigator = NoNavigator,
     /** The RN route the feature's screen was opened with: the shell sets it for each screen it draws. */
     val route: String = "",
+    /** What the app reports to the parity probe: state and stored values ([ParityReport]). */
+    val parity: ParityReport = ParityReport(),
+    /** The probe's view of the network, for the API client: mocks and the request trace. Null in release builds. */
+    val network: NetworkObserver? = null,
 ) {
     /** This environment for a screen opened at [route]. */
     fun at(route: String): AppEnvironment = copy(route = route)
