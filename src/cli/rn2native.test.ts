@@ -292,15 +292,15 @@ test("a usage lookup inside an agent run isn't logged: `escalate --help` doesn't
 });
 
 test("a value the owner lists as public (a demo login in the RN app's open source) isn't a secret; nothing else changes", () => {
-  const code = 'let password = "ign1teDemo99"';
+  const code = 'let password = "demoPass123"';
   assert.deepEqual(findSecrets(code, [], []), ["password-assignment"]);
-  assert.deepEqual(findSecrets(code, [], ["ign1teDemo99"]), []);
-  assert.deepEqual(findSecrets(`${code}\nkeyPassword "realSecret1"`, [], ["ign1teDemo99"]), ["password-assignment"]);
+  assert.deepEqual(findSecrets(code, [], ["demoPass123"]), []);
+  assert.deepEqual(findSecrets(`${code}\nkeyPassword "realSecret1"`, [], ["demoPass123"]), ["password-assignment"]);
   // The test account's values are caught whatever the list says.
-  assert.deepEqual(findSecrets(code, ["ign1teDemo99"], ["ign1teDemo99"]), ["test-account"]);
-  assert.equal(redact(code, [], ["ign1teDemo99"]), code);
-  assert.equal(redact('password: "hunter22"', [], ["ign1teDemo99"]), '[redacted:password-assignment]"');
+  assert.deepEqual(findSecrets(code, ["demoPass123"], ["demoPass123"]), ["test-account"]);
+  assert.equal(redact(code, [], ["demoPass123"]), code);
+  assert.equal(redact('password: "hunter22"', [], ["demoPass123"]), '[redacted:password-assignment]"');
   const config = join(mkdtempSync(join(tmpdir(), "rn2native-public-")), "config.json");
-  writeFileSync(config, JSON.stringify({ redaction: { public_values: ["ign1teDemo99", "abc", 5] } }));
-  assert.deepEqual(publicValues(config), ["ign1teDemo99"]);
+  writeFileSync(config, JSON.stringify({ redaction: { public_values: ["demoPass123", "abc", 5] } }));
+  assert.deepEqual(publicValues(config), ["demoPass123"]);
 });
