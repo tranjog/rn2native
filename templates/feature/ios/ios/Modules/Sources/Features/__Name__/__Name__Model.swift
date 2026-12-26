@@ -24,9 +24,9 @@ public final class __Name__Model {
 
     /// Everything from outside the feature: clock, network, storage, SDKs (IOS-ARCH-004).
     public struct Dependencies: Sendable {
-        public var clock: MMClock
+        public var clock: __Prefix__Clock
 
-        public init(clock: MMClock) {
+        public init(clock: __Prefix__Clock) {
             self.clock = clock
         }
 

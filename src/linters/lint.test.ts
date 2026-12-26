@@ -9,7 +9,7 @@ import { ROOT } from "../home.ts";
 test("generated code and build output are never linted", () => {
   const files = [
     "ios/App/ExampleApp.swift",
-    "ios/Modules/Sources/Core/Generated/MMStrings.swift",
+    "ios/Modules/Sources/Core/Generated/AppStrings.swift",
     "ios/Modules/Sources/APIGraphQL/Schema/SchemaMetadata.graphql.swift",
     "ios/Modules/.build/checkouts/x.swift",
     "ios/Generated/Media/x.swift",
@@ -55,10 +55,10 @@ test("ktlint's JSON report becomes findings", () => {
 
 test("SwiftLint violations carry their IOS-ARCH rule", () => {
   const json = JSON.stringify([
-    { file: "ios/Modules/Sources/Features/TodayIndex/TodayIndexScreen.swift", line: 12, character: 9, reason: "IOS-ARCH-006: user-facing copy comes from MMStrings", rule_id: "ios_arch_006_copy_from_strings", severity: "Error" },
+    { file: "ios/Modules/Sources/Features/TodayIndex/TodayIndexScreen.swift", line: 12, character: 9, reason: "IOS-ARCH-006: user-facing copy comes from AppStrings", rule_id: "ios_arch_006_copy_from_strings", severity: "Error" },
   ]);
   assert.deepEqual(parseSwiftLint(json), [
-    { id: "lint", tool: "swiftlint", rule: "IOS-ARCH-006", message: "user-facing copy comes from MMStrings", file: "ios/Modules/Sources/Features/TodayIndex/TodayIndexScreen.swift", line: 12, column: 9 },
+    { id: "lint", tool: "swiftlint", rule: "IOS-ARCH-006", message: "user-facing copy comes from AppStrings", file: "ios/Modules/Sources/Features/TodayIndex/TodayIndexScreen.swift", line: 12, column: 9 },
   ]);
   assert.deepEqual(parseSwiftLint("[\n\n]"), []);
 });

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { AppUnset, androidAppPackage, androidPackage, appIdentity, appIds, dataSettings, generatedDataPaths, iosProduct, packagePath, usesGraphql } from "./app.ts";
+import { AppUnset, androidAppPackage, androidPackage, appIdentity, appIds, codePrefix, dataSettings, generatedDataPaths, iosProduct, packagePath, resourcePrefix, usesGraphql } from "./app.ts";
 
 const configWith = (app: unknown) => {
   const path = join(mkdtempSync(join(tmpdir(), "config-")), "config.json");
@@ -44,4 +44,14 @@ test("the data layer is REST by default; GraphQL names its codegen paths, which 
   assert.throws(() => dataSettings(path), /data\.graphql\.ios_codegen_config/);
   writeFileSync(path, JSON.stringify({ data: { api: "soap" } }));
   assert.throws(() => dataSettings(path), /rest, graphql or both/);
+});
+
+test("the code prefix is app.code_prefix, else the app's name in PascalCase", () => {
+  const app = { name: "my shop-app 2", ios: { bundle_id: "a.b", project: "x", scheme: "x" }, android: { application_id: "a.b", namespace: "a.b" } };
+  assert.equal(codePrefix(app), "MyShopApp2");
+  assert.equal(codePrefix({ ...app, code_prefix: "MS" }), "MS");
+  assert.throws(() => codePrefix({ ...app, code_prefix: "ms" }), /must start with an upper-case letter/);
+  assert.equal(resourcePrefix("MyShopApp2"), "my_shop_app2");
+  assert.equal(resourcePrefix("MS"), "ms");
+  assert.equal(resourcePrefix("HTTPClient"), "http_client");
 });

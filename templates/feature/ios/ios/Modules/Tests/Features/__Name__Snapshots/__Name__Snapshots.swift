@@ -1,4 +1,4 @@
-import MMTestSupport
+import __Prefix__TestSupport
 import Testing
 
 @testable import __Name__Feature
