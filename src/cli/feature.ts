@@ -139,7 +139,7 @@ export const verify = (feature: string, platforms: Platform[]): Result => {
     durations[platform] = Date.now() - started;
   }
   const status = failures.length ? "FAIL" : "PASS";
-  const noProgress = recordProgress(`scaffold-verify-${feature}-${platforms.join("+")}`, failures.length, !failures.length);
+  const noProgress = recordProgress(`scaffold-verify-${feature}-${platforms.join("+")}`, failures.length, !failures.length, failures.map((f) => f.id));
   const commit = status === "PASS" ? commitScaffold(feature, platforms) : null;
   return result("scaffold verify", status, failures, { feature, platforms, durations, no_progress: noProgress, commit }, { artifacts: dir });
 };

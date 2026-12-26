@@ -391,7 +391,7 @@ export const testsCheck = (args: string[]): Result => {
     if (checked.failure) failures.push(checked.failure);
   }
   const passed = !failures.length;
-  const noProgress = recordProgress(`tests-${scope.feature}-${scope.checkpoint}-${scope.platform}`, failures.length, passed);
+  const noProgress = recordProgress(`tests-${scope.feature}-${scope.checkpoint}-${scope.platform}`, failures.length, passed, failures.map((f) => f.id));
   writeState(scope, { ...state, ...(passed ? { checked: hashes(scope, flowLocked) } : {}), ...(review ? { review } : {}) });
   return result(
     "tests check",

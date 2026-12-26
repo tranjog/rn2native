@@ -514,6 +514,12 @@ export const escalate = (args: string[]): Result => {
     commitPaths(root, [summary], `escalate: ${started.feature} ${started.checkpoint} ${started.platform}`, `Port-Escalation: ${started.feature}/${started.checkpoint}/${started.platform} ${options.reason}`);
   }
   const branch = branchFor(started.feature);
+  // A project kept only on this machine: the escalation is recorded, with its body beside it, for the
+  // owner to read there.
+  if (!hasRemote(root)) {
+    writeArtifact(join(root, "evidence/runs", started.run_id, "escalation.md"), body);
+    return result("escalate", "PASS", [], { ...data, url: null, local: true }, { run_id: started.run_id });
+  }
   push(root, branch, false);
   const existing = openPr(root, branch);
   const url = existing
