@@ -9,7 +9,7 @@
 // escalate: records the reason, releases the run's device lock, commits the stopped checkpoint's
 // summary and opens a draft PR with the reason (or comments on the open one).
 
-import { ghRun } from "./gh.ts";
+import { ghRun, hasRemote } from "./gh.ts";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -259,6 +259,7 @@ const escalationsFor = (root: string, feature: string) => {
 
 /** The open PR for the feature's branch, if any. */
 const openPr = (root: string, branch: string): { url: string; isDraft: boolean } | null => {
+  if (!hasRemote(root)) return null;
   const list = JSON.parse(gh(root, ["pr", "list", "--state", "open", "--head", branch, "--json", "url,isDraft"])) as Array<{ url: string; isDraft: boolean }>;
   return list[0] ?? null;
 };
@@ -270,6 +271,8 @@ const openPr = (root: string, branch: string): { url: string; isDraft: boolean }
  */
 const push = (root: string, branch: string, verify = true) => {
   if (git(root, "branch", "--show-current").stdout.trim() !== branch) throw new Stop("BLOCKED", { id: "wrong-branch", message: `${root} isn't on ${branch}` });
+  if (!hasRemote(root))
+    throw new Stop("BLOCKED", { id: "no-remote", message: "the project has no git remote to push the feature branch to: add one (git remote add origin <url>), then run rn2native pr open again" });
   const step = git(root, "push", ...(verify ? [] : ["--no-verify"]), "-u", "origin", `${branch}:${branch}`);
   if (step.status !== 0) throw new Stop("INFRA", { id: "push-failed", message: step.stderr.trim().split("\n").pop() ?? "git push failed" });
 };

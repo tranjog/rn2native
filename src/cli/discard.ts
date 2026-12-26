@@ -6,7 +6,7 @@
 // checkout. Refused once the work is public: the branch on origin, or an open PR. Owner-run, at a
 // terminal, like `tests relock`.
 
-import { ghRun } from "./gh.ts";
+import { ghRun, hasRemote } from "./gh.ts";
 import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -64,6 +64,7 @@ export const discardFeature = (main: string, feature: string, others: string[]):
 
 const published = (main: string, feature: string): Published => {
   const branch = branchFor(feature);
+  if (!hasRemote(main)) return { pushed: false, prOpen: false };
   const remote = git(main, "ls-remote", "--exit-code", "--heads", "origin", branch);
   if (remote.status !== 0 && remote.status !== 2) throw new Stop("INFRA", { id: "remote-unreachable", message: remote.stderr.trim() || "git ls-remote origin failed" });
   const prs = ghRun(["pr", "list", "--head", branch, "--state", "open", "--json", "number"], { cwd: main, timeoutMinutes: 2 });

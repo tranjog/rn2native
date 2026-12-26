@@ -33,6 +33,12 @@ export type GhDeps = { run: typeof run; sleep: (seconds: number) => void };
 const defaults: GhDeps = { run, sleep: (seconds) => void spawnSync("sleep", [String(seconds)]) };
 
 /** `gh args`, tried again after a wait while GitHub can't be reached; the last attempt's result. */
+/**
+ * Whether the repository has a remote: a project kept only on this machine has no PRs, so the PR
+ * lists are empty rather than gh's "no git remotes found". Opening a PR needs one.
+ */
+export const hasRemote = (cwd: string): boolean => run("git", ["remote"], { cwd, timeoutMinutes: 1 }).stdout.trim() !== "";
+
 export const ghRun = (args: string[], options: { cwd?: string; timeoutMinutes?: number; input?: string } = {}, deps: GhDeps = defaults): Run => {
   let attempt = deps.run("gh", args, options);
   for (const seconds of GH_WAITS_SECONDS) {
