@@ -1,0 +1,84 @@
+# The parity probe
+
+`rn2native parity run` compares the RN app and the native app checkpoint by checkpoint. It can't
+look inside either app, so each app's E2E build has a **probe**: a small piece of code that records
+the app's state and network requests where the runner can read them. The runner also sets the app's
+clock and response mocks through the probe before a flow.
+
+The probe exists only in E2E builds. Keep it out of release builds: behind a build flag in RN (such
+as `__E2E__` set from `E2E=1`), and in debug-only code natively.
+
+## Where the records live
+
+Each app keeps its probe records in one place, set in `.rn2native/config.json`:
+
+```json
+"parity": {
+  "probe": {
+    "rn": { "kind": "store", "store": "rn2native-probe" },
+    "native": { "kind": "files", "dir": "Documents/rn2native-probe" }
+  }
+}
+```
+
+| `kind` | Where | Read with |
+|---|---|---|
+| `store` | A store of the app's RN storage ([storage.md](storage.md)). With MMKV, its own instance named `store`. With AsyncStorage, keys starting `<store>:` in the default store | the storage adapters |
+| `files` | Files under `dir` in the app's sandbox. Default `dir`: `Documents/rn2native-probe` on iOS, `files/rn2native-probe` on Android | `simctl` / `adb run-as` |
+
+The defaults are a `store` named `rn2native-probe` for RN, which already has a storage library, and
+`files` for native, which then needs no RN storage library. When both apps keep the probe in the
+same place, give both the same setting: the runner reads the native records first, then RN's. The
+two apps share a bundle id, so only the installed one has records.
+
+Android reads need a debuggable build (`run-as`).
+
+## Records
+
+| Key (file name) | Written by | What |
+|---|---|---|
+| `state.json` | the app, after every navigation change, response and store change | The app's state now, as JSON. The comparator reads it at each checkpoint |
+| `network-trace.jsonl` | the app, on every response | One line per request, the last 1000 or so. See [data-layer.md](data-layer.md) for the line format. `graphql-trace.jsonl` is read when this is missing |
+| `persisted.json` | the native app | What the journey stored, as `rn2native-parity-persisted/1`. RN has none: its storage is dumped instead |
+| `config.clock` | the runner | An ISO date-time. On every launch, the app's clock starts there and runs on |
+| `config.mocks` | the runner | Response mocks, JSON: `access`, `backup`, `hold`, `empty`, `fail` (below) |
+
+Before a flow, the runner stops the app, clears every record, and writes the control keys. An app
+that finds no `state.json` at launch therefore knows it was just seeded.
+
+### Mocks
+
+`config.mocks` names the operations (GraphQL operation names, or REST endpoint names from
+`shared/api/endpoints.json`) that the probe answers itself:
+
+| Field | The probe… |
+|---|---|
+| `hold` | records the request, then never answers it, so a loading state stays on screen |
+| `empty` | sends the request, then empties the top-level lists in the response |
+| `fail` | never sends the request, and answers it with an error |
+| `access`, `backup` | app-specific answers (an access level, or no backup on the server). The app decides what they mean |
+
+## An RN probe, sketched
+
+With MMKV:
+
+```ts
+// src/e2e/probe.ts: imported only when __E2E__ is set
+import { createMMKV } from "react-native-mmkv";
+
+const probe = createMMKV({ id: "rn2native-probe" });
+const trace: string[] = [];
+
+export const clockStart = probe.getString("config.clock"); // the app's clock reads this
+export const mocks = JSON.parse(probe.getString("config.mocks") ?? "{}");
+
+export const recordState = (state: object) => probe.set("state.json", JSON.stringify(state));
+export const recordRequest = (line: object) => {
+  trace.push(JSON.stringify(line));
+  probe.set("network-trace.jsonl", trace.slice(-1000).join("\n"));
+};
+```
+
+Call `recordState` from a navigation listener and a store subscription, debounced. Call
+`recordRequest` from the network client's response hook (an Apollo link, an axios interceptor, or a
+wrapper around `fetch`). With AsyncStorage, write the same keys with the `rn2native-probe:` prefix.

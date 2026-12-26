@@ -126,6 +126,11 @@ decodes `value` into its own types, and any correction to RN's data is the app's
 | `rn_checkout` | The React Native app's checkout, relative to the project root: the reference being ported |
 | `rn_reference_devices` | The simulator (UDID) and emulator (AVD) the RN reference builds are captured on |
 
+## `parity`: the probe
+
+`parity.probe.rn` and `parity.probe.native` say where each app's E2E build keeps its probe
+records: a store of the RN storage, or files in the sandbox. See [parity-probe.md](parity-probe.md).
+
 ## Agents and gates
 
 | Key | Meaning |

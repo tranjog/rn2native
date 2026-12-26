@@ -6,10 +6,13 @@
 // pins: its own build is reused when it's newer than that checkout, or made with
 // `E2E=1 ./gradlew :app:assembleE2e` (Android) or `E2E=1 xcodebuild` (iOS, its README's command).
 
-import { TRACE_FILES, traceFile } from "../parity/network.ts";
+import { json } from "../generators/lib.ts";
+import { TRACE_FILES } from "../parity/network.ts";
+import { PROBE_KEYS, probeSettings, probeTrace, readProbe } from "../parity/probe.ts";
+import { androidSandbox, iosSandbox } from "../storage/sandbox.ts";
 import { appIdentity, iosProduct } from "../app.ts";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import { accountSecrets, redact } from "./account.ts";
 import { appId, ROOT_TEST_IDS, adb, checkLock, deviceDir, platformOf, readInstalled, rel, simctl, toolId, writeInstalled } from "./device.ts";
@@ -255,16 +258,17 @@ const probePull = (args: string[]): Result => {
   const app = appArg(options.app);
   checkLock(options.device);
   const dir = join(deviceDir(options.device), `${stamp()}-probe-${app}`);
-  const pull = withScratchTmp(process.env, (env) =>
-    run(join(ROOT, RN, "bin/parity-pull"), [join(ROOT, dir), "--device", `${platformOf(options.device)}:${toolId(options.device)}`], { env, timeoutMinutes: 2 }),
-  );
-  if (pull.status !== 0) throw new Stop("INFRA", { id: "probe-empty", message: `no probe records: ${tail(pull)}` });
+  const id = toolId(options.device);
+  const sandbox = platformOf(options.device) === "ios" ? iosSandbox(id) : androidSandbox(id);
+  const records = readProbe(sandbox, probeSettings()[app]);
+  if (!records[PROBE_KEYS.state])
+    throw new Stop("INFRA", { id: "probe-empty", message: `the ${app} app has no probe records: is it an E2E build, launched since seeding? (docs/parity-probe.md)` });
   // The probe records the app's state and network requests; tokens are redacted before anything reads them.
-  for (const name of ["state.json", ...TRACE_FILES]) {
-    const path = join(ROOT, dir, name);
-    if (existsSync(path)) writeFileSync(path, redact(readFileSync(path, "utf8"), accountSecrets()));
-  }
-  return result("probe pull", "PASS", [], { device: options.device, app, state: join(dir, "state.json"), trace: relative(ROOT, traceFile(join(ROOT, dir))) }, { artifacts: dir });
+  const secrets = accountSecrets();
+  const trace = probeTrace(records);
+  writeArtifact(join(ROOT, dir, "state.json"), redact(json(JSON.parse(records[PROBE_KEYS.state])).toString("utf8"), secrets));
+  writeArtifact(join(ROOT, dir, TRACE_FILES[0]), redact(trace.length ? `${trace.join("\n")}\n` : "", secrets));
+  return result("probe pull", "PASS", [], { device: options.device, app, state: join(dir, "state.json"), trace: join(dir, TRACE_FILES[0]) }, { artifacts: dir });
 };
 
 export const appCommand = (args: string[]): Result => {

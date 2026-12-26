@@ -33,12 +33,11 @@
 // flows use it for both the RN capture and the native run, so the two start alike.
 // Every command prints one rn2native-result/1 object; exit 0 PASS, 1 FAIL, 2 INVALID, 3 INFRA, 64 usage.
 //
-// Devices are driven through the RN repo's own scripts (reference/rn/bin/e2e, which seeds the
-// flow's fixture and loads the test account, and bin/parity-pull), never directly. The app on
+// Flows still run through the RN repo's bin/e2e, which seeds the flow's fixture and loads the test
+// account. The probe's records are read through probe.ts (docs/parity-probe.md). The app on
 // the device must be an E2E build (E2E=1). The native apps keep the same bundle ids and probe
 // storage, so the same runner captures them.
 
-import { traceFile } from "./network.ts";
 import { type SpawnSyncOptionsWithStringEncoding, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,7 +47,10 @@ import { type Failure, comparePersisted, compareState, compareTrace, normalizeTr
 import { scrubDir } from "../cli/account.ts";
 import { classifyFailure, driverDiedIn, failedSteps, showsForeignSystemDialog, withScratchTmp } from "../cli/maestro.ts";
 import { adb } from "../cli/device.ts";
+import { json } from "../generators/lib.ts";
+import { PROBE_KEYS, probeSettings, probeTrace, readProbe } from "./probe.ts";
 import { captureScreen } from "./screen.ts";
+import { androidSandbox, iosSandbox } from "../storage/sandbox.ts";
 import { flowBackup, flowEmpties, flowFails, flowHolds, segmentFlow } from "./segment.ts";
 
 import { ROOT, tool } from "../home.ts";
@@ -100,7 +102,6 @@ const finish = (command: string, status: Status, failures: Failure[], artifacts:
 };
 
 const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-const lines = (text: string) => text.split("\n").filter((line) => line.trim());
 
 /** The lines of `full` that weren't in `previous`, allowing for the probe dropping old lines. */
 export const traceWindow = (previous: string[], full: string[]): string[] => {
@@ -141,20 +142,17 @@ export const flowFile = (flow: string): string => (/\.ya?ml$/.test(flow) ? resol
 const flowName = (flow: string) => basename(flow).replace(/\.ya?ml$/, "");
 
 /**
- * A native probe's persisted.json, from the `mm-parity` instance; null for RN (it has none). Read
- * with the RN repo's device helpers, as bin/parity-pull reads the other records, in a child process
- * so this module loads without the submodule.
+ * What the app's probe holds now (probe.ts): the native app's records when it has a state, else
+ * RN's. The two apps share a bundle id, so the one installed is the one that has records.
  */
-const nativePersisted = (device: Device): string | null => {
-  const script = [
-    `import { parseDevice, pullMmkv } from ${JSON.stringify(join(RN, "bin/lib/device-files.mjs"))};`,
-    `import { readMmkv } from ${JSON.stringify(join(RN, "bin/lib/mmkv-reader.mjs"))};`,
-    `const file = pullMmkv(parseDevice(process.argv[1]), "mm-parity");`,
-    `process.stdout.write((file && readMmkv(file)["persisted.json"]?.value) || "");`,
-  ].join("\n");
-  const read = spawnSync(process.execPath, ["--input-type=module", "-e", script, `${device.platform}:${device.id}`], { encoding: "utf8" });
-  const value = read.status === 0 ? read.stdout : "";
-  return value ? `${JSON.stringify(JSON.parse(value), null, 2)}\n` : null;
+const pullProbe = (device: Device): Record<string, string> | null => {
+  const sandbox = device.platform === "ios" ? iosSandbox(device.id) : androidSandbox(device.id);
+  const settings = probeSettings();
+  for (const place of [settings.native, settings.rn]) {
+    const records = readProbe(sandbox, place);
+    if (records[PROBE_KEYS.state]) return records;
+  }
+  return null;
 };
 
 /**
@@ -251,13 +249,12 @@ const runFlow = (
   const checkpoints: Checkpoint[] = [];
   // Seeding a fixture resets the probe's records. Without one, the device keeps the records of
   // earlier runs, so the first window starts from what's there now.
-  const pullTrace = (name: string): string[] | null => {
-    const dir = join(work, name);
-    const pull = rnScript("bin/parity-pull", [dir, "--device", `${device.platform}:${device.id}`], { encoding: "utf8" });
-    return pull.status === 0 ? lines(readFileSync(traceFile(dir), "utf8")) : null;
+  const pullTrace = (): string[] | null => {
+    const records = pullProbe(device);
+    return records ? probeTrace(records) : null;
   };
   // Seeding resets the probe's records; this only matters if a seed is ever skipped.
-  let previous: string[] = segments[0]?.yaml.startsWith("# fixture:") ? [] : (pullTrace("pull-before") ?? []);
+  let previous: string[] = segments[0]?.yaml.startsWith("# fixture:") ? [] : (pullTrace() ?? []);
   try {
     for (const segment of segments) {
       const name = `${String(segment.index + 1).padStart(2, "0")}-${segment.checkpoint}`;
@@ -312,18 +309,21 @@ const runFlow = (
       }
 
       sleep(SETTLE_MS);
-      const pulled = join(work, `pull-${name}`);
-      const pull = rnScript("bin/parity-pull", [pulled, "--device", `${device.platform}:${device.id}`], { encoding: "utf8" });
-      if (pull.status !== 0) {
-        return { status: "INFRA", failures: [{ id: "probe-empty", message: `${name}: ${(pull.stderr || pull.stdout).trim()}` }], checkpoints };
+      const records = pullProbe(device);
+      if (!records) {
+        return {
+          status: "INFRA",
+          failures: [{ id: "probe-empty", message: `${name}: the app has no probe records. Is it an E2E build, launched since seeding? (docs/parity-probe.md)` }],
+          checkpoints,
+        };
       }
 
       const dir = join(out, name);
       mkdirSync(dir, { recursive: true });
-      const full = lines(readFileSync(traceFile(pulled), "utf8"));
+      const full = probeTrace(records);
       const window = traceWindow(previous, full);
       previous = full;
-      writeFileSync(join(dir, "state.json"), readFileSync(join(pulled, "state.json")));
+      writeFileSync(join(dir, "state.json"), json(JSON.parse(records[PROBE_KEYS.state])));
       writeFileSync(join(dir, "trace-full.jsonl"), full.length ? `${full.join("\n")}\n` : "");
       writeFileSync(join(dir, "trace.jsonl"), window.length ? `${window.join("\n")}\n` : "");
       // The screen at this point, for the visual gate (screen.ts).
@@ -334,9 +334,9 @@ const runFlow = (
     // persisted.json (rn2native-parity-persisted/1) next to its other records: native apps keep progress
     // in their own database, not in the RN storage. RN's probe has no such key, so RN storage is
     // dumped; dump-legacy-fixture replaces tokens and personal fields.
-    const native = nativePersisted(device);
-    if (native) {
-      writeFileSync(join(out, "persisted.json"), native);
+    const persisted = pullProbe(device)?.[PROBE_KEYS.persisted];
+    if (persisted) {
+      writeFileSync(join(out, "persisted.json"), `${JSON.stringify(JSON.parse(persisted), null, 2)}\n`);
     } else {
       const dump = rnScript("bin/dump-legacy-fixture", [work, "--name", "persisted", "--device", `${device.platform}:${device.id}`], { encoding: "utf8" });
       if (dump.status !== 0) {
