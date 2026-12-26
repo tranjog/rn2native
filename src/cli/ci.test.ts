@@ -1,6 +1,7 @@
 // node --test "src/cli/*.test.ts"
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -88,4 +89,12 @@ test("the PR template's checklist lists every check", () => {
   const template = readFileSync(join(ROOT, ".github/pull_request_template.md"), "utf8");
   const block = template.slice(template.indexOf(START), template.indexOf(END) + END.length);
   assert.equal(block, renderChecklist(CHECKS, null, ""));
+});
+
+test("a project without its own checks.json gets the default checks, for the layout rn2native new writes", () => {
+  const bare = mkdtempSync(join(tmpdir(), "rn2native-checks-"));
+  const ids = loadChecks(bare).map((check) => check.id);
+  assert.deepEqual(ids, CHECKS.map((check) => check.id));
+  const swift = loadChecks(bare).find((check) => check.id === "lint-swift")!;
+  assert.deepEqual(relevantFiles(swift, ["ios/AnyApp.xcodeproj/project.pbxproj"]), ["ios/AnyApp.xcodeproj/project.pbxproj"]);
 });

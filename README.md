@@ -87,7 +87,7 @@ in `src/analyze/generic.test.ts`.
 |---|---|---|
 | `config.json` | The app's ids and packages, secret names, data layer (GraphQL, REST or both: [docs/data-layer.md](docs/data-layer.md)), the RN checkout, reference devices, timeouts and the WIP limit: [docs/configuration.md](docs/configuration.md) | none: required |
 | `agents.json` | Which agent CLI (Claude Code, Codex, pi/OpenRouter or any other), model and tool set runs each role: [docs/agents.md](docs/agents.md) | `defaults/agents.json` (Claude Code) |
-| `checks.json` | The local checks `rn2native ci` and the pre-push hook run | none: required for `ci` |
+| `checks.json` | The local checks `rn2native ci` and the pre-push hook run | `defaults/checks.json` (for the layout `rn2native new` writes) |
 | `visual.json` | Visual gate masks and allowlist | `defaults/visual.json` |
 | `agent-excludes` | RN paths agent worktrees never receive | none: required for worktrees |
 | `strings.overrides.json` | Copy corrections for the strings generator | none: required for `gen` strings |
