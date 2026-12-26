@@ -89,8 +89,10 @@ export const build = (args: string[], root = ROOT): Result => {
     // A build that fails with no changed sources is the toolchain's problem, not the code's (§1).
     return result("app build", sourcesChanged(platform, root) ? "FAIL" : "INFRA", all, { platform, app, variant }, { artifacts: dir });
   }
-  // The bundled content, which the app checks at launch; an app without it starts with no content.
-  const manifest = platform === "ios" ? existsSync(join(root, path, "content_manifest.json")) : run("unzip", ["-l", join(root, path), "assets/content/manifest.json"], { timeoutMinutes: 1 }).status === 0;
+  // The bundled content export, for a project that has one (shared/content), which the app checks at launch.
+  const manifest =
+    !existsSync(join(root, "shared/content/manifest.json")) ||
+    (platform === "ios" ? existsSync(join(root, path, "content_manifest.json")) : run("unzip", ["-l", join(root, path), "assets/content/manifest.json"], { timeoutMinutes: 1 }).status === 0);
   if (!manifest) return result("app build", "FAIL", [{ id: "content-missing", message: `${path} has no bundled content manifest (shared/content)`, artifact: log }], { platform, app, variant }, { artifacts: dir });
   const commit = run("git", ["rev-parse", "HEAD"], { cwd: root, timeoutMinutes: 1 }).stdout.trim();
   const record: Build = { platform, app, variant, path: join(root, path), commit, built_at: new Date().toISOString() };
