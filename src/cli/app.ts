@@ -12,7 +12,7 @@ import { PROBE_KEYS, probeSettings, probeTrace, readProbe } from "../parity/prob
 import { parseMocks, seedDevice } from "../parity/seed.ts";
 import { sandboxFor } from "../storage/sandbox.ts";
 import { appIdentity, iosProduct } from "../app.ts";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { accountSecrets, redact } from "./account.ts";
@@ -130,6 +130,98 @@ export const rnIosScheme = (checkout: string, configured = config().rn_ios_schem
 };
 
 /**
+ * The iOS 27 SDK stops an app at launch unless it adopts the UIScene lifecycle, and React Native
+ * (0.83, Expo 55) doesn't yet. For the reference build only, rn2native adds a scene delegate that
+ * moves the app delegate's window into the scene, to the AppDelegate file (no project file change)
+ * and Info.plist, and puts both files back after the build. An app that declares its own scene
+ * manifest, or a build with an older SDK, is left as it is.
+ */
+export const SCENE_DELEGATE = "RN2NativeSceneDelegate";
+export const needsSceneShim = (infoPlist: string, sdkVersion: string) => Number(sdkVersion.split(".")[0]) >= 27 && !infoPlist.includes("UIApplicationSceneManifest");
+
+export const withSceneManifest = (infoPlist: string): string => {
+  const manifest = `\t<key>UIApplicationSceneManifest</key>
+\t<dict>
+\t\t<key>UIApplicationSupportsMultipleScenes</key>
+\t\t<false/>
+\t\t<key>UISceneConfigurations</key>
+\t\t<dict>
+\t\t\t<key>UIWindowSceneSessionRoleApplication</key>
+\t\t\t<array>
+\t\t\t\t<dict>
+\t\t\t\t\t<key>UISceneConfigurationName</key>
+\t\t\t\t\t<string>Default Configuration</string>
+\t\t\t\t\t<key>UISceneDelegateClassName</key>
+\t\t\t\t\t<string>${SCENE_DELEGATE}</string>
+\t\t\t\t</dict>
+\t\t\t</array>
+\t\t</dict>
+\t</dict>
+`;
+  const end = infoPlist.lastIndexOf("</dict>");
+  if (end < 0) throw new Error("Info.plist has no top-level dict");
+  return `${infoPlist.slice(0, end)}${manifest}${infoPlist.slice(end)}`;
+};
+
+/** The AppDelegate source with the scene delegate appended, in its language (`.swift`, else Objective-C). */
+export const withSceneDelegate = (source: string, file: string): string =>
+  file.endsWith(".swift")
+    ? `import UIKit\n${source}
+// rn2native: UIScene adoption for the reference build (iOS 27 SDK); not part of the app.
+@objc(${SCENE_DELEGATE})
+final class ${SCENE_DELEGATE}: UIResponder, UIWindowSceneDelegate {
+  var window: UIWindow?
+
+  func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+    guard let windowScene = scene as? UIWindowScene, let appWindow = UIApplication.shared.delegate?.window ?? nil else { return }
+    appWindow.windowScene = windowScene
+    window = appWindow
+    appWindow.makeKeyAndVisible()
+  }
+}
+`
+    : `${source}
+// rn2native: UIScene adoption for the reference build (iOS 27 SDK); not part of the app.
+@interface ${SCENE_DELEGATE} : UIResponder <UIWindowSceneDelegate>
+@property (nonatomic, strong) UIWindow *window;
+@end
+
+@implementation ${SCENE_DELEGATE}
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions
+{
+  id<UIApplicationDelegate> delegate = UIApplication.sharedApplication.delegate;
+  UIWindow *appWindow = [delegate respondsToSelector:@selector(window)] ? delegate.window : nil;
+  if (![scene isKindOfClass:[UIWindowScene class]] || appWindow == nil) return;
+  appWindow.windowScene = (UIWindowScene *)scene;
+  self.window = appWindow;
+  [appWindow makeKeyAndVisible];
+}
+@end
+`;
+
+/** The app target's Info.plist and AppDelegate in ios/: under ios/<scheme>/ first, else the only ones outside Pods and build output. */
+export const rnIosAppFiles = (ios: string, scheme: string): { plist: string; delegate: string } | null => {
+  const found = (names: string[]) => {
+    const own = names.map((name) => join(ios, scheme, name)).find((path) => existsSync(path));
+    if (own) return own;
+    const hits: string[] = [];
+    const walk = (dir: string, depth: number) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) {
+          if (depth < 3 && !["Pods", "build", "node_modules"].includes(name) && !/\.(xcodeproj|xcworkspace|xcassets|app)$/.test(name)) walk(path, depth + 1);
+        } else if (names.includes(name)) hits.push(path);
+      }
+    };
+    walk(ios, 0);
+    return hits.length === 1 ? hits[0] : null;
+  };
+  const plist = found(["Info.plist"]);
+  const delegate = found(["AppDelegate.swift", "AppDelegate.mm", "AppDelegate.m"]);
+  return plist && delegate ? { plist, delegate } : null;
+};
+
+/**
  * Whether a build in the RN checkout can be reused: made after HEAD last moved (the checkout of the
  * pinned commit), from a clean tree, so it was built from that commit. Times in seconds.
  */
@@ -185,24 +277,41 @@ const rnBuild = (platform: string, variant: Variant): Result => {
   // An .app is a folder whose mtime needn't move on a rebuild: its executable's does.
   const built = scheme ? join(apk, scheme) : apk;
   const reused = rnBuildCurrent(existsSync(built) ? statSync(built).mtimeMs / 1000 : null, headMovedAt(checkout));
+  let sceneShim = false;
   if (!reused) {
     // Release builds, with what the project sets for its reference builds (rn_build_env, e.g. a flag that turns its parity probe on).
     const env = { ...process.env, ...(config().rn_build_env ?? {}) };
-    const step =
-      platform === "ios"
-        ? run(
-            "xcodebuild",
-            ["-workspace", `${scheme}.xcworkspace`, "-scheme", scheme!, "-configuration", "Release", "-sdk", "iphonesimulator", "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", "build/e2e", "build"],
-            { cwd: join(checkout, "ios"), env, timeoutMinutes: config().build_timeout_minutes * 2 },
-          )
-        : run("./gradlew", ["--console=plain", "-q", `:app:assemble${buildType === "e2e" ? "E2e" : "Release"}`], { cwd: join(checkout, "android"), env, timeoutMinutes: config().build_timeout_minutes });
+    const restore: Array<[string, string]> = [];
+    if (platform === "ios") {
+      const files = rnIosAppFiles(join(checkout, "ios"), scheme!);
+      const sdk = run("xcrun", ["--sdk", "iphonesimulator", "--show-sdk-version"], { timeoutMinutes: 1 }).stdout.trim();
+      if (files && needsSceneShim(readFileSync(files.plist, "utf8"), sdk)) {
+        for (const path of [files.plist, files.delegate]) restore.push([path, readFileSync(path, "utf8")]);
+        writeFileSync(files.plist, withSceneManifest(restore[0][1]));
+        writeFileSync(files.delegate, withSceneDelegate(restore[1][1], files.delegate));
+        sceneShim = true;
+      }
+    }
+    let step: ReturnType<typeof run>;
+    try {
+      step =
+        platform === "ios"
+          ? run(
+              "xcodebuild",
+              ["-workspace", `${scheme}.xcworkspace`, "-scheme", scheme!, "-configuration", "Release", "-sdk", "iphonesimulator", "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", "build/e2e", "build"],
+              { cwd: join(checkout, "ios"), env, timeoutMinutes: config().build_timeout_minutes * 2 },
+            )
+          : run("./gradlew", ["--console=plain", "-q", `:app:assemble${buildType === "e2e" ? "E2e" : "Release"}`], { cwd: join(checkout, "android"), env, timeoutMinutes: config().build_timeout_minutes });
+    } finally {
+      for (const [path, text] of restore) writeFileSync(path, text);
+    }
     const log = rel(writeArtifact(join(ROOT, dir, "build.log"), `${step.stdout}\n--- stderr ---\n${step.stderr}`));
     // The RN code is frozen: a failing reference build is the toolchain's problem.
     if (step.status !== 0 || !existsSync(built)) return result("app build", "INFRA", [{ id: "build-failed", message: `RN build failed: ${tail(step)}`, artifact: log }], { platform, app: "rn", variant }, { artifacts: dir });
   }
   const record: Build = { platform, app: "rn", variant, path: apk, commit: pinned, built_at: new Date(statSync(built).mtimeMs).toISOString() };
   writeArtifact(buildFile(platform, "rn", variant), JSON.stringify(record, null, 2));
-  return result("app build", "PASS", [], { platform, app: "rn", variant, path: apk, commit: pinned, built_at: record.built_at, reused }, { artifacts: reused ? null : dir });
+  return result("app build", "PASS", [], { platform, app: "rn", variant, path: apk, commit: pinned, built_at: record.built_at, reused, ...(sceneShim ? { scene_shim: true } : {}) }, { artifacts: reused ? null : dir });
 };
 
 export const sourcesChanged = (platform: string, root = ROOT) =>
