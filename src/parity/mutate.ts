@@ -12,6 +12,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, wri
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { SCHEMAS, toParityPersisted, toParityState } from "./compare.ts";
 import { compareRuns } from "./run.ts";
 
 type Json = Record<string, any>;
@@ -46,20 +47,62 @@ const editTrace = (run: string, edit: (lines: string[], index: number) => string
   return false;
 };
 
+/** The first leaf `pick` accepts, depth first, in key order; its path, or null. JSON in a string counts as nested. */
+const firstLeaf = (value: unknown, pick: (leaf: unknown) => boolean): Array<string | number> | null => {
+  if (pick(value)) return [];
+  const children: Array<[string | number, unknown]> = Array.isArray(value)
+    ? value.map((child, i) => [i, child])
+    : value && typeof value === "object"
+      ? Object.keys(value).sort().filter((key) => key !== "schema").map((key) => [key, (value as Json)[key]])
+      : [];
+  for (const [key, child] of children) {
+    const path = firstLeaf(nested(child), pick);
+    if (path) return [key, ...path];
+  }
+  return null;
+};
+
+/** A string holding a JSON object or array, parsed; anything else as it is. */
+const nested = (value: unknown): unknown => {
+  if (typeof value !== "string" || !/^\s*[[{]/.test(value)) return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+};
+
+/** `value` with the leaf at `path` replaced by `change(leaf)`, re-encoding JSON strings on the way. */
+const changeAt = (value: unknown, path: Array<string | number>, change: (leaf: unknown) => unknown): unknown => {
+  if (!path.length) return change(value);
+  const inner = nested(value);
+  const copy: any = Array.isArray(inner) ? [...inner] : { ...(inner as Json) };
+  copy[path[0]] = changeAt(copy[path[0]], path.slice(1), change);
+  return inner === value ? copy : JSON.stringify(copy);
+};
+
+/** A different value of the same kind: a regression a comparator must notice. */
+const altered = (leaf: unknown): unknown =>
+  typeof leaf === "boolean" ? !leaf : typeof leaf === "number" ? leaf + 1 : typeof leaf === "string" ? `${leaf}-mutated` : leaf === null ? "mutated" : leaf;
+
+// Mutations work on the comparable forms (after the project's rn-state / rn-persisted hooks, with
+// the schema that marks them so), so they apply to any app's state, whatever its shape.
 export const MUTATIONS: Mutation[] = [
   {
-    id: "invert-access-row",
+    id: "change-state-value",
     catches: "state-diff",
-    description: "One access flag inverted from the first checkpoint on (a wrong access-table row)",
+    description: "One state value changed from the first checkpoint on (e.g. a wrong access flag)",
     apply: (run) => {
       const all = checkpoints(run);
       if (!all.length) return false;
+      const first = toParityState(readJson(join(run, all[0], "state.json")));
+      // The route is left alone: a wrong screen is the route gate's, not the state diff's.
+      const path = firstLeaf({ ...first, route: undefined }, (leaf) => leaf === null || ["boolean", "number", "string"].includes(typeof leaf));
+      if (!path) return false;
       for (const cp of all) {
-        const path = join(run, cp, "state.json");
-        const state = readJson(path);
-        if (state.schema === "rn2native-parity-state/1") state.access.manuals.romStrong = !state.access.manuals.romStrong;
-        else state.stores.user.romStrongAccess = !state.stores?.user?.romStrongAccess;
-        writeJson(path, state);
+        const file = join(run, cp, "state.json");
+        const state = toParityState(readJson(file));
+        writeJson(file, { ...(changeAt(state, path, altered) as Json), schema: SCHEMAS.state });
       }
       return true;
     },
@@ -86,23 +129,16 @@ export const MUTATIONS: Mutation[] = [
     apply: (run) => editTrace(run, (lines, i) => [...lines.slice(0, i + 1), lines[i], ...lines.slice(i + 1)], (op) => op.operationType === "mutation"),
   },
   {
-    id: "skip-progress-write",
+    id: "skip-stored-row",
     catches: "persisted-diff",
-    description: "The newest progress row never written to storage",
+    description: "One stored row never written (the last of the first non-empty list)",
     apply: (run) => {
-      const path = join(run, "persisted.json");
-      if (!existsSync(path)) return false;
-      const dump = readJson(path);
-      const key = Object.keys(dump.mmkv ?? {}).find((name) => /^user_progress_\d+$/.test(name) && dump.mmkv[name].value);
-      if (!key) return false;
-      const file = JSON.parse(dump.mmkv[key].value);
-      const lists = ["manualProgress", "protocolProgress", "assementResults"].filter((list) => file[list]?.length);
-      if (!lists.length) return false;
-      const newest = (list: string) => Math.max(...file[list].map((row: Json) => row.id ?? 0));
-      const list = lists.reduce((a, b) => (newest(b) > newest(a) ? b : a));
-      file[list] = file[list].filter((row: Json) => row.id !== newest(list));
-      dump.mmkv[key].value = JSON.stringify(file);
-      writeJson(path, dump);
+      const file = join(run, "persisted.json");
+      if (!existsSync(file)) return false;
+      const persisted = toParityPersisted(readJson(file));
+      const path = firstLeaf(persisted, (leaf) => Array.isArray(leaf) && leaf.length > 0);
+      if (!path) return false;
+      writeJson(file, { ...(changeAt(persisted, path, (list) => (list as unknown[]).slice(0, -1)) as Json), schema: SCHEMAS.persisted });
       return true;
     },
   },

@@ -304,7 +304,7 @@ test("an escalation the panel settles runs the step again; one it doesn't settle
 });
 
 test("a capture point with no screen and no screen error makes a capture screenless", () => {
-  const dir = mkdtempSync(join(tmpdir(), "mm-run-"));
+  const dir = mkdtempSync(join(tmpdir(), "rn2native-run-"));
   writeFileSync(join(dir, "run.json"), "{}");
   mkdirSync(join(dir, "01-end"));
   writeFileSync(join(dir, "01-end", "state.json"), "{}");

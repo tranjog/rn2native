@@ -33,7 +33,7 @@ test("a plan decision must match the owner's; a new one is pending with the comm
 });
 
 test("the decisions file may change only in Port-Decision commits", () => {
-  const dir = mkdtempSync(join(tmpdir(), "mm-decisions-"));
+  const dir = mkdtempSync(join(tmpdir(), "rn2native-decisions-"));
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
   const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir, encoding: "utf8", env });
   git("init", "-q", "-b", "main");

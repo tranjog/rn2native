@@ -71,7 +71,7 @@ test("roles resolve from the skill, placeholders and unmapped skills are BLOCKED
     return "none";
   };
   assert.equal(blocked("port-plan"), "role-unset");
-  assert.equal(blocked("mm-unknown"), "skill-unmapped");
+  assert.equal(blocked("rn2native-unknown"), "skill-unmapped");
   assert.throws(() => resolve(agents, "port-implement", "vision", "go"), UsageError);
   assert.ok(isPlaceholder("") && isPlaceholder("<model>") && isPlaceholder("TODO") && !isPlaceholder("openrouter/x"));
 });
@@ -92,7 +92,7 @@ test("prompts with secrets are found before anything is sent", () => {
 });
 
 test("rn2native agent run starts the harness with the role's model and records the run", () => {
-  const dir = mkdtempSync(join(tmpdir(), "mm-agents-"));
+  const dir = mkdtempSync(join(tmpdir(), "rn2native-agents-"));
   const config = join(dir, "agents.json");
   // A stand-in harness: prints its arguments instead of calling a model.
   writeFileSync(config, JSON.stringify({ ...agents, harness: { command: ["echo", "{model}", "{tools}", "/skill:{name} {prompt}"] } }));
@@ -104,7 +104,7 @@ test("rn2native agent run starts the harness with the role's model and records t
     assert.deepEqual([ok.data.role, ok.data.provider], ["reviewer", "openrouter"]);
     assert.ok(ok.artifacts?.startsWith("evidence/agent/"));
     assert.throws(() => agentRun(["--skill", "port-review", "--prompt", "password=hunter22"]), (e) => e instanceof Stop && e.failure.id === "redaction");
-    writeFileSync(config, JSON.stringify({ ...agents, harness: { command: ["mm-no-such-harness", "{prompt}"] } }));
+    writeFileSync(config, JSON.stringify({ ...agents, harness: { command: ["rn2native-no-such-harness", "{prompt}"] } }));
     const missing = agentRun(["--skill", "port-review", "--prompt", "x"]);
     assert.deepEqual([missing.status, missing.failures[0].id], ["INFRA", "harness-missing"]);
   } finally {
@@ -252,7 +252,7 @@ test("--help prints the contract's signatures and runs nothing", () => {
 });
 
 test("doctor reports a missing optional tool without failing on it", () => {
-  const missing = { needed_for: "test", probe: ["mm-no-such-tool", "--version"] as [string, string], version: /(\d+)/, required: null, hint: "install it" };
+  const missing = { needed_for: "test", probe: ["rn2native-no-such-tool", "--version"] as [string, string], version: /(\d+)/, required: null, hint: "install it" };
   const report = doctor([
     { name: "speedup", ...missing, optional: true },
     { name: "needed", ...missing },

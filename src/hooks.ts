@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 import { ROOT } from "./home.ts";
 
-export const HOOKS = ["prepare-fixture", "sanitize", "rn-state", "sign-in"] as const;
+export const HOOKS = ["prepare-fixture", "sanitize", "rn-state", "rn-persisted", "sign-in"] as const;
 export type HookName = (typeof HOOKS)[number];
 
 export class HookFailed extends Error {
@@ -22,7 +22,7 @@ export class HookFailed extends Error {
 export const hookPath = (name: HookName, root = ROOT) => join(root, ".rn2native/hooks", name);
 
 /** Runs hook `name` with `input`; its parsed output, or null when the project has no such hook. */
-export const runHook = <T>(name: HookName, input: unknown, options: { root?: string; timeoutMinutes?: number } = {}): T | null => {
+export const runHook = <T>(name: HookName, input: unknown, options: { root?: string; timeoutMinutes?: number; env?: NodeJS.ProcessEnv } = {}): T | null => {
   const path = hookPath(name, options.root);
   if (!existsSync(path)) return null;
   try {
@@ -32,6 +32,7 @@ export const runHook = <T>(name: HookName, input: unknown, options: { root?: str
   }
   const step = spawnSync(path, [], {
     cwd: options.root ?? ROOT,
+    env: options.env ?? process.env,
     input: JSON.stringify(input),
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,

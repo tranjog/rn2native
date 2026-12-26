@@ -11,7 +11,7 @@ import { commitPaths } from "./plan.ts";
 import { lockDir, withRepoLock } from "./repolock.ts";
 
 const repo = () => {
-  const root = mkdtempSync(join(tmpdir(), "mm-repolock-"));
+  const root = mkdtempSync(join(tmpdir(), "rn2native-repolock-"));
   const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
   git("init", "-q");
   git("config", "user.email", "test@example.invalid");

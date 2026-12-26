@@ -72,12 +72,12 @@ test("runs compare checkpoint by checkpoint", () => {
   const c = run("c", [["TodayIndex", state("activeSubscriber")], ["MenuIndex", state("noPurchase")]]);
   const d = run("d", [["TodayIndex", state("activeSubscriber")]]);
   assert.deepEqual(compareRuns(a, b), []);
-  assert.deepEqual(compareRuns(a, c).map((f) => f.path), ["02-MenuIndex/session.accessLevel"]);
+  assert.deepEqual(compareRuns(a, c).map((f) => f.path), ["02-MenuIndex/stores.user.accessLevel"]);
   assert.equal(compareRuns(a, d)[0].id, "checkpoint-mismatch");
   // Before a feature's last checkpoint only the route and requests count.
   assert.deepEqual(compareRuns(a, c, "route-trace"), []);
   const e = run("e", [["TodayIndex", state("activeSubscriber")], ["MenuIndex", { ...state("activeSubscriber"), route: { current: "menuSettings" } }]]);
-  assert.deepEqual(compareRuns(a, e, "route-trace").map((f) => f.path), ["02-MenuIndex/route"]);
+  assert.deepEqual(compareRuns(a, e, "route-trace").map((f) => f.path), ["02-MenuIndex/route.current"]);
   writeFileSync(join(c, "02-MenuIndex", "trace.jsonl"), `${JSON.stringify({ operationName: "Flow", operationType: "query", route: "bottomStack", variables: {} })}\n`);
   assert.deepEqual(compareRuns(a, c, "route-trace").map((f) => f.id), ["trace-diff"]);
   // Nor is persisted storage compared then.
@@ -97,7 +97,7 @@ test("runs compare checkpoint by checkpoint", () => {
   writeFileSync(join(g, "02-end", "trace.jsonl"), `${JSON.stringify({ operationName: "Flow", operationType: "query", route: "bottomStack", variables: {} })}\n`);
   assert.deepEqual(compareRuns(f, g, "full", [], [], ["FlowIntro"]).map((x) => x.id), ["trace-diff"]);
   const h = run("h", [["TodayIndex", state("activeSubscriber")], ["end", { ...intro("activeSubscriber"), route: { current: "flowIndex" } }]]);
-  assert.deepEqual(compareRuns(f, h, "full", [], [], ["FlowIntro"]).map((x) => x.path), ["02-end/route"]);
+  assert.deepEqual(compareRuns(f, h, "full", [], [], ["FlowIntro"]).map((x) => x.path), ["02-end/route.current"]);
 });
 
 test("a failed step decides FAIL even when the driver logged connection retries", () => {

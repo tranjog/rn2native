@@ -12,7 +12,7 @@ import { PROBE_KEYS, probeSettings, probeTrace, readProbe } from "../parity/prob
 import { parseMocks, seedDevice } from "../parity/seed.ts";
 import { sandboxFor } from "../storage/sandbox.ts";
 import { appIdentity, iosProduct } from "../app.ts";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { accountSecrets, redact } from "./account.ts";
@@ -99,7 +99,20 @@ export const build = (args: string[], root = ROOT): Result => {
 
 /** The RN checkout's Android E2E build (the `e2e` build type in its android/app/build.gradle). */
 export const RN_ANDROID_E2E_APK = "android/app/build/outputs/apk/e2e/app-e2e.apk";
-export const RN_IOS_E2E_APP = "ios/build/e2e/Build/Products/Release-iphonesimulator/SonnyWebster.app";
+/** The RN checkout's iOS E2E build of `scheme`. */
+export const rnIosE2eApp = (scheme: string) => `ios/build/e2e/Build/Products/Release-iphonesimulator/${scheme}.app`;
+
+/**
+ * The RN app's iOS scheme: `rn_ios_scheme` in .rn2native/config.json, else the name of the one
+ * `ios/*.xcworkspace` (a React Native app's workspace, scheme and app share its name). Null when
+ * neither settles it.
+ */
+export const rnIosScheme = (checkout: string, configured = config().rn_ios_scheme): string | null => {
+  if (configured) return configured;
+  const ios = join(checkout, "ios");
+  const workspaces = existsSync(ios) ? readdirSync(ios).filter((name) => name.endsWith(".xcworkspace")) : [];
+  return workspaces.length === 1 ? workspaces[0].replace(/\.xcworkspace$/, "") : null;
+};
 
 /**
  * Whether a build in the RN checkout can be reused: made after HEAD last moved (the checkout of the
@@ -118,18 +131,21 @@ const rnBuild = (platform: string, variant: Variant): Result => {
     throw new Stop("BLOCKED", { id: "not-implemented", message: `the RN ${platform} ${variant} build is made by hand (reference/rn/docs/native-migration/README.md); rn2native builds only the e2e reference builds` });
   const setting = process.env.RN2NATIVE_RN_CHECKOUT ?? config().rn_checkout;
   const checkout = setting ? resolve(mainRoot(), setting) : null;
-  if (!checkout || !existsSync(join(checkout, platform === "ios" ? "ios/SonnyWebster.xcworkspace" : "android/gradlew")))
+  if (!checkout || !existsSync(join(checkout, platform === "ios" ? "ios" : "android/gradlew")))
     throw new Stop("BLOCKED", { id: "rn-checkout-missing", message: `no RN checkout at ${checkout ?? "(rn_checkout unset in .rn2native/config.json)"}: clone the RN repo there, or set RN2NATIVE_RN_CHECKOUT` });
+  const scheme = platform === "ios" ? rnIosScheme(checkout) : null;
+  if (platform === "ios" && (!scheme || !existsSync(join(checkout, "ios", `${scheme}.xcworkspace`))))
+    throw new Stop("BLOCKED", { id: "rn-ios-scheme", message: `can't tell the RN app's iOS workspace in ${join(checkout, "ios")}: set rn_ios_scheme in .rn2native/config.json` });
   const pinned = run("git", ["ls-tree", "HEAD", RN], { cwd: mainRoot(), timeoutMinutes: 1 }).stdout.trim().split(/\s+/)[2];
   const head = run("git", ["-C", checkout, "rev-parse", "HEAD"], { timeoutMinutes: 1 }).stdout.trim();
   if (!pinned || head !== pinned)
     throw new Stop("BLOCKED", { id: "rn-checkout-mismatch", message: `${checkout} is at ${head.slice(0, 7)}, but ${RN} pins ${pinned?.slice(0, 7)}: check that commit out there` });
   if (run("git", ["-C", checkout, "status", "--porcelain"], { timeoutMinutes: 1 }).stdout.trim())
     throw new Stop("BLOCKED", { id: "rn-checkout-dirty", message: `${checkout} has local changes; the reference is built from the pinned commit only` });
-  const apk = join(checkout, platform === "ios" ? RN_IOS_E2E_APP : RN_ANDROID_E2E_APK);
+  const apk = join(checkout, scheme ? rnIosE2eApp(scheme) : RN_ANDROID_E2E_APK);
   const dir = join("evidence/app", `${stamp()}-${platform}-rn-e2e`);
   // An .app is a folder whose mtime needn't move on a rebuild: its executable's does.
-  const built = platform === "ios" ? join(apk, "SonnyWebster") : apk;
+  const built = scheme ? join(apk, scheme) : apk;
   const reused = rnBuildCurrent(existsSync(built) ? statSync(built).mtimeMs / 1000 : null, headMovedAt(checkout));
   if (!reused) {
     if (!existsSync(join(checkout, "node_modules"))) {
@@ -142,7 +158,7 @@ const rnBuild = (platform: string, variant: Variant): Result => {
       platform === "ios"
         ? run(
             "xcodebuild",
-            ["-workspace", "SonnyWebster.xcworkspace", "-scheme", "SonnyWebster", "-configuration", "Release", "-sdk", "iphonesimulator", "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", "build/e2e", "build"],
+            ["-workspace", `${scheme}.xcworkspace`, "-scheme", scheme!, "-configuration", "Release", "-sdk", "iphonesimulator", "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", "build/e2e", "build"],
             { cwd: join(checkout, "ios"), env, timeoutMinutes: config().build_timeout_minutes * 2 },
           )
         : run("./gradlew", ["--console=plain", "-q", ":app:assembleE2e"], { cwd: join(checkout, "android"), env, timeoutMinutes: config().build_timeout_minutes });

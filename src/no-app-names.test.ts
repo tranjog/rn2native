@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { TOOL } from "./home.ts";
 
 // Assembled here so this file doesn't match itself.
-const NAMES = new RegExp(["mobility[ _-]?manual", "mm" + "native"].join("|"), "i");
+const NAMES = new RegExp(["mobility[ _-]?manual", "mm" + "native", "sonny[ _-]?" + "webster"].join("|"), "i");
 
 test("no tracked file names or mentions the first ported app", () => {
   const files = execFileSync("git", ["ls-files"], { cwd: TOOL, encoding: "utf8" }).split("\n").filter(Boolean);

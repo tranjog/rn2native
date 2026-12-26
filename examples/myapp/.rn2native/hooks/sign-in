@@ -1,0 +1,36 @@
+#!/usr/bin/env node
+// Signs the test account in for an app that logs in over REST and keeps its session in MMKV:
+// POST /auth/login → { token, refreshToken, user }, stored as `auth_token`, `refresh_token` and a
+// persisted `user` (rn2native's input and output: docs/hooks.md#sign-in).
+import { readFileSync } from "node:fs";
+
+let input = "";
+process.stdin.on("data", (chunk) => (input += chunk)).on("end", async () => {
+  const { account } = JSON.parse(input);
+  const config = JSON.parse(readFileSync("shared/config/production.json", "utf8"));
+  let response;
+  try {
+    response = await fetch(`${config.values.api_url}/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: account.MAESTRO_TEST_EMAIL, password: account.MAESTRO_TEST_PASSWORD }),
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch (error) {
+    return print({ failure: { status: "INFRA", message: `couldn't reach the server: ${error.cause?.code ?? error.name}` } });
+  }
+  if (!response.ok) return print({ failure: { status: response.status === 401 ? "FAIL" : "INFRA", message: `login answered HTTP ${response.status}` } });
+  const { token, refreshToken, user } = await response.json();
+  const text = (value) => ({ type: "string", value });
+  print({
+    seed: {
+      schema: "rn2native-storage/1",
+      kind: "mmkv",
+      stores: { "mmkv.default": { auth_token: text(token), refresh_token: text(refreshToken), user: text(JSON.stringify({ id: user.id, email: user.email, plan: user.plan })) } },
+    },
+    secrets: [token, refreshToken],
+    data: { user_id: user.id },
+  });
+});
+
+const print = (value) => process.stdout.write(JSON.stringify(value));

@@ -1,4 +1,4 @@
-// Turns build and test output into mm-result failures. Shared by `scaffold verify`, `feature render`
+// Turns build and test output into rn2native-result failures. Shared by `scaffold verify`, `feature render`
 // and (later) the integrity and behavior gates.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";

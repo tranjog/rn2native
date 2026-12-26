@@ -1,160 +1,88 @@
 // node --test src/parity/
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { type TraceOp, compareState, compareTrace, normalizeJsonDocument, normalizeTrace } from "./compare.ts";
-import { projectRnState } from "./project-rn-state.ts";
 
-// Shaped like the RN probe's state.json (app/services/parity-probe), already redacted.
-const rnState = () => ({
-  sequence: 12,
-  reason: "navigation",
-  time: "2026-11-07T08:00:02.770Z",
-  route: { current: "manualDay", path: ["bottomStack", "mobilityStack", "manualDay"], tree: [] },
-  stores: {
-    user: {
-      id: 34820,
-      email: "<redacted>",
-      firstName: "<redacted>",
-      accessLevel: "activeSubscriber",
-      isTestUser: false,
-      measurementSystem: "metric",
-      anatomicModel: "male",
-      videoMode: "adaptive",
-      shownAppGuide: true,
-      shownExerciseGuide: true,
-      shownAssessmentGuide: false,
-      usePicturesForMarketing: false,
-      receiveMarketingEmails: true,
-      reminders: { time: "07:30", monday: true, tuesday: false, wednesday: true, thursday: false, friday: false, saturday: false, sunday: false },
-      romStrongAccess: true,
-      liftersManualAccess: false,
-      protocolSnatchAccess: true,
-      jwtExpiresAt: 1790000000000,
-      awards: [
-        { award_identifier: "knees", award_success: 1, award_success_date: "2026-01-02" },
-        { award_identifier: "ankle", award_success: 1, award_success_date: "2025-11-02" },
-        { award_identifier: "focused", award_success: 0, award_success_date: null },
-      ],
-      streaks: [{ streak_identifier: "day_streak", streak_count: 3, last_attempt: "2026-11-06", streak_record: 9 }],
-    },
-    manualStore: {
-      manuals: { count: 4 },
-      manualDays: { count: 120 },
-      manualDayExercises: { count: 6 },
-      manualUserProgress: [
-        { id: 1759072370, entity_id: 82, entity_model: "manual_day", parent_id: 4, finished: 1 },
-        { id: 1756492883, entity_id: 81, entity_model: "manual_day", parent_id: 4, finished: 1 },
-        { id: 1756492990, entity_id: 83, entity_model: "manual_day", parent_id: 4, finished: 0 },
-      ],
-      selectedManualId: 1,
-      selectedManualDay: 1,
-      selectedManualDayId: 7,
-    },
-    protocolStore: { protocols: { count: 5 }, protocolUserProgress: [], selectedProtocolId: 1, selectedProtocolDayId: 1 },
-    exerciseStore: { exercises: { count: 412 }, selectedExerciseId: 55, currentSet: 1 },
-    flowStore: { flows: { count: 3 }, selectedFlowId: 0 },
-    assessmentStore: {
-      assessments: { count: 6 },
-      results: [
-        { id: 1762093800, assessment_id: 2, score: 61, date: "2026-01-02", finished: 1 },
-        { id: 1762000000, assessment_id: 1, score: 53, date: "2025-11-02", finished: 1 },
-      ],
-      latestResult: { id: 0, assessment_id: 0, score: 0, date: "2021-11-01" },
-      selectedAssessmentId: 1,
-      selectedResultId: 0,
-    },
-    ephermalStore: {
-      videoCurrentTime: 12.4,
-      videoDuration: 40,
-      videoPaused: false,
-      timerRunning: true,
-      timerCountdown: 25,
-      autoPlay: true,
-      showCaption: false,
-      isInitialAppLoad: false,
-      assessment: { progress: [] },
-    },
-  },
+// A comparable state, as a project's rn-state hook or native probe gives it (rn2native-parity-state/1,
+// the default schema name). rn2native compares any shape: these fields are only examples.
+const appState = () => ({
+  schema: "rn2native-parity-state/1",
+  route: "orderDetail",
+  session: { signedIn: true, plan: "pro" },
+  cart: { items: ["sku:1", "sku:2"] },
+  playback: { timerCountdown: 25 },
 });
 
-test("projects the RN probe state to rn2native-parity-state/1", () => {
-  const state = projectRnState(rnState());
-  assert.equal(state.route, "manualDay");
-  assert.deepEqual(state.session, { signedIn: true, userId: 34820, accessLevel: "activeSubscriber", isTestUser: false });
-  assert.deepEqual(state.access.manuals, { weightlifting: false, romStrong: true, everydayAthlete: false, runners: false });
-  assert.equal(state.access.protocols.snatch, true);
-  assert.deepEqual(state.settings.reminders, { time: "07:30", days: ["monday", "wednesday"] });
-  assert.deepEqual(state.progress.manual, ["manual_day:81", "manual_day:82"], "finished only, ids dropped, sorted");
-  assert.deepEqual(state.progress.awards, ["ankle", "knees"], "achieved only, sorted");
-  assert.deepEqual(state.progress.assessments.map((r) => r.date), ["2025-11-02", "2026-01-02"]);
-  assert.equal(state.progress.latestAssessment, null, "RN's id-0 placeholder means none");
-  assert.deepEqual(state.progress.streaks, { day_streak: { count: 3, record: 9, lastAttempt: "2026-11-06" } });
-  assert.deepEqual(state.playback, { videoPaused: false, timerRunning: true, timerCountdown: null, autoPlay: true, showCaption: false }, "no timer on manualDay");
-  const onExercise = rnState();
-  onExercise.route.current = "exerciseMultiple";
-  assert.equal(projectRnState(onExercise).playback.timerCountdown, 25);
-  assert.equal(state.assessmentInProgress, null);
-  assert.deepEqual(state.content, { flows: 3, unloadedTables: 0 }, "bundled table counts depend on device history, so only Craft's flows are compared");
-  assert.equal(state.selection.assessmentResult, null, "no result open");
-  assert.equal(state.selection.exerciseId, null, "manualDay doesn't read the selected exercise");
-  assert.equal(projectRnState(onExercise).selection.exerciseId, 55);
-});
+/** A throwaway project (a git checkout with .rn2native/) holding the given hooks. */
+const project = (hooks: Record<string, string>, ignore?: object) => {
+  const root = mkdtempSync(join(tmpdir(), "parity-project-"));
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  mkdirSync(join(root, ".rn2native/hooks"), { recursive: true });
+  for (const [name, body] of Object.entries(hooks)) writeFileSync(join(root, ".rn2native/hooks", name), body, { mode: 0o755 });
+  if (ignore) writeFileSync(join(root, ".rn2native/parity-ignore.json"), JSON.stringify(ignore));
+  return root;
+};
 
-test("two RN runs differing only in volatile values compare equal (null test)", () => {
-  const a = rnState();
-  const b = rnState();
-  b.sequence = 40;
-  b.time = "2026-11-07T08:01:00.000Z";
-  b.stores.ephermalStore.videoCurrentTime = 31.9;
-  b.stores.user.jwtExpiresAt = 1790000099999;
-  b.stores.manualStore.manualUserProgress.reverse().forEach((row, i) => (row.id = 1800000000 + i));
-  assert.deepEqual(compareState(a, b), []);
-});
+/** compare.ts's CLI run in `cwd`: its exit code and rn2native-result/1. */
+const cli = (a: string, b: string, cwd?: string) => {
+  try {
+    return { code: 0, out: JSON.parse(execFileSync("node", ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", join(import.meta.dirname, "compare.ts"), a, b], { encoding: "utf8", cwd })) };
+  } catch (error: any) {
+    return { code: error.status as number, out: JSON.parse(error.stdout) };
+  }
+};
 
-test("the open assessment result is named by content, not by its timestamp id", () => {
-  const a = rnState();
-  a.stores.assessmentStore.selectedResultId = 1762093800;
-  const b = rnState();
-  b.stores.assessmentStore.results[0].id = 1799999999;
-  b.stores.assessmentStore.selectedResultId = 1799999999;
-  assert.deepEqual(projectRnState(a).selection.assessmentResult, { assessmentId: 2, score: 61, date: "2026-01-02" });
-  assert.deepEqual(compareState(a, b), []);
-});
-
-test("a paused timer may be a couple of seconds apart, no more", () => {
-  const at = (countdown: number) => {
-    const state = rnState();
-    state.route.current = "exerciseSingle";
-    state.stores.ephermalStore.timerCountdown = countdown;
-    return state;
-  };
-  assert.deepEqual(compareState(at(7), at(6)), []);
-  assert.deepEqual(compareState(at(7), at(5)), []);
-  assert.deepEqual(compareState(at(10), at(5)).map((f) => f.path), ["playback.timerCountdown"]);
-});
+const capture = (dir: string, name: string, state: object, lines = "") => {
+  const path = join(dir, name);
+  mkdirSync(path, { recursive: true });
+  writeFileSync(join(path, "state.json"), JSON.stringify(state));
+  writeFileSync(join(path, "trace.jsonl"), lines);
+  return path;
+};
 
 test("state diffs name the field and both values", () => {
-  const b = rnState();
-  b.stores.user.accessLevel = "noPurchase";
-  b.stores.manualStore.manualUserProgress.pop();
-  b.stores.manualStore.manualUserProgress.pop();
-  const failures = compareState(rnState(), b);
-  assert.deepEqual(
-    failures.map((f) => f.path),
-    ["progress.manual", "session.accessLevel"],
-  );
-  assert.equal(failures[1].expected, "activeSubscriber");
-  assert.equal(failures[1].actual, "noPurchase");
+  const b = appState();
+  b.session.plan = "free";
+  b.cart.items.pop();
+  const failures = compareState(appState(), b);
+  assert.deepEqual(failures.map((f) => f.path), ["cart.items", "session.plan"]);
+  assert.equal(failures[1].expected, "pro");
+  assert.equal(failures[1].actual, "free");
 });
 
-test("a native probe's rn2native-parity-state/1 compares against projected RN state", () => {
-  const native = projectRnState(rnState());
-  assert.deepEqual(compareState(rnState(), native), []);
+test("RN's raw state is made comparable by the project's rn-state hook", () => {
+  // The hook reads {"state": <raw>} and prints the comparable state: here, the route and the plan.
+  const root = project({
+    "rn-state": `#!/usr/bin/env node
+let input = ""; process.stdin.on("data", (c) => (input += c)).on("end", () => {
+  const { state } = JSON.parse(input);
+  console.log(JSON.stringify({ schema: "rn2native-parity-state/1", route: state.nav.current, session: { plan: state.stores.user.plan } }));
+});`,
+  });
+  const raw = (plan: string, sequence: number) => ({ sequence, nav: { current: "orderDetail" }, stores: { user: { plan, token: "volatile" } } });
+  const native = { schema: "rn2native-parity-state/1", route: "orderDetail", session: { plan: "pro" } };
+  const rn = capture(root, "rn", raw("pro", 1));
+  assert.deepEqual([cli(rn, capture(root, "native", native), root).out.status], ["PASS"], "raw RN state projected; volatile fields dropped by the hook");
+  const fail = cli(capture(root, "rn-free", raw("free", 2)), capture(root, "native2", native), root);
+  assert.deepEqual([fail.code, fail.out.failures[0].path], [1, "session.plan"]);
+});
+
+test("without an rn-state hook, states are compared as they are", () => {
+  assert.deepEqual(compareState({ route: "home", n: 1 }, { route: "home", n: 1 }), []);
+  assert.deepEqual(compareState({ route: "home" }, { route: "cart" }).map((f) => f.path), ["route"]);
+});
+
+test("tolerance: a number within its margin compares equal (parity-ignore.json)", () => {
+  const root = project({}, { state: [], traceVariables: {}, tolerance: { "playback.timerCountdown": 2 } });
+  const at = (n: number) => ({ ...appState(), playback: { timerCountdown: n } });
+  const run = (a: number, b: number) => cli(capture(root, `a${a}${b}`, at(a)), capture(root, `b${a}${b}`, at(b)), root).out;
+  assert.equal(run(7, 5).status, "PASS");
+  assert.deepEqual(run(10, 5).failures.map((f: { path: string }) => f.path), ["playback.timerCountdown"]);
 });
 
 const trace = (...lines: object[]) => lines.map((line) => JSON.stringify(line)).join("\n") + "\n";
@@ -258,30 +186,16 @@ test("trace diffs catch counts, order, routes, variables and errors", () => {
 
 test("the CLI prints rn2native-result/1 and exits by status", () => {
   const dir = mkdtempSync(join(tmpdir(), "parity-compare-"));
-  const capture = (name: string, state: object, lines: string) => {
-    const path = join(dir, name);
-    execFileSync("mkdir", ["-p", path]);
-    writeFileSync(join(path, "state.json"), JSON.stringify(state));
-    writeFileSync(join(path, "trace.jsonl"), lines);
-    return path;
-  };
-  const changed = rnState();
-  changed.stores.user.accessLevel = "manualOnly";
+  const changed = appState();
+  changed.session.plan = "free";
   const lines = trace(op("CheckAuthAndAccess", "todayIndex"));
-  const rn = capture("rn", rnState(), lines);
-  const same = capture("same", rnState(), lines);
-  const other = capture("other", changed, lines);
-  const run = (a: string, b: string) => {
-    try {
-      return { code: 0, out: JSON.parse(execFileSync("node", ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", join(import.meta.dirname, "compare.ts"), a, b], { encoding: "utf8" })) };
-    } catch (error: any) {
-      return { code: error.status as number, out: JSON.parse(error.stdout) };
-    }
-  };
-  assert.deepEqual([run(rn, same).code, run(rn, same).out.status], [0, "PASS"]);
-  const fail = run(rn, other);
-  assert.deepEqual([fail.code, fail.out.status, fail.out.failures[0].path], [1, "FAIL", "session.accessLevel"]);
-  const invalid = run(rn, join(dir, "missing"));
+  const rn = capture(dir, "rn", appState(), lines);
+  const same = capture(dir, "same", appState(), lines);
+  const other = capture(dir, "other", changed, lines);
+  assert.deepEqual([cli(rn, same).code, cli(rn, same).out.status], [0, "PASS"]);
+  const fail = cli(rn, other);
+  assert.deepEqual([fail.code, fail.out.status, fail.out.failures[0].path], [1, "FAIL", "session.plan"]);
+  const invalid = cli(rn, join(dir, "missing"));
   assert.deepEqual([invalid.code, invalid.out.status, invalid.out.failures[0].id], [2, "INVALID", "probe-empty"]);
 });
 

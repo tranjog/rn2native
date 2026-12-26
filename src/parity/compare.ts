@@ -2,16 +2,17 @@
 //
 //   node src/parity/compare.ts <reference-dir> <candidate-dir>
 //
-// Each directory is one checkpoint capture: state.json (RN probe output, or rn2native-parity-state/1
-// from a native probe) and trace.jsonl (the GraphQL responses in that checkpoint's window).
+// Each directory is one checkpoint capture: state.json (the RN probe's raw state, or the project's
+// comparable state from a native probe) and trace.jsonl (the requests in that checkpoint's window).
+// RN's raw state becomes comparable through the project's rn-state hook (docs/hooks.md).
 // Prints one rn2native-result/1 object; exit 0 PASS, 1 FAIL, 2 INVALID (a capture can't be read).
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { type Endpoint, asOperation, loadEndpoints } from "./network.ts";
-import { type ParityPersisted, type ParityState, projectRnPersisted, projectRnState } from "./project-rn-state.ts";
 import { configFile } from "../home.ts";
+import { runHook } from "../hooks.ts";
 
 type Json = Record<string, any>;
 
@@ -26,21 +27,38 @@ const IGNORE = JSON.parse(readFileSync(configFile("parity-ignore.json"), "utf8")
    * with `drop_keys` removed from the rows of each `unordered_lists` list and those rows sorted.
    */
   traceJsonVariables?: Record<string, Record<string, { unordered_lists?: string[]; drop_keys?: string[] }>>;
+  /**
+   * Numbers that depend on how fast the driver taps, compared within a margin, by state path: e.g.
+   * a timer a flow starts and pauses ends a second or two apart from run to run.
+   */
+  tolerance?: Record<string, number>;
 };
+
+/**
+ * The schema names of states and persisted storage that are already comparable: what native
+ * probes emit, and what the rn-state / rn-persisted hooks return (.rn2native/config.json
+ * "parity.state_schema" / "parity.persisted_schema").
+ */
+export const SCHEMAS = (() => {
+  const path = configFile("config.json");
+  const parity = existsSync(path) ? ((JSON.parse(readFileSync(path, "utf8")) as { parity?: { state_schema?: string; persisted_schema?: string } }).parity ?? {}) : {};
+  return { state: parity.state_schema ?? "rn2native-parity-state/1", persisted: parity.persisted_schema ?? "rn2native-parity-persisted/1" };
+})();
 
 // --- State --------------------------------------------------------------------------------
 
-/** Accepts raw RN probe state or a native probe's rn2native-parity-state/1. */
-export const toParityState = (state: Json): ParityState =>
-  state.schema === "rn2native-parity-state/1" ? (state as ParityState) : projectRnState(state);
+/**
+ * A state the comparator can read: one in the project's schema as it is; RN's raw probe state
+ * through the rn-state hook, or as it is when the project has none (its RN probe then records the
+ * comparable state itself). The route is the state's `route`.
+ */
+export const toParityState = (state: Json): Json =>
+  state.schema === SCHEMAS.state ? state : (runHook<Json>("rn-state", { state }) ?? state);
 
 const ignored = (path: string, patterns: string[]): boolean =>
   patterns.some((pattern) => path === pattern || path.startsWith(`${pattern}.`) || path.startsWith(`${pattern}[`));
 
-// Numbers that depend on how fast the driver taps, compared within a margin. A flow that starts
-// and pauses the timer leaves it a second or two apart from run to run (Maestro's tap latency);
-// a wrong duration or a timer that didn't count is still several seconds off.
-const TOLERANCE: Record<string, number> = { "playback.timerCountdown": 2 };
+const TOLERANCE = IGNORE.tolerance ?? {};
 
 const diff = (expected: unknown, actual: unknown, path: string, out: Failure[], skip: string[], id = "state-diff"): void => {
   if (ignored(path, skip)) return;
@@ -68,7 +86,7 @@ const diff = (expected: unknown, actual: unknown, path: string, out: Failure[], 
  * ignore.json's.
  */
 export const compareState = (reference: Json, candidate: Json, only?: string[], differs: string[] = []): Failure[] => {
-  const pick = (state: ParityState): unknown => (only ? Object.fromEntries(only.map((key) => [key, (state as Json)[key]])) : state);
+  const pick = ({ schema: _, ...state }: Json): unknown => (only ? Object.fromEntries(only.map((key) => [key, state[key]])) : state);
   const out: Failure[] = [];
   diff(pick(toParityState(reference)), pick(toParityState(candidate)), "", out, [...IGNORE.state, ...differs]);
   return out;
@@ -76,14 +94,18 @@ export const compareState = (reference: Json, candidate: Json, only?: string[], 
 
 // --- Persisted state ----------------------------------------------------------------------
 
-/** Accepts a storage dump (rn2native-legacy-state/1, RN) or a native probe's rn2native-parity-persisted/1. */
-export const toParityPersisted = (persisted: Json): ParityPersisted =>
-  persisted.schema === "rn2native-parity-persisted/1" ? (persisted as ParityPersisted) : projectRnPersisted(persisted);
+/**
+ * What a journey stored, comparable: a native probe's persisted record (the project's schema) as
+ * it is; RN's storage dump through the rn-persisted hook, or as it is when the project has none.
+ */
+export const toParityPersisted = (persisted: Json): Json =>
+  persisted.schema === SCHEMAS.persisted ? persisted : (runHook<Json>("rn-persisted", { dump: persisted }) ?? persisted);
 
-/** The progress each run wrote to storage, field by field. */
+/** What each run stored, field by field; the schema field itself aside. */
 export const comparePersisted = (reference: Json, candidate: Json): Failure[] => {
   const out: Failure[] = [];
-  diff(toParityPersisted(reference).users, toParityPersisted(candidate).users, "", out, [], "persisted-diff");
+  const body = ({ schema: _, ...rest }: Json) => rest;
+  diff(body(toParityPersisted(reference)), body(toParityPersisted(candidate)), "", out, [], "persisted-diff");
   return out;
 };
 
@@ -150,7 +172,7 @@ const dropPaths = (value: unknown, paths: string[]): unknown => {
 /**
  * GraphQL's input coercion: a list argument given one plain value receives a one-item list, so
  * `endDate: "<=…"` (RN, a string) and `endDate: ["<=…"]` (Apollo iOS and Kotlin, typed lists) send
- * Craft the same thing. Top-level variables only.
+ * the server the same thing. Top-level variables only.
  */
 const coerceSingletonLists = (variables: Json | null): Json | null =>
   variables && typeof variables === "object" && !Array.isArray(variables)

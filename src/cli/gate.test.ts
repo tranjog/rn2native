@@ -46,7 +46,7 @@ test("protected paths cover tooling, settings, the lock and generated code", () 
 
 /** A repo with main, and a feature branch with `commits` (path → content, message). */
 const repo = (commits: Array<{ files: Record<string, string>; message: string }>) => {
-  const dir = mkdtempSync(join(tmpdir(), "mm-gate-"));
+  const dir = mkdtempSync(join(tmpdir(), "rn2native-gate-"));
   // Without GIT_DIR and friends: inside a git hook they point at the real repository (a worktree's
   // GIT_DIR is absolute), and these commands would commit there instead of in `dir`.
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
@@ -322,7 +322,7 @@ test("commits on the branch without an rn2native trailer are listed, not failed"
 });
 
 test("in a lane, the gate leaves the other platform's locked test files to that lane", () => {
-  const root = mkdtempSync(join(tmpdir(), "mm-lane-lock-"));
+  const root = mkdtempSync(join(tmpdir(), "rn2native-lane-lock-"));
   const ios = "ios/Modules/Tests/Features/ABTests/ABModelTests.swift";
   const android = "android/feature/a-b/src/test/kotlin/ABViewModelTest.kt";
   for (const file of [ios, android]) {
@@ -374,7 +374,7 @@ test("behavior and journey results are reused only on the same tree, tooling and
 
 test("a reused journey copies its screens into the new cycle and points its data there", async () => {
   const { existsSync, readFileSync } = await import("node:fs");
-  const root = mkdtempSync(join(tmpdir(), "mm-gate-reuse-"));
+  const root = mkdtempSync(join(tmpdir(), "rn2native-gate-reuse-"));
   const run = join(root, "evidence/runs/r1");
   mkdirSync(join(run, "gate-2/journey/f_cp/01-Today"), { recursive: true });
   writeFileSync(join(run, "gate-2/journey/f_cp/01-Today/state.json"), "{}");

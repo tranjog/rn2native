@@ -8,7 +8,7 @@ import { driverDiedIn, foreignDialogIn, showsForeignSystemDialog, sweepScratchTm
 
 test("another app's ANR dialog in Maestro's hierarchy is the device's trouble, our own app's isn't", () => {
   const debug = (text: string) => {
-    const dir = mkdtempSync(join(tmpdir(), "mm-maestro-"));
+    const dir = mkdtempSync(join(tmpdir(), "rn2native-maestro-"));
     mkdirSync(join(dir, "Flow [1_2 Login]", "screen-hierarchy"), { recursive: true });
     writeFileSync(join(dir, "Flow [1_2 Login]", "screen-hierarchy", "step-007.json"), `{ "attributes": { "text" : "${text}" } }`);
     return dir;
@@ -21,7 +21,7 @@ test("another app's ANR dialog in Maestro's hierarchy is the device's trouble, o
 });
 
 test("a driver that died under a running step is the device's trouble", () => {
-  const dir = mkdtempSync(join(tmpdir(), "mm-maestro-"));
+  const dir = mkdtempSync(join(tmpdir(), "rn2native-maestro-"));
   writeFileSync(join(dir, "maestro.log"), "INFO Failed to connect to /127.0.0.1:7001\nINFO Input text RUNNING\n");
   assert.equal(driverDiedIn(dir), false, "a healthy start logs Failed to connect");
   writeFileSync(join(dir, "maestro.log"), "ERROR maestro.android.DeviceServerDiedException: Device server died during 'inputText'\n");
@@ -55,7 +55,7 @@ test("withScratchTmp removes its directory when the body throws", () => {
 });
 
 test("sweepScratchTmp removes idle scratch dirs the driver recreated, not live or recent ones", () => {
-  const base = mkdtempSync(join(tmpdir(), "mm-sweep-test-"));
+  const base = mkdtempSync(join(tmpdir(), "rn2native-sweep-test-"));
   const now = Date.now();
   const make = (name: string, ageMinutes: number) => {
     const logs = join(base, name, "maestro_xctestrunner_xcodebuild_output1", "Logs");

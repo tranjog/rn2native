@@ -95,9 +95,8 @@ export const sweepScratchTmp = (base = tmpdir(), now = Date.now(), inUse = runni
 /**
  * Runs `body` with an environment whose temp directory is a fresh one of its own, removed when it
  * returns or throws. Maestro's iOS driver leaves its xcodebuild output (~190MB a run,
- * `maestro_xctestrunner_xcodebuild_output*`) and a driver workspace in java.io.tmpdir, and RN's
- * bin scripts leave an `mm-pull-*` per pulled file in TMPDIR; neither ever deletes them (26G in a
- * day of runs, 2026-12-05). The JVM on macOS ignores TMPDIR, so MAESTRO_OPTS sets java.io.tmpdir.
+ * `maestro_xctestrunner_xcodebuild_output*`) and a driver workspace in java.io.tmpdir, and never
+ * deletes them (26G in a day of runs, 2026-12-05). The JVM on macOS ignores TMPDIR, so MAESTRO_OPTS sets java.io.tmpdir.
  * What the driver writes after the removal is swept by a later run (sweepScratchTmp).
  */
 export const withScratchTmp = <T>(env: NodeJS.ProcessEnv, body: (env: NodeJS.ProcessEnv) => T): T => {

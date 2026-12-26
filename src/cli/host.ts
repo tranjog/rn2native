@@ -113,14 +113,13 @@ const pruneOld = (dir: string, match: (name: string) => boolean, maxAgeMs: numbe
 /**
  * Frees disk when it runs low, from what rn2native's runs leave behind: Maestro's debug output older than two
  * days (~/.maestro/tests; rn2native keeps what it needs in evidence/, and the output records the test
- * account), RN's bin scripts' `mm-pull-*` older than an hour, and idle scratch directories
+ * account) and idle scratch directories
  * (sweepScratchTmp). What it removed, and the GB free after.
  */
 export const freeDisk = (base = { maestro: join(homedir(), ".maestro", "tests"), tmp: tmpdir() }): { removed: number; free: number | null } => {
   const before = freeGb();
   if (before !== null && before >= lowDiskGb()) return { removed: 0, free: before };
   let removed = pruneOld(base.maestro, () => true, 2 * 24 * 3_600_000);
-  removed += pruneOld(base.tmp, (name) => name.startsWith("mm-pull-"), 3_600_000);
   sweepScratchTmp(base.tmp);
   return { removed, free: freeGb() };
 };

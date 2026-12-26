@@ -54,7 +54,7 @@ test("an escalation wins, dry runs complete nothing, and a reported commit must 
 });
 
 test("commands log to the agent run named in the environment, keeping only the handoff fields", () => {
-  const dir = mkdtempSync(join(tmpdir(), "mm-handoff-"));
+  const dir = mkdtempSync(join(tmpdir(), "rn2native-handoff-"));
   writeFileSync(join(dir, "commands.jsonl"), "");
   logCommand(result("plan check", "PASS", [], { commit: "abc", plan: "plans/x.md", output: "lots of text" }), { [HANDOFF_ENV]: dir });
   logCommand(result("doctor", "PASS"), {});
@@ -64,7 +64,7 @@ test("commands log to the agent run named in the environment, keeping only the h
 });
 
 test("rn2native agent run takes a workflow skill's status from the commands its worker ran", () => {
-  const dir = mkdtempSync(join(tmpdir(), "mm-agents-"));
+  const dir = mkdtempSync(join(tmpdir(), "rn2native-agents-"));
   const config = join(dir, "agents.json");
   // Asked of git, not read from .git/HEAD: in a worktree .git is a file.
   const sha = run("git", ["rev-parse", "HEAD"], { cwd: ROOT, timeoutMinutes: 1 }).stdout.trim();

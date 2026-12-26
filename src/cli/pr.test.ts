@@ -160,7 +160,7 @@ test("pr open takes a checkpoint run id, and says so when given a feature name",
 });
 
 test("a feature main accepts on both platforms gets a follow-up PR", () => {
-  const repo = mkdtempSync(join(tmpdir(), "mm-followup-"));
+  const repo = mkdtempSync(join(tmpdir(), "rn2native-followup-"));
   const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: repo });
   git("init", "-q", "-b", "main");
   mkdirSync(join(repo, "docs"));

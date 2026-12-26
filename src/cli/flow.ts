@@ -104,7 +104,7 @@ const startRecording = (id: string, path: string): Recording => {
     const child = spawn("xcrun", ["simctl", "io", target, "recordVideo", "--codec=h264", "--force", path], { stdio: "ignore" });
     return { path, stop: () => stopChild(child) };
   }
-  const remote = "/sdcard/mm-flow.mp4";
+  const remote = "/sdcard/rn2native-flow.mp4";
   const child = spawn(sdkTool("adb"), ["-s", target, "shell", "screenrecord", "--time-limit", String(ANDROID_RECORD_SECONDS), remote], { stdio: "ignore" });
   return {
     path,

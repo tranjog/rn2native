@@ -8,7 +8,7 @@ import { ROOT, TOOL, configFile, pathWithTool } from "../home.ts";
 
 export { ROOT };
 
-export type Config = { no_progress_cycles: number; pr_wip_limit: number; agent_timeout_minutes: number; agent_stall_minutes?: number; build_timeout_minutes: number; min_free_disk_gb?: number; rn_checkout?: string;
+export type Config = { no_progress_cycles: number; pr_wip_limit: number; agent_timeout_minutes: number; agent_stall_minutes?: number; build_timeout_minutes: number; min_free_disk_gb?: number; rn_checkout?: string; rn_ios_scheme?: string;
   /** Where `rn2native run` captures RN references itself: a simulator UDID and an emulator AVD. */
   rn_reference_devices?: Partial<Record<"ios" | "android", string>>;
 };

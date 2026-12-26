@@ -32,7 +32,7 @@ test("a repair's summary says it is one", () => {
 test("a repair never counts as the checkpoint's commit, and is a review base like one", () => {
   const env = withoutRepoVars(process.env);
   const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], { cwd, encoding: "utf8", env }).trim();
-  const root = mkdtempSync(join(tmpdir(), "mm-repair-"));
+  const root = mkdtempSync(join(tmpdir(), "rn2native-repair-"));
   git(root, "init", "-q", "-b", "main");
   writeFileSync(join(root, "a"), "0\n");
   git(root, "add", "-A");
@@ -62,7 +62,7 @@ test("a repair never counts as the checkpoint's commit, and is a review base lik
 test("after a sync, the review base is the checkpoint with main merged in", () => {
   const env = withoutRepoVars(process.env);
   const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], { cwd, encoding: "utf8", env }).trim();
-  const root = mkdtempSync(join(tmpdir(), "mm-sync-"));
+  const root = mkdtempSync(join(tmpdir(), "rn2native-sync-"));
   git(root, "init", "-q", "-b", "main");
   writeFileSync(join(root, "a"), "0\n");
   git(root, "add", "-A");
