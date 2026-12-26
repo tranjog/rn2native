@@ -75,7 +75,7 @@ export const analyze = (rnPath: string, from = process.cwd()): Analysis => {
   for (const store of stores.filter((l) => !l.adapter && l.role !== "files"))
     notes.push(`${store.package} (${store.role}): rn2native can't read or seed it on a device yet; flows that depend on it need fixtures written another way`);
   if (unmapped.length) notes.push(`native dependencies rn2native doesn't know: ${unmapped.join(", ")}. Each needs a native counterpart (add a row to defaults/rn-libraries.json, or decide per feature)`);
-  if (project?.kind.value === "expo-managed") notes.push("an Expo managed app has no ios/ or android/: run `npx expo prebuild` in the RN checkout before building the RN reference");
+  if (project?.kind.value === "expo-managed") notes.push("an Expo managed app has no ios/ or android/: the RN reference build generates them with `expo prebuild` in the RN checkout");
   const navigation = roles(libraries, "navigation");
   const dirs = sourceDirs(app);
   const files = appSources(app, dirs);

@@ -18,8 +18,7 @@ dependencies {
     implementation(project(":designsystem"))
     implementation(project("__data_module__"))
     implementation(platform(libs.compose.bom))
-    // BackHandler, for the hardware back a screen consumes (assess-guide, auth-register,
-    // assess-grading-scale).
+    // BackHandler, for a screen that consumes the hardware back.
     implementation(libs.activity.compose)
     implementation(libs.compose.foundation)
     implementation(libs.lifecycle.viewmodel.compose)

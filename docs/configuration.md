@@ -131,6 +131,7 @@ decodes `value` into its own types, and any correction to RN's data is the app's
 | `launch` | `{ "signed-in": { "screen", "test_id" }, "signed-out": { … } }`: the screen each session opens on and the test ID that shows it loaded (`rn2native init` detects them) |
 | `screen_test_id` | The pattern of a screen's root test ID, the screen's name as its group, e.g. `^([A-Za-z0-9]+)Screen$` |
 | `rn_ios_scheme` | Optional. The RN app's Xcode scheme, workspace and app name; by default the name of the one `ios/*.xcworkspace` |
+| `rn_build_env` | Optional. Environment variables for the RN reference builds, e.g. `{ "E2E": "1" }` for an app whose parity probe is built in on a flag |
 | `rn_reference_devices` | The simulator (UDID) and emulator (AVD) the RN reference builds are captured on |
 
 ## `parity`: the probe
@@ -157,9 +158,9 @@ feature folder (`features/checkout/screens/…` → `checkout`), an Expo Router 
 
 | Key | Meaning |
 |---|---|
-| `agent_timeout_minutes` | Wall-clock limit for one agent run |
+| `agent_timeout_minutes` | Wall-clock limit for one agent run (default 90) |
 | `agent_stall_minutes` | Stop a run whose transcript and command log stop changing for this long (default 45) |
-| `no_progress_cycles` | Repair cycles in a row without fewer failures before the gate reports no progress |
-| `pr_wip_limit` | Other open feature PRs at which a new checkpoint stops `BLOCKED pr-wip-limit` |
-| `build_timeout_minutes` | Limit for one build |
-| `min_free_disk_gb` | `doctor` warns below this much free disk |
+| `no_progress_cycles` | Repair cycles in a row without fewer failures before the gate reports no progress (default 2) |
+| `pr_wip_limit` | Other open feature PRs at which a new checkpoint stops `BLOCKED pr-wip-limit` (default 2) |
+| `build_timeout_minutes` | Limit for one build (default 30) |
+| `min_free_disk_gb` | `doctor` warns below this much free disk (default 20) |

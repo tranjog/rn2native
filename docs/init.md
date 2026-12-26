@@ -88,13 +88,21 @@ differs between targets, several workspaces, or no app package. It still writes 
 returns BLOCKED with one failure per question. Each failure names the config key that answers it.
 Set the key and run init again.
 
+## The reference pin
+
+The RN reference builds are made from one commit of the RN app, which the native project pins at
+`reference/rn`. When the RN app is a git checkout with an `origin` remote and the project pins
+nothing yet, `init` stages that pin: a submodule entry in `.gitmodules` with the origin's URL, and
+the checkout's current commit at `reference/rn`. Nothing is cloned or committed: commit it with
+`.rn2native/`. `data.reference` says what was pinned, or why nothing was.
+
 ## Notes
 
 `notes` lists what the port will have to handle by hand, without blocking:
 
 - storage rn2native can't read on a device yet (Realm, SQLite, the Keychain…);
 - native libraries the table doesn't know;
-- an Expo managed app, which needs `npx expo prebuild` before its reference build;
+- an Expo managed app: its reference build generates `ios/` and `android/` with `expo prebuild` in the RN checkout;
 - an auth SDK that keeps its session in its own native storage (Firebase, Amplify, Auth0, AppAuth). rn2native can't write that session, so flows sign in through the app's sign-in screens;
 - session values only in secure storage, which fixtures can't hold;
 - no sign-in found: write the `sign-in` hook by hand ([hooks.md](hooks.md));

@@ -3,8 +3,8 @@
 // Native builds go to ios/build/rn2native/ and Android's own build directory; each build is recorded in
 // evidence/.rn2native/builds/ so `app install` knows what to put on the device. The RN reference's E2E
 // builds come from the RN checkout (`rn_checkout` in .rn2native/config.json) at the commit reference/rn
-// pins: its own build is reused when it's newer than that checkout, or made with
-// `E2E=1 ./gradlew :app:assembleE2e` (Android) or `E2E=1 xcodebuild` (iOS, its README's command).
+// pins: its own build is reused when it's newer than that checkout, or made as a Release build (its own
+// `e2e` build type on Android when it has one), with the environment `rn_build_env` sets.
 
 import { json } from "../generators/lib.ts";
 import { TRACE_FILES } from "../parity/network.ts";
@@ -98,8 +98,22 @@ export const build = (args: string[], root = ROOT): Result => {
   return result("app build", "PASS", [], { platform, app, variant, path, commit }, { artifacts: dir });
 };
 
-/** The RN checkout's Android E2E build (the `e2e` build type in its android/app/build.gradle). */
-export const RN_ANDROID_E2E_APK = "android/app/build/outputs/apk/e2e/app-e2e.apk";
+/**
+ * The RN checkout's Android reference build: the app's own `e2e` build type when its
+ * android/app/build.gradle declares one, else Release (the JS bundled in, signed as the app's
+ * Gradle file says).
+ */
+export const rnAndroidBuildType = (gradle: string): "e2e" | "release" => (/buildTypes\s*\{[\s\S]*?\b(create\(\s*"e2e"\s*\)|e2e\s*\{)/.test(gradle) ? "e2e" : "release");
+export const rnAndroidApk = (type: "e2e" | "release") => `android/app/build/outputs/apk/${type}/app-${type}.apk`;
+
+/** How the RN checkout's dependencies install, by its lockfile (here or at the repository's top). */
+export const rnInstallCommand = (files: (name: string) => boolean): [string, string[]] => {
+  if (files("yarn.lock")) return ["yarn", ["install", "--frozen-lockfile"]];
+  if (files("pnpm-lock.yaml")) return ["pnpm", ["install", "--frozen-lockfile"]];
+  if (files("bun.lock") || files("bun.lockb")) return ["bun", ["install", "--frozen-lockfile"]];
+  if (files("package-lock.json")) return ["npm", ["ci", "--no-audit", "--no-fund"]];
+  return ["npm", ["install", "--no-audit", "--no-fund"]];
+};
 /** The RN checkout's iOS E2E build of `scheme`. */
 export const rnIosE2eApp = (scheme: string) => `ios/build/e2e/Build/Products/Release-iphonesimulator/${scheme}.app`;
 
@@ -129,11 +143,31 @@ const headMovedAt = (checkout: string): number => {
 
 const rnBuild = (platform: string, variant: Variant): Result => {
   if (variant !== "e2e")
-    throw new Stop("BLOCKED", { id: "not-implemented", message: `the RN ${platform} ${variant} build is made by hand (reference/rn/docs/native-migration/README.md); rn2native builds only the e2e reference builds` });
+    throw new Stop("BLOCKED", { id: "not-implemented", message: `rn2native builds only the RN reference builds (--variant e2e); make the RN ${platform} ${variant} build the app's own way` });
   const setting = process.env.RN2NATIVE_RN_CHECKOUT ?? config().rn_checkout;
   const checkout = setting ? resolve(mainRoot(), setting) : null;
-  if (!checkout || !existsSync(join(checkout, platform === "ios" ? "ios" : "android/gradlew")))
+  if (!checkout || !existsSync(join(checkout, "package.json")))
     throw new Stop("BLOCKED", { id: "rn-checkout-missing", message: `no RN checkout at ${checkout ?? "(rn_checkout unset in .rn2native/config.json)"}: clone the RN repo there, or set RN2NATIVE_RN_CHECKOUT` });
+  const timeout = config().build_timeout_minutes;
+  const top = run("git", ["-C", checkout, "rev-parse", "--show-toplevel"], { timeoutMinutes: 1 }).stdout.trim() || checkout;
+  if (!existsSync(join(checkout, "node_modules"))) {
+    const [tool, args] = rnInstallCommand((name) => existsSync(join(checkout, name)) || existsSync(join(top, name)));
+    const deps = run(tool, args, { cwd: checkout, timeoutMinutes: timeout });
+    if (deps.status !== 0) throw new Stop("INFRA", { id: "build-failed", message: `${tool} ${args.join(" ")} in ${checkout} failed: ${tail(deps)}` });
+  }
+  // An Expo app without native folders (managed, or ignored in git): generate them, as `expo run` would.
+  const pkg = JSON.parse(readFileSync(join(checkout, "package.json"), "utf8"));
+  const expo = Boolean(pkg.dependencies?.expo ?? pkg.devDependencies?.expo);
+  if (expo && !existsSync(join(checkout, platform === "ios" ? "ios" : "android/gradlew"))) {
+    const prebuild = run("npx", ["expo", "prebuild", "--no-install", "--platform", platform], { cwd: checkout, env: { ...process.env, CI: "1" }, timeoutMinutes: timeout });
+    if (prebuild.status !== 0) throw new Stop("INFRA", { id: "build-failed", message: `expo prebuild in ${checkout} failed: ${tail(prebuild)}` });
+  }
+  if (platform === "ios" && existsSync(join(checkout, "ios/Podfile")) && !existsSync(join(checkout, "ios/Pods"))) {
+    const pods = run("pod", ["install"], { cwd: join(checkout, "ios"), timeoutMinutes: timeout });
+    if (pods.status !== 0) throw new Stop("INFRA", { id: "build-failed", message: `pod install in ${join(checkout, "ios")} failed: ${tail(pods)}` });
+  }
+  if (!existsSync(join(checkout, platform === "ios" ? "ios" : "android/gradlew")))
+    throw new Stop("BLOCKED", { id: "rn-native-missing", message: `${checkout} has no ${platform === "ios" ? "ios/" : "android/"} project, and isn't an Expo app rn2native can generate one for` });
   const scheme = platform === "ios" ? rnIosScheme(checkout) : null;
   if (platform === "ios" && (!scheme || !existsSync(join(checkout, "ios", `${scheme}.xcworkspace`))))
     throw new Stop("BLOCKED", { id: "rn-ios-scheme", message: `can't tell the RN app's iOS workspace in ${join(checkout, "ios")}: set rn_ios_scheme in .rn2native/config.json` });
@@ -141,20 +175,19 @@ const rnBuild = (platform: string, variant: Variant): Result => {
   const head = run("git", ["-C", checkout, "rev-parse", "HEAD"], { timeoutMinutes: 1 }).stdout.trim();
   if (!pinned || head !== pinned)
     throw new Stop("BLOCKED", { id: "rn-checkout-mismatch", message: `${checkout} is at ${head.slice(0, 7)}, but ${RN} pins ${pinned?.slice(0, 7)}: check that commit out there` });
-  if (run("git", ["-C", checkout, "status", "--porcelain"], { timeoutMinutes: 1 }).stdout.trim())
+  // Changes to tracked files only: an install's lockfile or generated native folders don't change the commit's code.
+  if (run("git", ["-C", checkout, "status", "--porcelain", "--untracked-files=no"], { timeoutMinutes: 1 }).stdout.trim())
     throw new Stop("BLOCKED", { id: "rn-checkout-dirty", message: `${checkout} has local changes; the reference is built from the pinned commit only` });
-  const apk = join(checkout, scheme ? rnIosE2eApp(scheme) : RN_ANDROID_E2E_APK);
+  const gradleFile = ["android/app/build.gradle", "android/app/build.gradle.kts"].map((f) => join(checkout, f)).find((f) => existsSync(f));
+  const buildType = rnAndroidBuildType(gradleFile ? readFileSync(gradleFile, "utf8") : "");
+  const apk = join(checkout, scheme ? rnIosE2eApp(scheme) : rnAndroidApk(buildType));
   const dir = join("evidence/app", `${stamp()}-${platform}-rn-e2e`);
   // An .app is a folder whose mtime needn't move on a rebuild: its executable's does.
   const built = scheme ? join(apk, scheme) : apk;
   const reused = rnBuildCurrent(existsSync(built) ? statSync(built).mtimeMs / 1000 : null, headMovedAt(checkout));
   if (!reused) {
-    if (!existsSync(join(checkout, "node_modules"))) {
-      const deps = run("yarn", ["install", "--frozen-lockfile"], { cwd: checkout, timeoutMinutes: config().build_timeout_minutes });
-      if (deps.status !== 0) throw new Stop("INFRA", { id: "build-failed", message: `yarn install in ${checkout} failed: ${tail(deps)}` });
-    }
-    // The RN repo's own reference builds (its README): release builds with the parity probe (E2E=1).
-    const env = { ...process.env, E2E: "1" };
+    // Release builds, with what the project sets for its reference builds (rn_build_env, e.g. a flag that turns its parity probe on).
+    const env = { ...process.env, ...(config().rn_build_env ?? {}) };
     const step =
       platform === "ios"
         ? run(
@@ -162,7 +195,7 @@ const rnBuild = (platform: string, variant: Variant): Result => {
             ["-workspace", `${scheme}.xcworkspace`, "-scheme", scheme!, "-configuration", "Release", "-sdk", "iphonesimulator", "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", "build/e2e", "build"],
             { cwd: join(checkout, "ios"), env, timeoutMinutes: config().build_timeout_minutes * 2 },
           )
-        : run("./gradlew", ["--console=plain", "-q", ":app:assembleE2e"], { cwd: join(checkout, "android"), env, timeoutMinutes: config().build_timeout_minutes });
+        : run("./gradlew", ["--console=plain", "-q", `:app:assemble${buildType === "e2e" ? "E2e" : "Release"}`], { cwd: join(checkout, "android"), env, timeoutMinutes: config().build_timeout_minutes });
     const log = rel(writeArtifact(join(ROOT, dir, "build.log"), `${step.stdout}\n--- stderr ---\n${step.stderr}`));
     // The RN code is frozen: a failing reference build is the toolchain's problem.
     if (step.status !== 0 || !existsSync(built)) return result("app build", "INFRA", [{ id: "build-failed", message: `RN build failed: ${tail(step)}`, artifact: log }], { platform, app: "rn", variant }, { artifacts: dir });
