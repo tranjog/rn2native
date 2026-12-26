@@ -181,6 +181,7 @@ test("the stack in the code: a Redux store, an axios client, REST endpoints, a R
   const code = analyze(join(APPS, "bare-shop"), APPS).stack.code!;
   assert.deepEqual(strip(code.stores), [{ kind: "redux", name: "store" }]);
   assert.deepEqual(strip(code.clients), [{ kind: "axios", base_url: "Config.API_URL" }, { kind: "fetch", base_url: null }]);
+  assert.ok(!code.endpoints.some((e) => e.path === "/schema"), "bin/ holds build scripts, not app code");
   assert.deepEqual(code.endpoints.map((e) => `${e.method} ${e.path}`), ["POST /auth/login", "GET /v1/products", "GET /v1/products/:id", "POST /v1/carts/current/items", "GET /v1/categories"]);
   assert.deepEqual([code.sign_in?.kind, code.sign_in?.call, code.sign_in?.variables, code.sign_in?.seedable], ["rest", "POST /auth/login", ["email", "password"], true]);
   assert.deepEqual(strip(code.session_keys), [{ key: "auth_token", store: "kv" }, { key: "refresh_token", store: "kv" }], "an instance made in another file; a key from a constant; not last_screen");
@@ -236,4 +237,124 @@ test("init keeps session keys from the device and names the REST endpoints", () 
 test("a storage wrapper's calls are store writes: save(key, value) around AsyncStorage.setItem", () => {
   const code = analyze(join(APPS, "splash-app"), APPS).stack.code!;
   assert.deepEqual(code.session_keys.map((k) => [k.key, k.store]), [["jwt", "kv"]], "not the theme");
+});
+
+// --- scaffolding ---
+
+const initInto = (app: string) => {
+  const project = mkdtempSync(join(tmpdir(), `rn2native-scaffold-${app}-`));
+  execFileSync("git", ["init", "-q"], { cwd: project });
+  cpSync(join(APPS, app), join(project, "rn"), { recursive: true });
+  return { project, out: init(["--rn", join(project, "rn")], project) };
+};
+
+/** Runs a hook with `input`, asynchronously, so a test server in this process can answer it. */
+const runHookAsync = async (path: string, input: unknown, env: Record<string, string> = {}): Promise<any> => {
+  const { spawn } = await import("node:child_process");
+  return new Promise((resolve, reject) => {
+    const child = spawn(path, [], { env: { ...process.env, ...env } });
+    let out = "";
+    child.stdout.on("data", (chunk) => (out += chunk));
+    child.on("error", reject);
+    child.on("close", () => resolve(JSON.parse(out)));
+    child.stdin.end(JSON.stringify(input));
+  });
+};
+
+/** A local server answering every request with `answer(path, body)`. */
+const server = async (answer: (path: string, body: any) => { status: number; body: unknown }) => {
+  const { createServer } = await import("node:http");
+  const seen: Array<{ path: string; body: any }> = [];
+  const http = createServer((req, res) => {
+    let raw = "";
+    req.on("data", (chunk) => (raw += chunk)).on("end", () => {
+      const body = raw ? JSON.parse(raw) : null;
+      seen.push({ path: req.url ?? "", body });
+      const reply = answer(req.url ?? "", body);
+      res.writeHead(reply.status, { "content-type": "application/json" }).end(JSON.stringify(reply.body));
+    });
+  });
+  await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", resolve));
+  const port = (http.address() as { port: number }).port;
+  return { url: `http://127.0.0.1:${port}`, seen, close: () => http.close() };
+};
+
+const ACCOUNT = { account: { MAESTRO_TEST_EMAIL: "test@example.com", MAESTRO_TEST_PASSWORD: "pw-123" }, device: { id: "x", platform: "android" } };
+
+test("the REST sign-in hook posts the app's login and seeds the session keys it writes", async () => {
+  const { project, out } = initInto("bare-shop");
+  assert.ok((out.data.notes as string[]).some((note) => note.includes("RN2NATIVE_API_URL")), "the base URL is read at run time");
+  const api = await server((path, body) =>
+    path === "/auth/login" && body.password === "pw-123" ? { status: 200, body: { token: "tok-1", refreshToken: "ref-1", user: { id: 7 } } } : { status: 401, body: {} },
+  );
+  try {
+    const hook = join(project, ".rn2native/hooks/sign-in");
+    const ok = await runHookAsync(hook, ACCOUNT, { RN2NATIVE_API_URL: api.url });
+    assert.deepEqual(api.seen[0], { path: "/auth/login", body: { email: "test@example.com", password: "pw-123" } });
+    assert.deepEqual(ok.seed, { schema: "rn2native-storage/1", kind: "mmkv", stores: { "mmkv.default": { auth_token: { type: "string", value: "tok-1" }, refresh_token: { type: "string", value: "ref-1" } } } });
+    assert.deepEqual(ok.secrets, ["tok-1", "ref-1"]);
+    const refused = await runHookAsync(hook, { ...ACCOUNT, account: { ...ACCOUNT.account, MAESTRO_TEST_PASSWORD: "wrong" } }, { RN2NATIVE_API_URL: api.url });
+    assert.equal(refused.failure.status, "FAIL");
+    const unreachable = await runHookAsync(hook, ACCOUNT, { RN2NATIVE_API_URL: "http://127.0.0.1:9" });
+    assert.equal(unreachable.failure.status, "INFRA");
+  } finally {
+    api.close();
+  }
+});
+
+test("the GraphQL sign-in hook sends the app's own mutation document", async () => {
+  const { project } = initInto("expo-notes");
+  const api = await server((_path, body) => ({ status: 200, body: { data: { signIn: { token: "tok-2", refresh: "r" } } } }));
+  try {
+    const result = await runHookAsync(join(project, ".rn2native/hooks/sign-in"), ACCOUNT, { RN2NATIVE_API_URL: api.url });
+    assert.equal(api.seen[0].body.operationName, "SignIn");
+    assert.match(api.seen[0].body.query, /^mutation SignIn\(\$email: String!, \$password: String!\) \{[\s\S]*\}$/);
+    assert.deepEqual(api.seen[0].body.variables, { email: "test@example.com", password: "pw-123" });
+    assert.deepEqual(result.seed.stores, { default: { session_token: { type: "string", value: "tok-2" } } }, "AsyncStorage's default store; the secure-storage key left out");
+  } finally {
+    api.close();
+  }
+});
+
+test("no sign-in hook for an auth SDK rn2native can't seed; the state hooks and the probe still come", () => {
+  const { project, out } = initInto("splash-app");
+  const written = (out.data.scaffold as { written: string[] }).written;
+  assert.ok(!written.includes(".rn2native/hooks/sign-in"));
+  assert.ok(written.includes(".rn2native/hooks/rn-state") && written.includes(".rn2native/probe/rn/rn2native-probe.ts"));
+  void project;
+});
+
+test("the state hooks drop what changes from run to run", () => {
+  const { project } = initInto("bare-shop");
+  const run = (hook: string, input: unknown) => JSON.parse(execFileSync(join(project, ".rn2native/hooks", hook), { input: JSON.stringify(input), encoding: "utf8" }));
+  const state = { route: { current: "Cart", path: ["Main", "Cart"] }, stores: { redux: { cart: { items: ["b", "a"], updatedAt: 9 }, auth: { token: "t", plan: "pro" } } } };
+  assert.deepEqual(run("rn-state", { state }), { schema: "rn2native-parity-state/1", route: "Cart", redux: { auth: { plan: "pro" }, cart: { items: ["a", "b"] } } });
+  const dump = { stores: { "mmkv.default": { auth_token: { type: "string", value: "t" }, cart: { type: "string", value: '{"items":[{"id":3,"sku":"x"}],"savedAt":"2026"}' }, theme: { type: "string", value: "dark" } } } };
+  assert.deepEqual(run("rn-persisted", { dump }), { schema: "rn2native-parity-persisted/1", "mmkv.default": { cart: { items: [{ sku: "x" }] }, theme: "dark" } });
+});
+
+test("the RN probe parses and holds what the stack needs; PROBE.md names the files", async () => {
+  const { parseSource } = await import("./ast.ts");
+  const cases: Array<[string, string[], string[]]> = [
+    ["bare-shop", ["attachRedux", "attachAxios", "installFetchProbe", "recordNavigation", "new MMKV"], ["attachZustand", "probeLink", "AsyncStorage"]],
+    ["expo-notes", ["attachZustand", "probeLink", "recordRoute", "AsyncStorage", "loadProbe"], ["attachRedux", "attachAxios", "recordNavigation"]],
+  ];
+  for (const [app, has, lacks] of cases) {
+    const { project } = initInto(app);
+    const probe = readFileSync(join(project, ".rn2native/probe/rn/rn2native-probe.ts"), "utf8");
+    const ast = parseSource(probe, "probe.ts") as any;
+    assert.equal(ast.errors?.length ?? 0, 0, `${app}: ${ast.errors?.[0]?.message}`);
+    for (const text of has) assert.ok(probe.includes(text), `${app} has ${text}`);
+    for (const text of lacks) assert.ok(!probe.includes(text), `${app} lacks ${text}`);
+    const guide = readFileSync(join(project, ".rn2native/probe/rn/PROBE.md"), "utf8");
+    assert.ok(app === "bare-shop" ? guide.includes("`src/store/index.ts:6`") && guide.includes("`src/api/client.ts:4`") : guide.includes("usePathname"));
+  }
+});
+
+test("init never replaces a hook the project has", () => {
+  const { project } = initInto("bare-shop");
+  writeFileSync(join(project, ".rn2native/hooks/sign-in"), "#!/bin/sh\necho mine\n");
+  const again = init(["--rn", join(project, "rn")], project);
+  assert.equal(readFileSync(join(project, ".rn2native/hooks/sign-in"), "utf8"), "#!/bin/sh\necho mine\n");
+  assert.ok((again.data.scaffold as { kept: string[] }).kept.includes(".rn2native/hooks/sign-in"));
 });

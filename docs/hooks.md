@@ -19,7 +19,8 @@ of it to stdout beyond the answer, and nothing to stderr.
 | [`rn-state`](#rn-state) | Comparing a checkpoint's state | `{ "state": <the RN probe's raw state.json> }` | The comparable state | The state is compared as it is |
 | [`rn-persisted`](#rn-persisted) | Comparing what a journey stored | `{ "dump": <RN's persisted.json> }` | The comparable record | The dump is compared as it is |
 
-The example project has a sample of each: [`examples/myapp/.rn2native/hooks/`](../examples/myapp/.rn2native/hooks/).
+`rn2native init` writes a first `sign-in`, `rn-state` and `rn-persisted` for the app's stack
+([init.md](init.md#hooks-and-the-rn-probe)). The example project has a sample of each: [`examples/myapp/.rn2native/hooks/`](../examples/myapp/.rn2native/hooks/).
 
 ## sign-in
 

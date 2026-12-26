@@ -39,7 +39,7 @@ export type Analysis = {
 
 /** Source folders: top-level folders of the app holding JS or TS sources. */
 export const sourceDirs = (tree: RnTree): string[] => {
-  const skip = new Set(["ios", "android", "node_modules", "assets", "__tests__", "e2e", "scripts", "patches", "docs", "public", "web"]);
+  const skip = new Set(["ios", "android", "node_modules", "assets", "__tests__", "e2e", "scripts", "patches", "docs", "public", "web", "bin", "tools", "tooling", "fastlane", "coverage", "dist"]);
   return tree
     .list()
     .filter((name) => !name.startsWith(".") && !skip.has(name) && tree.files(name, (path) => /\.[jt]sx?$/.test(path) && !/\.(test|spec)\./.test(path), 1).length > 0);
