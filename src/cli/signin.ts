@@ -15,13 +15,14 @@
 // The tokens and password stay in memory and in a mode-600 temporary fixture that is deleted when
 // seeding ends; nothing printed or saved holds them.
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { accountEnv, accountSecrets, redact } from "./account.ts";
-import { checkLock, deviceDir, installedVersion, platformOf, rel, toolId } from "./device.ts";
-import { withScratchTmp } from "./maestro.ts";
+import { checkLock, deviceDir, installedVersion } from "./device.ts";
+import { dumpStorage } from "../storage/index.ts";
+import { seedDevice } from "../parity/seed.ts";
+import { sandboxFor } from "../storage/sandbox.ts";
 import { type Result, Stop, UsageError, result } from "./result.ts";
 import { ROOT, type Run, parseArgs, run, stamp, writeArtifact } from "./util.ts";
 
@@ -184,7 +185,6 @@ export const loginProgress = (
 const progressBackup = (jwt: string): string | undefined =>
   restorableBackup(graphql<{ viewer?: { progressBackup?: unknown } | null }>("Viewer", {}, `JWT ${jwt}`).answer?.body?.data?.viewer?.progressBackup);
 
-/** The user's stored progress on the device, via RN's dump tool (which replaces the session's secrets). */
 /**
  * The user's stored progress in an mm-legacy-state fixture: null when the fixture doesn't hold it,
  * undefined when it holds it empty (RN's missing file), else the document.
@@ -195,16 +195,15 @@ export const fixtureProgress = (fixture: { mmkv?: Record<string, { value?: unkno
   return typeof entry.value === "string" && entry.value.length > 0 ? entry.value : undefined;
 };
 
-const deviceProgress = (id: string, userId: number, scratch: string): string | undefined => {
-  const dump = withScratchTmp(process.env, (env) =>
-    run(join(ROOT, RN, "bin/dump-legacy-fixture"), [scratch, "--name", "device", "--device", `${platformOf(id)}:${toolId(id)}`], { env, timeoutMinutes: 2 }),
-  );
-  if (dump.status !== 0) return undefined;
+/** The user's stored progress on the device: the key in any of the app's stores. */
+const deviceProgress = (id: string, userId: number): string | undefined => {
   try {
-    return JSON.parse(readFileSync(join(scratch, "device.json"), "utf8")).mmkv?.[`user_progress_${userId}`]?.value;
-  } catch {
-    return undefined;
-  }
+    for (const store of Object.values(dumpStorage(sandboxFor(id)).stores)) {
+      const entry = store[`user_progress_${userId}`];
+      if (entry?.type === "string") return entry.value;
+    }
+  } catch {}
+  return undefined;
 };
 
 export const signIn = (args: string[]): Result => {
@@ -222,34 +221,26 @@ export const signIn = (args: string[]): Result => {
   const auth = authenticate(email, password);
   const userId = Number(auth.user.id);
   const dir = join(deviceDir(id), `${stamp()}-sign-in`);
-  const scratch = mkdtempSync(join(tmpdir(), "mm-sign-in-"));
-  let restored: string | undefined;
-  try {
-    // RN's login (login-screen.tsx): stored progress first; without it, the Craft backup, restored.
-    const login = loginProgress(
-      {
-        // A run's fixture is the progress the device will hold (--progress); without the user's
-        // progress in it, the device's own.
-        stored: () => {
-          const seeded = options.progress ? fixtureProgress(JSON.parse(readFileSync(options.progress, "utf8")), userId) : null;
-          return seeded !== null ? seeded : deviceProgress(id, userId, scratch);
-        },
-        backup: () => progressBackup(auth.jwt),
+  // RN's login (login-screen.tsx): stored progress first; without it, the Craft backup, restored.
+  const login = loginProgress(
+    {
+      // A run's fixture is the progress the device will hold (--progress); without the user's
+      // progress in it, the device's own.
+      stored: () => {
+        const seeded = options.progress ? fixtureProgress(JSON.parse(readFileSync(options.progress, "utf8")), userId) : null;
+        return seeded !== null ? seeded : deviceProgress(id, userId);
       },
-      options.backup === "empty",
-    );
-    restored = login.restored;
-    const guides = login.guides;
-    const fixture = join(scratch, "session.json");
-    writeFileSync(fixture, JSON.stringify(sessionFixture(auth, guides, restored, installedVersion(id))), { mode: 0o600 });
-    const seed = withScratchTmp(process.env, (env) =>
-      run(join(ROOT, RN, "bin/seed-legacy-fixture"), [fixture, "--device", `${platformOf(id)}:${toolId(id)}`, "--merge"], { env, timeoutMinutes: 3 }),
-    );
-    const secrets = [...accountSecrets(), auth.jwt, auth.refreshToken];
-    const log = rel(writeArtifact(join(ROOT, dir, "seed.log"), redact(`${seed.stdout}\n${seed.stderr}`, secrets)));
-    if (seed.status !== 0) throw new Stop("INFRA", { id: "seed-failed", message: "seeding the session failed", artifact: log });
-  } finally {
-    rmSync(scratch, { recursive: true, force: true });
+      backup: () => progressBackup(auth.jwt),
+    },
+    options.backup === "empty",
+  );
+  const restored = login.restored;
+  const guides = login.guides;
+  const secrets = [...accountSecrets(), auth.jwt, auth.refreshToken];
+  try {
+    seedDevice(sandboxFor(id), sessionFixture(auth, guides, restored, installedVersion(id)), { merge: true, control: {} });
+  } catch (error) {
+    throw new Stop("INFRA", { id: "seed-failed", message: `seeding the session failed: ${redact((error as Error).message, secrets)}` });
   }
   return result("app sign-in", "PASS", [], { device: id, user_id: userId, restored_backup: restored !== undefined }, { artifacts: dir });
 };

@@ -9,7 +9,8 @@
 import { json } from "../generators/lib.ts";
 import { TRACE_FILES } from "../parity/network.ts";
 import { PROBE_KEYS, probeSettings, probeTrace, readProbe } from "../parity/probe.ts";
-import { androidSandbox, iosSandbox } from "../storage/sandbox.ts";
+import { parseMocks, seedDevice } from "../parity/seed.ts";
+import { sandboxFor } from "../storage/sandbox.ts";
 import { appIdentity, iosProduct } from "../app.ts";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -17,7 +18,6 @@ import { join, resolve } from "node:path";
 import { accountSecrets, redact } from "./account.ts";
 import { appId, ROOT_TEST_IDS, adb, checkLock, deviceDir, platformOf, readInstalled, rel, simctl, toolId, writeInstalled } from "./device.ts";
 import { runMaestro } from "./flow.ts";
-import { withScratchTmp } from "./maestro.ts";
 import { parseKotlinCompile, parseSwiftCompile } from "./parse.ts";
 import { type Failure, type Result, Stop, UsageError, result } from "./result.ts";
 import { ROOT, type Run, config, parseArgs, platformArg, run, stamp, writeArtifact } from "./util.ts";
@@ -202,22 +202,18 @@ export const isInstalled = (platform: string, target: string) =>
 
 export type SeedOptions = { merge?: boolean; clock?: string; access?: string; backup?: string };
 
-/** Seeds shared/e2e/fixtures/<name>.json with RN's bin/seed-legacy-fixture; returns a failure or null. */
+/** Seeds shared/e2e/fixtures/<name>.json (parity/seed.ts); returns a failure or null. */
 export const seedFixture = (id: string, fixture: string, options: SeedOptions, dir: string): Failure | null => {
   const path = join(ROOT, "shared/e2e/fixtures", `${fixture}.json`);
   if (!/^[a-z0-9-]+$/.test(fixture) || !existsSync(path)) return { id: "seed-failed", message: `no fixture shared/e2e/fixtures/${fixture}.json` };
-  const args = [
-    path,
-    "--device",
-    `${platformOf(id)}:${toolId(id)}`,
-    ...(options.merge ? ["--merge"] : []),
-    ...(options.clock ? ["--clock", options.clock] : []),
-    ...(options.access ? ["--access", options.access] : []),
-    ...(options.backup ? ["--backup", options.backup] : []),
-  ];
-  const seed = withScratchTmp(process.env, (env) => run(join(ROOT, RN, "bin/seed-legacy-fixture"), args, { env, timeoutMinutes: 3 }));
-  const log = rel(writeArtifact(join(ROOT, dir, "seed.log"), redact(`${seed.stdout}\n${seed.stderr}`, accountSecrets())));
-  return seed.status === 0 ? null : { id: "seed-failed", message: `seeding ${fixture} failed: ${redact(tail(seed), accountSecrets())}`, artifact: log };
+  try {
+    const control = { clock: options.clock, mocks: parseMocks({ access: options.access, backup: options.backup }) };
+    const seeded = seedDevice(sandboxFor(id), JSON.parse(readFileSync(path, "utf8")), { merge: options.merge ?? false, control });
+    writeArtifact(join(ROOT, dir, "seed.json"), `${JSON.stringify({ fixture, ...seeded }, null, 2)}\n`);
+    return null;
+  } catch (error) {
+    return { id: "seed-failed", message: `seeding ${fixture} failed: ${redact((error as Error).message, accountSecrets())}` };
+  }
 };
 
 const seed = (args: string[]): Result => {
@@ -258,9 +254,7 @@ const probePull = (args: string[]): Result => {
   const app = appArg(options.app);
   checkLock(options.device);
   const dir = join(deviceDir(options.device), `${stamp()}-probe-${app}`);
-  const id = toolId(options.device);
-  const sandbox = platformOf(options.device) === "ios" ? iosSandbox(id) : androidSandbox(id);
-  const records = readProbe(sandbox, probeSettings()[app]);
+  const records = readProbe(sandboxFor(options.device), probeSettings()[app]);
   if (!records[PROBE_KEYS.state])
     throw new Stop("INFRA", { id: "probe-empty", message: `the ${app} app has no probe records: is it an E2E build, launched since seeding? (docs/parity-probe.md)` });
   // The probe records the app's state and network requests; tokens are redacted before anything reads them.

@@ -18,7 +18,7 @@
 // The app's clock starts at DEFAULT_CLOCK (or --clock) on every launch, so dates the app derives
 // from "today" (streaks, the Today flow, query date ranges) are the same in every run.
 // --access / --backup seed response mocks with the flow's fixture (manifest states with `access`,
-// or no server backup; see reference/rn/bin/seed-legacy-fixture). A flow's `# hold: Op, …` header
+// or no server backup; see docs/parity-probe.md, which the app reads). A flow's `# hold: Op, …` header
 // seeds a hold mock with them: the app never gets an answer to those operations, so a short-lived
 // state (a manifest state with `hold`) stays on screen for its screenshot (#42). A `# empty: Op, …`
 // header seeds an empty mock: those operations' top-level lists reach the app empty, so an empty
@@ -33,10 +33,10 @@
 // flows use it for both the RN capture and the native run, so the two start alike.
 // Every command prints one rn2native-result/1 object; exit 0 PASS, 1 FAIL, 2 INVALID, 3 INFRA, 64 usage.
 //
-// Flows still run through the RN repo's bin/e2e, which seeds the flow's fixture and loads the test
-// account. The probe's records are read through probe.ts (docs/parity-probe.md). The app on
-// the device must be an E2E build (E2E=1). The native apps keep the same bundle ids and probe
-// storage, so the same runner captures them.
+// The runner seeds the fixture, the clock and the mocks itself (seed.ts), and reads the probe's
+// records through probe.ts (docs/parity-probe.md). Flows still run through the RN repo's bin/e2e,
+// which loads the test account. The app on the device must be an E2E build (E2E=1). The native
+// apps keep the same bundle ids, so the same runner captures them.
 
 import { type SpawnSyncOptionsWithStringEncoding, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -48,6 +48,7 @@ import { scrubDir } from "../cli/account.ts";
 import { classifyFailure, driverDiedIn, failedSteps, showsForeignSystemDialog, withScratchTmp } from "../cli/maestro.ts";
 import { adb } from "../cli/device.ts";
 import { json } from "../generators/lib.ts";
+import { type Control, parseMocks, seedDevice } from "./seed.ts";
 import { PROBE_KEYS, probeSettings, probeTrace, readProbe } from "./probe.ts";
 import { captureScreen } from "./screen.ts";
 import { androidSandbox, iosSandbox } from "../storage/sandbox.ts";
@@ -66,12 +67,10 @@ export const BASELINE_FIXTURE = "subscriber";
 const rnScript = (script: string, args: string[], options: SpawnSyncOptionsWithStringEncoding) =>
   withScratchTmp(process.env, (env) => spawnSync(join(RN, script), args, { ...options, env }));
 /**
- * Where a flow's `# fixture: <name>` comes from. RN's bin/e2e seeds only its own
- * (reference/rn/.maestro/fixtures); a fixture added since (shared/e2e/fixtures/, port-tests) is
- * found in the checkout holding the flow (a feature worktree), else in this one, and seeded here.
+ * Where a flow's `# fixture: <name>` comes from: shared/e2e/fixtures/<name>.json in the checkout
+ * holding the flow (a feature worktree may add one), else in this one.
  */
-export const fixtureSource = (name: string, flowPath: string, rn: string, root: string): { kind: "rn" } | { kind: "own"; path: string } | { kind: "missing" } => {
-  if (existsSync(join(rn, ".maestro/fixtures", `${name}.json`))) return { kind: "rn" };
+export const fixtureSource = (name: string, flowPath: string, root: string): { kind: "own"; path: string } | { kind: "missing" } => {
   for (let dir = dirname(resolve(flowPath)); dir !== dirname(dir); dir = dirname(dir)) {
     const candidate = join(dir, "shared/e2e/fixtures", `${name}.json`);
     if (existsSync(candidate)) return { kind: "own", path: candidate };
@@ -192,9 +191,17 @@ export const signInArgs = (deviceId: string, mocks: string[], fixture?: string):
 /** The file of the fixture a run seeds first (the flow's `# fixture:`, else BASELINE_FIXTURE), or undefined. */
 export const runFixture = (flowText: string, flowPath: string): string | undefined => {
   const name = flowText.match(/^#\s*fixture:\s*([a-z0-9-]+)\s*$/m)?.[1] ?? BASELINE_FIXTURE;
-  const source = fixtureSource(name, flowPath, RN, ROOT);
-  if (source.kind === "own") return source.path;
-  return source.kind === "rn" ? join(RN, ".maestro/fixtures", `${name}.json`) : undefined;
+  const source = fixtureSource(name, flowPath, ROOT);
+  return source.kind === "own" ? source.path : undefined;
+};
+
+/** The seed's control keys (probe.ts) from the run's mock arguments and the flow's own headers. */
+export const runControl = (mocks: string[], hold: string[], empty: string[], fail: string[]): Control => {
+  const value = (name: string) => {
+    const at = mocks.indexOf(name);
+    return at >= 0 ? mocks[at + 1] : undefined;
+  };
+  return { clock: value("--clock"), mocks: parseMocks({ access: value("--access"), backup: value("--backup"), hold, empty, fail }) };
 };
 
 /** `rn2native app sign-in` on the device; null when it passed, else why not. */
@@ -259,29 +266,24 @@ const runFlow = (
     for (const segment of segments) {
       const name = `${String(segment.index + 1).padStart(2, "0")}-${segment.checkpoint}`;
       const segmentPath = join(work, `${flow}-${name}.yaml`);
-      // A fixture RN doesn't have is seeded here, with the segment's mocks, by RN's own seeder;
-      // bin/e2e then runs the segment without the header (and without mocks: they need a fixture).
+      // The first segment seeds the run's fixture, with the clock and mocks; bin/e2e then runs
+      // each segment without the header.
       const named = segment.index === 0 ? segment.yaml.match(/^#\s*fixture:\s*([a-z0-9-]+)\s*$/m)?.[1] : undefined;
-      const source = named ? fixtureSource(named, flowPath, RN, ROOT) : null;
-      writeFileSync(segmentPath, source?.kind === "own" ? segment.yaml.replace(/^#\s*fixture:.*\n/m, "") : segment.yaml);
-
-      // Mocks go with the seeding, which only the first segment does.
-      const seedArgs =
-        segment.index === 0
-          ? [
-              ...mocks,
-              ...(holds.length ? ["--hold", holds.join(",")] : []),
-              ...(empties.length ? ["--empty", empties.join(",")] : []),
-              ...(fails.length ? ["--fail", fails.join(",")] : []),
-            ]
-          : [];
-      if (source?.kind === "own") {
-        const seed = rnScript("bin/seed-legacy-fixture", [source.path, "--device", `${device.platform}:${device.id}`, "--merge", ...seedArgs], { encoding: "utf8" });
-        writeFileSync(join(out, `${name}-seed.log`), `${seed.stdout ?? ""}${seed.stderr ?? ""}`);
-        if (seed.status !== 0) return { status: "INFRA", failures: [{ id: "seed-failed", message: `${flow}: seeding ${named} failed; see ${join(out, `${name}-seed.log`)}` }], checkpoints };
+      writeFileSync(segmentPath, segment.yaml.replace(/^#\s*fixture:.*\n/m, ""));
+      if (named) {
+        const source = fixtureSource(named, flowPath, ROOT);
+        if (source.kind === "missing") return { status: "INVALID", failures: [{ id: "fixture-missing", message: `${flow}: no fixture shared/e2e/fixtures/${named}.json` }], checkpoints };
+        try {
+          const seeded = seedDevice(device.platform === "ios" ? iosSandbox(device.id) : androidSandbox(device.id), JSON.parse(readFileSync(source.path, "utf8")), {
+            merge: true,
+            control: runControl(mocks, holds, empties, fails),
+          });
+          writeFileSync(join(out, `${name}-seed.json`), `${JSON.stringify({ fixture: named, ...seeded }, null, 2)}\n`);
+        } catch (error) {
+          return { status: "INFRA", failures: [{ id: "seed-failed", message: `${flow}: seeding ${named} failed: ${(error as Error).message}` }], checkpoints };
+        }
       }
-      const e2eArgs = source?.kind === "own" ? [] : seedArgs;
-      const e2e = rnScript("bin/e2e", ["--device", device.id, ...e2eArgs, segmentPath], {
+      const e2e = rnScript("bin/e2e", ["--device", device.id, segmentPath], {
         encoding: "utf8",
         timeout: SEGMENT_TIMEOUT_MS,
         killSignal: "SIGINT",
