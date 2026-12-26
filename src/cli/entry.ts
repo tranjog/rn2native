@@ -9,9 +9,8 @@ import { dirname, join, resolve } from "node:path";
 import { parseAllDocuments } from "yaml";
 
 import { type Manifest, liveStates, loadManifest } from "./manifest.ts";
+import { launchScreen, screenOfRootId, screenTestIdPattern } from "../launch.ts";
 
-/** The screen each session's launch opens on, for a state without an `entry`. */
-export const LAUNCH_SCREEN: Record<string, string> = { "signed-out": "Initialise", "signed-in": "TodayIndex" };
 
 /**
  * Test ids a flow (and the subflows it runs, in place) waits for, taps or finds, in order. Not
@@ -45,8 +44,16 @@ export const flowTestIds = (path: string, env: Record<string, string> = {}, stac
   return ids;
 };
 
-/** The screen a test id belongs to: its prefix (`Login_Screen` → Login). */
-const screenOf = (id: string) => id.split("_")[0];
+/**
+ * The screen a test id belongs to: a root id's by the project's pattern (`screen_test_id`), else
+ * the known screen the id starts with (`Login_Button` → Login), else null.
+ */
+export const screenOf = (id: string, screens: string[], pattern = screenTestIdPattern()): string | null => {
+  const root = screenOfRootId(id, pattern);
+  if (root) return root;
+  const lower = id.toLowerCase();
+  return [...screens].sort((a, b) => b.length - a.length).find((screen) => lower.startsWith(screen.toLowerCase()) && !/[a-z0-9]/.test(id[screen.length] ?? "_")) ?? null;
+};
 
 /** Whether a flow's screen, which may be a template (`AssessmentGrading${GRADE}`), can be `screen`. */
 export const canBe = (flowScreen: string, screen: string): boolean =>
@@ -68,10 +75,11 @@ export const entryBlockers = (root: string, manifest: Manifest, featureId: strin
   for (const state of liveStates(manifest, feature)) {
     const via = state.entry ?? `the ${state.session} launch`;
     // An entry flow goes on past the state: its path is what it crosses before the feature's own screens.
-    const ids = state.entry ? flowTestIds(join(root, state.entry)).map(screenOf) : [];
+    const known = manifest.features.flatMap((f) => f.screens ?? []);
+    const ids = state.entry ? flowTestIds(join(root, state.entry)).map((id) => screenOf(id, known)).filter((s): s is string => s !== null) : [];
     const own = manifest.features.find((f) => f.feature === featureId)?.screens ?? [];
     const reached = ids.findIndex((s) => own.some((screen) => canBe(s, screen)));
-    const screens = state.entry ? ids.slice(0, reached < 0 ? ids.length : reached) : [LAUNCH_SCREEN[state.session]].filter(Boolean);
+    const screens = state.entry ? ids.slice(0, reached < 0 ? ids.length : reached) : [launchScreen(state.session)].filter((s): s is string => Boolean(s));
     const features = [...new Set(screens.map((s) => owner.get(s)).filter((f): f is string => !!f && f !== featureId && !accepted(f)))].sort();
     if (features.length) blockers.push({ state: state.id, via, features });
   }

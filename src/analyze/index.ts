@@ -7,6 +7,7 @@ import { relative, resolve } from "node:path";
 import { detectStorage, type StorageSettings } from "../storage/index.ts";
 import { type IdentityFacts, detectIdentity } from "./identity.ts";
 import { type Library, inventory, roles } from "./libraries.ts";
+import { type NavigationFacts, detectNavigation } from "./navigation.ts";
 import { type ProjectFacts, detectProject } from "./project.ts";
 import { type Fact, type PackageJson, type Question, RnTree } from "./tree.ts";
 
@@ -16,6 +17,7 @@ export type Analysis = {
   rn_root: string;
   project: ProjectFacts | null;
   identity: IdentityFacts;
+  navigation: NavigationFacts | null;
   libraries: Library[];
   /** Dependencies with native code that rn2native's library table doesn't know. */
   unmapped: string[];
@@ -47,6 +49,7 @@ export const analyze = (rnPath: string, from = process.cwd()): Analysis => {
     rn_root: relative(from, app?.root ?? top.root) || ".",
     project,
     identity: {},
+    navigation: null,
     libraries: [],
     unmapped: [],
     stack: { navigation: [], state: [], data: [], auth: [], storage: { value: null, from: [], others: [] } },
@@ -66,12 +69,13 @@ export const analyze = (rnPath: string, from = process.cwd()): Analysis => {
   if (unmapped.length) notes.push(`native dependencies rn2native doesn't know: ${unmapped.join(", ")}. Each needs a native counterpart (add a row to defaults/rn-libraries.json, or decide per feature)`);
   if (project?.kind.value === "expo-managed") notes.push("an Expo managed app has no ios/ or android/: run `npx expo prebuild` in the RN checkout before building the RN reference");
   const navigation = roles(libraries, "navigation");
-  if (!navigation.length) notes.push("no navigation library found: the app's screens are found from its components alone");
+  const screens = detectNavigation(app, sourceDirs(app), navigation);
   const data = roles(libraries, "data");
 
   return {
     ...base,
     identity: identity.facts,
+    navigation: screens.facts,
     libraries,
     unmapped,
     stack: {
@@ -82,7 +86,7 @@ export const analyze = (rnPath: string, from = process.cwd()): Analysis => {
       storage: { value: storage, from: storage ? ["package.json", ...(storage.kind === "async-storage" ? ["android/gradle.properties"] : [])] : [], others: stores.filter((l) => !l.adapter).map((l) => l.package) },
     },
     notes,
-    questions: [...questions, ...identity.questions],
+    questions: [...questions, ...identity.questions, ...screens.questions],
   };
 };
 

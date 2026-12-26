@@ -16,7 +16,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { accountSecrets, redact } from "./account.ts";
-import { appId, ROOT_TEST_IDS, adb, checkLock, deviceDir, platformOf, readInstalled, rel, simctl, toolId, writeInstalled } from "./device.ts";
+import { LaunchUnset, rootTestIds } from "../launch.ts";
+import { appId, adb, checkLock, deviceDir, platformOf, readInstalled, rel, simctl, toolId, writeInstalled } from "./device.ts";
 import { runMaestro } from "./flow.ts";
 import { parseKotlinCompile, parseSwiftCompile } from "./parse.ts";
 import { type Failure, type Result, Stop, UsageError, result } from "./result.ts";
@@ -245,9 +246,9 @@ const seed = (args: string[]): Result => {
 
 // --- launch -------------------------------------------------------------------------------
 
-/** A flow that starts the app and waits for any root test ID (Maestro ids are regular expressions). */
-export const launchFlow = (appId: string, seconds = 120) =>
-  `appId: ${appId}\n---\n- launchApp:\n    stopApp: true\n- extendedWaitUntil:\n    visible:\n      id: "${ROOT_TEST_IDS.join("|")}"\n    timeout: ${seconds * 1000}\n`;
+/** A flow that starts the app and waits for any root test ID (Maestro ids are regular expressions, so each is escaped; YAML single quotes keep the backslashes). */
+export const launchFlow = (appId: string, rootIds: string[], seconds = 120) =>
+  `appId: ${appId}\n---\n- launchApp:\n    stopApp: true\n- extendedWaitUntil:\n    visible:\n      id: '${rootIds.map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|").replaceAll("'", "''")}'\n    timeout: ${seconds * 1000}\n`;
 
 const launch = (args: string[]): Result => {
   const { options } = parseArgs(args, ["device"]);
@@ -255,9 +256,16 @@ const launch = (args: string[]): Result => {
   checkLock(options.device);
   const dir = join(deviceDir(options.device), `${stamp()}-launch`);
   const flow = join(ROOT, dir, "launch.yaml");
-  writeArtifact(flow, launchFlow(appId(platformOf(options.device))));
+  let rootIds: string[];
+  try {
+    rootIds = rootTestIds();
+  } catch (error) {
+    if (error instanceof LaunchUnset) throw new Stop("BLOCKED", { id: "launch-unset", message: error.message });
+    throw error;
+  }
+  writeArtifact(flow, launchFlow(appId(platformOf(options.device)), rootIds));
   const outcome = runMaestro(options.device, flow, dir);
-  const failures = outcome.failures.map((f) => (f.id === "flow-failed" ? { ...f, id: "launch-failed", message: `no root test ID (${ROOT_TEST_IDS.join(", ")}) appeared: ${f.message}` } : f));
+  const failures = outcome.failures.map((f) => (f.id === "flow-failed" ? { ...f, id: "launch-failed", message: `no root test ID (${rootIds.join(", ")}) appeared: ${f.message}` } : f));
   return result("app launch", outcome.status, failures, { device: options.device, seconds: outcome.seconds }, { artifacts: dir });
 };
 

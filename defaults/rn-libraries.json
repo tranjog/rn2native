@@ -677,6 +677,251 @@
       "android": "Navigation Compose"
     },
     {
+      "package": "react-native-screens",
+      "category": "platform",
+      "role": "native-screens",
+      "ios": "UIKit/SwiftUI navigation (built in)",
+      "android": "Fragments/Compose navigation (built in)"
+    },
+    {
+      "package": "react-native-safe-area-context",
+      "category": "platform",
+      "role": "safe-area",
+      "ios": "safeAreaInset / safe area layout",
+      "android": "WindowInsets"
+    },
+    {
+      "package": "react-native-worklets",
+      "category": "animation",
+      "role": "worklets",
+      "ios": "SwiftUI animation",
+      "android": "Compose animation"
+    },
+    {
+      "package": "react-native-nitro-modules",
+      "category": "platform",
+      "role": "nitro",
+      "ios": "(runtime for other modules; none needed)",
+      "android": "(runtime for other modules; none needed)"
+    },
+    {
+      "package": "react-native-bootsplash",
+      "category": "platform",
+      "role": "splash",
+      "ios": "Launch screen storyboard",
+      "android": "SplashScreen API"
+    },
+    {
+      "package": "expo-splash-screen",
+      "category": "platform",
+      "role": "splash",
+      "ios": "Launch screen storyboard",
+      "android": "SplashScreen API"
+    },
+    {
+      "package": "@react-native-community/blur",
+      "category": "ui",
+      "role": "blur",
+      "ios": "Material / UIVisualEffectView",
+      "android": "Modifier.blur / RenderEffect"
+    },
+    {
+      "package": "expo-blur",
+      "category": "ui",
+      "role": "blur",
+      "ios": "Material / UIVisualEffectView",
+      "android": "Modifier.blur / RenderEffect"
+    },
+    {
+      "package": "react-native-inappbrowser-reborn",
+      "category": "web",
+      "role": "in-app-browser",
+      "ios": "SFSafariViewController",
+      "android": "Custom Tabs"
+    },
+    {
+      "package": "react-native-inappbrowser-nitro",
+      "category": "web",
+      "role": "in-app-browser",
+      "ios": "SFSafariViewController",
+      "android": "Custom Tabs"
+    },
+    {
+      "package": "expo-web-browser",
+      "category": "web",
+      "role": "in-app-browser",
+      "ios": "SFSafariViewController",
+      "android": "Custom Tabs"
+    },
+    {
+      "package": "react-native-orientation-locker",
+      "category": "device",
+      "role": "orientation",
+      "ios": "supportedInterfaceOrientations",
+      "android": "requestedOrientation"
+    },
+    {
+      "package": "react-native-orientation-director",
+      "category": "device",
+      "role": "orientation",
+      "ios": "supportedInterfaceOrientations",
+      "android": "requestedOrientation"
+    },
+    {
+      "package": "expo-screen-orientation",
+      "category": "device",
+      "role": "orientation",
+      "ios": "supportedInterfaceOrientations",
+      "android": "requestedOrientation"
+    },
+    {
+      "package": "react-native-linear-gradient",
+      "category": "ui",
+      "role": "gradient",
+      "ios": "LinearGradient",
+      "android": "Brush.linearGradient"
+    },
+    {
+      "package": "expo-linear-gradient",
+      "category": "ui",
+      "role": "gradient",
+      "ios": "LinearGradient",
+      "android": "Brush.linearGradient"
+    },
+    {
+      "package": "react-native-haptic-feedback",
+      "category": "device",
+      "role": "haptics",
+      "ios": "UIFeedbackGenerator / sensoryFeedback",
+      "android": "HapticFeedback / Vibrator"
+    },
+    {
+      "package": "expo-haptics",
+      "category": "device",
+      "role": "haptics",
+      "ios": "UIFeedbackGenerator / sensoryFeedback",
+      "android": "HapticFeedback / Vibrator"
+    },
+    {
+      "package": "react-native-fast-image",
+      "category": "ui",
+      "role": "image-cache",
+      "ios": "AsyncImage / Nuke / Kingfisher",
+      "android": "Coil"
+    },
+    {
+      "package": "expo-image",
+      "category": "ui",
+      "role": "image-cache",
+      "ios": "AsyncImage / Nuke / Kingfisher",
+      "android": "Coil"
+    },
+    {
+      "package": "@shopify/flash-list",
+      "category": "ui",
+      "role": "list",
+      "ios": "List / LazyVStack",
+      "android": "LazyColumn"
+    },
+    {
+      "package": "react-native-pager-view",
+      "category": "ui",
+      "role": "pager",
+      "ios": "TabView(.page)",
+      "android": "HorizontalPager"
+    },
+    {
+      "package": "@gorhom/bottom-sheet",
+      "category": "ui",
+      "role": "bottom-sheet",
+      "ios": "sheet + presentationDetents",
+      "android": "ModalBottomSheet"
+    },
+    {
+      "package": "react-native-modal",
+      "category": "ui",
+      "role": "modal",
+      "ios": "sheet / fullScreenCover",
+      "android": "Dialog"
+    },
+    {
+      "package": "react-native-toast-message",
+      "category": "ui",
+      "role": "toast",
+      "ios": "an overlay view",
+      "android": "Snackbar"
+    },
+    {
+      "package": "@react-native-community/datetimepicker",
+      "category": "ui",
+      "role": "date-picker",
+      "ios": "DatePicker",
+      "android": "DatePicker (Material 3)"
+    },
+    {
+      "package": "@react-native-community/slider",
+      "category": "ui",
+      "role": "slider",
+      "ios": "Slider",
+      "android": "Slider"
+    },
+    {
+      "package": "react-native-share",
+      "category": "device",
+      "role": "share",
+      "ios": "ShareLink",
+      "android": "Intent.ACTION_SEND"
+    },
+    {
+      "package": "@react-native-clipboard/clipboard",
+      "category": "device",
+      "role": "clipboard",
+      "ios": "UIPasteboard",
+      "android": "ClipboardManager"
+    },
+    {
+      "package": "react-native-permissions",
+      "category": "device",
+      "role": "permissions",
+      "ios": "each framework's authorization API",
+      "android": "Activity Result permissions"
+    },
+    {
+      "package": "react-native-config",
+      "category": "platform",
+      "role": "build-config",
+      "ios": "xcconfig + Info.plist",
+      "android": "BuildConfig fields"
+    },
+    {
+      "package": "react-native-code-push",
+      "category": "platform",
+      "role": "ota-updates",
+      "ios": "(none: native ships through the store)",
+      "android": "(none: native ships through the store)"
+    },
+    {
+      "package": "expo-updates",
+      "category": "platform",
+      "role": "ota-updates",
+      "ios": "(none: native ships through the store)",
+      "android": "(none: native ships through the store)"
+    },
+    {
+      "package": "reactotron-*",
+      "category": "dev-tool",
+      "role": "debugger",
+      "ios": "(development only)",
+      "android": "(development only)"
+    },
+    {
+      "package": "react-native-flipper",
+      "category": "dev-tool",
+      "role": "debugger",
+      "ios": "(development only)",
+      "android": "(development only)"
+    },
+    {
       "package": "expo-*",
       "category": "expo-module",
       "role": "expo-module"

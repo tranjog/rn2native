@@ -29,5 +29,16 @@
   "agent_timeout_minutes": 90,
   "agent_stall_minutes": 45,
   "build_timeout_minutes": 30,
-  "min_free_disk_gb": 20
+  "min_free_disk_gb": 20,
+  "launch": {
+    "signed-in": {
+      "screen": "TodayIndex",
+      "test_id": "TodayIndex_Screen"
+    },
+    "signed-out": {
+      "screen": "Initialise",
+      "test_id": "Initialise_Screen"
+    }
+  },
+  "screen_test_id": "^([A-Za-z]+)_Screen$"
 }
