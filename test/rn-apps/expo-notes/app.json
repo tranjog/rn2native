@@ -1,0 +1,1 @@
+{ "expo": { "name": "Notes", "slug": "notes", "version": "2.0.1", "ios": { "bundleIdentifier": "dev.example.notes" }, "android": { "package": "dev.example.notes" } } }

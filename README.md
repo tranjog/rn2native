@@ -23,6 +23,17 @@ Requires Node 24+. Device and build commands also need Xcode, the Android SDK an
 
 ## Use
 
+Start by pointing rn2native at the RN app. From the native project's directory (an empty git
+repository is fine):
+
+```sh
+rn2native init --rn ../my-rn-app
+```
+
+It reads the app's source and works out its ids, project kind, libraries and stack, then writes
+`.rn2native/config.json` and `.rn2native/analysis.json`. Whatever it can't settle from the source,
+it asks ([docs/init.md](docs/init.md)).
+
 Run `rn2native` from anywhere inside the native project. The project is the nearest directory with
 a `.rn2native/` folder, up to the git top level (else the top level itself), so a feature worktree
 is its own project.
