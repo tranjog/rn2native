@@ -38,7 +38,7 @@ import { HANDOFF_ENV } from "./handoff.ts";
 import { withRepoLock } from "./repolock.ts";
 import { type Failure, type Result, Stop, UsageError, result } from "./result.ts";
 import { parseArgs, platformArg, recordProgress, run, stamp, writeArtifact } from "./util.ts";
-import { recordRun } from "./gate.ts";
+import { failureKey, recordRun } from "./gate.ts";
 import { type ReviewState, reviewHash, reviewRound, reviewTests } from "./testreview.ts";
 import { featureRoot, resolveFeature } from "./worktree.ts";
 import { startsSignedOut } from "./flow.ts";
@@ -391,7 +391,7 @@ export const testsCheck = (args: string[]): Result => {
     if (checked.failure) failures.push(checked.failure);
   }
   const passed = !failures.length;
-  const noProgress = recordProgress(`tests-${scope.feature}-${scope.checkpoint}-${scope.platform}`, failures.length, passed, failures.map((f) => f.id));
+  const noProgress = recordProgress(`tests-${scope.feature}-${scope.checkpoint}-${scope.platform}`, failures.length, passed, failures.map((f) => failureKey("tests", f)));
   writeState(scope, { ...state, ...(passed ? { checked: hashes(scope, flowLocked) } : {}), ...(review ? { review } : {}) });
   return result(
     "tests check",

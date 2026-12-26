@@ -14,6 +14,7 @@ import { HANDOFF_ENV } from "./handoff.ts";
 import { main, usageFor } from "./main.ts";
 import { parseJUnitXml, parseKotlinCompile, parseSwiftCompile, parseSwiftTesting, parseXCTest } from "./parse.ts";
 import { MAX_FAILURES, Stop, UsageError, result } from "./result.ts";
+import { failureKey } from "./gate.ts";
 import { newFailure, noProgress, parseArgs } from "./util.ts";
 
 const agents: AgentsConfig = {
@@ -303,4 +304,13 @@ test("a value the owner lists as public (a demo login in the RN app's open sourc
   const config = join(mkdtempSync(join(tmpdir(), "rn2native-public-")), "config.json");
   writeFileSync(config, JSON.stringify({ redaction: { public_values: ["demoPass123", "abc", 5] } }));
   assert.deepEqual(publicValues(config), ["demoPass123"]);
+});
+
+test("a different test failing is a new failure, not the same one again", () => {
+  const heading = failureKey("behavior", { id: "test-failed", message: "m", test: "headingLinesAre44Apart", file: "a.swift" } as never);
+  const exciting = failureKey("behavior", { id: "test-failed", message: "m", test: "excitingLineSits16BelowTheHeading", file: "a.swift" } as never);
+  assert.notEqual(heading, exciting);
+  assert.equal(heading, failureKey("behavior", { id: "test-failed", message: "other words", test: "headingLinesAre44Apart", file: "a.swift" } as never));
+  assert.equal(newFailure([{ total: 1, ids: [heading] }, { total: 1, ids: [heading] }, { total: 1, ids: [exciting] }]), true);
+  assert.notEqual(failureKey("lint", { id: "lint", message: "m", rule: "R1", file: "a.kt" } as never), failureKey("lint", { id: "lint", message: "m", rule: "R1", file: "b.kt" } as never));
 });
