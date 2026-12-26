@@ -50,7 +50,7 @@ test("a feature name without its area resolves to the one feature that has it", 
     reference: "x",
     flows: [],
     retired: [],
-    features: ["protocol.day", "protocol.day-celebration", "mobility.manual-day-celebration", "menu.index", "assess.index"].map(feature),
+    features: ["protocol.day", "protocol.day-celebration", "orders.order-celebration", "menu.index", "assess.index"].map(feature),
   };
   assert.equal(featureName(manifest, "day-celebration"), "protocol.day-celebration", "one <area>.day-celebration");
   assert.equal(featureName(manifest, "protocol.day-celebration"), "protocol.day-celebration", "a full name is kept");
