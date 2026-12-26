@@ -400,3 +400,15 @@ test("init proposes rn_sources from the content it found", () => {
   assert.deepEqual(Object.keys(sources).sort(), ["assets", "config", "source_dirs", "strings", "theme"]);
   assert.equal(sources.theme.colors, "theme.colors");
 });
+
+test("a session status compared with a string names the session", async () => {
+  const { conditionSession, parseSource } = await import("./navigation.ts");
+  const read = (source: string) => {
+    const ast = parseSource(`x = ${source};`, "a.ts") as any;
+    return conditionSession(ast.program.body[0].expression.right, `x = ${source};`);
+  };
+  assert.equal(read("status === 'signOut'"), "signed-out");
+  assert.equal(read("status !== 'signOut'"), "signed-in");
+  assert.equal(read("authState === 'authenticated'"), "signed-in");
+  assert.equal(read("theme === 'dark'"), null);
+});

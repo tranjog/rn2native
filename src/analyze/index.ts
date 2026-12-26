@@ -7,7 +7,7 @@ import { relative, resolve } from "node:path";
 import { detectStorage, type StorageSettings } from "../storage/index.ts";
 import { type IdentityFacts, detectIdentity } from "./identity.ts";
 import { type Library, inventory, roles } from "./libraries.ts";
-import { type ContentFacts, detectContent } from "./content.ts";
+import { type ContentFacts, detectContent, ownProject } from "./content.ts";
 import { type NavigationFacts, detectNavigation } from "./navigation.ts";
 import { appSources, constants } from "./ast.ts";
 import { type StackFacts, detectStack } from "./stack.ts";
@@ -42,10 +42,10 @@ export type Analysis = {
 
 /** Source folders: top-level folders of the app holding JS or TS sources. */
 export const sourceDirs = (tree: RnTree): string[] => {
-  const skip = new Set(["ios", "android", "node_modules", "assets", "__tests__", "e2e", "scripts", "patches", "docs", "public", "web", "bin", "tools", "tooling", "fastlane", "coverage", "dist"]);
+  const skip = new Set(["ios", "android", "node_modules", "assets", "__tests__", "__mocks__", "test", "tests", "e2e", "detox", "storybook", ".storybook", "scripts", "patches", "docs", "public", "web", "bin", "tools", "tooling", "fastlane", "coverage", "dist"]);
   return tree
     .list()
-    .filter((name) => !name.startsWith(".") && !skip.has(name) && tree.files(name, (path) => /\.[jt]sx?$/.test(path) && !/\.(test|spec)\./.test(path), 1).length > 0);
+    .filter((name) => !name.startsWith(".") && !skip.has(name) && !ownProject(tree, name) && tree.files(name, (path) => /\.[jt]sx?$/.test(path) && !/\.(test|spec)\./.test(path), 1).length > 0);
 };
 
 export const analyze = (rnPath: string, from = process.cwd()): Analysis => {
@@ -90,6 +90,7 @@ export const analyze = (rnPath: string, from = process.cwd()): Analysis => {
   const secure = code.session_keys.filter((k) => k.store === "secure");
   if (secure.length) notes.push(`session values in secure storage (${secure.map((k) => k.key).join(", ")}) can't be read or seeded: fixtures start signed out unless the app also keeps the session in its key-value store`);
   const data = roles(libraries, "data");
+  if (screens.facts?.main_root) notes.push(`several root navigators: the launch screens come from the largest, ${screens.facts.main_root}. Check launch`);
   const testIds = new Set((screens.facts?.routes ?? []).map((route) => route.test_id).filter((id): id is string => Boolean(id)));
   const content = detectContent(app, dirs, files, allDependencies(pkg), testIds);
   if (!content.theme) notes.push("no theme found (an object of colors): set rn_sources.theme by hand, or the design tokens stay empty");

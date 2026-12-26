@@ -30,7 +30,14 @@ export const findAppRoot = (tree: RnTree): { root: string | null; candidates: st
     const clean = glob.replace(/\/\*\*?$/, "");
     return glob.endsWith("*") ? tree.list(clean).map((name) => join(clean, name)) : [clean];
   });
-  const candidates = dirs.filter((dir) => isApp(tree.json<PackageJson>(dir, "package.json")));
+  let candidates = dirs.filter((dir) => isApp(tree.json<PackageJson>(dir, "package.json")));
+  // No workspaces naming it: an app in a folder of its own, one or two levels down (boilerplate/, apps/mobile/).
+  if (!candidates.length) {
+    const skip = new Set(["node_modules", "ios", "android", "docs", "test", "tests", "e2e", "scripts", "bin", "build", "dist"]);
+    const level = (parent: string) => (parent ? tree.list(parent) : tree.list()).filter((name) => !name.startsWith(".") && !skip.has(name)).map((name) => (parent ? join(parent, name) : name));
+    const first = level("");
+    candidates = [...first, ...first.flatMap(level)].filter((dir) => isApp(tree.json<PackageJson>(dir, "package.json")));
+  }
   return { root: candidates.length === 1 ? candidates[0] : null, candidates };
 };
 

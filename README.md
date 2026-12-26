@@ -6,10 +6,9 @@ Ports a React Native app to native SwiftUI (iOS) and Jetpack Compose (Android) w
 feature by feature and checkpoint by checkpoint. Every checkpoint is gated on parity with the
 running RN app: locked tests, Maestro journeys compared against RN captures, visual and review gates.
 
-> **Status: extracted, not yet generic.** This is the tooling that ported one production app,
-> lifted out of that app's repository so it runs from outside the project. It still assumes that
-> app's conventions in places (package names, the GraphQL/Apollo generators, the RN reference
-> export). Making it work for any RN app, with any agent harness, is the next phase.
+> **Status:** `rn2native init` reads React Native apps of many shapes (see
+> [Tried on open-source apps](#tried-on-open-source-apps)). Full ports, through every checkpoint,
+> have been run on one production app so far.
 
 ## Install
 
@@ -46,6 +45,26 @@ rn2native status <feature>          # where a feature stands and the next step
 rn2native run <feature>             # plan, test, port and gate a feature with agents
 rn2native gen | lint | manifest     # helpers: code generation, lint, the parity manifest
 ```
+
+## Tried on open-source apps
+
+`rn2native init --rn <app>` was run on six open-source apps of different shapes, on a shallow clone of each,
+without installing or running anything from them. The table shows what init found on its own; "asks" lists
+the questions it left for the project to answer. These are init's analysis results, not finished native ports.
+
+| App (commit) | Shape | Identity found | Navigation and launch screens | Stack found | Asks | Time |
+|---|---|---|---|---|---|---|
+| [Ignite](https://github.com/infinitered/ignite) boilerplate (`9433d3e`) | Expo, app in a subfolder | HelloWorld, `com.helloworld` | React Navigation, 7 routes; signed in `Welcome`, signed out `Login`, both with test IDs | MMKV; theme colors and spacing; i18next | nothing | 0.6 s |
+| [Obytes starter](https://github.com/obytes/react-native-template-obytes) (`fd9b358`) | Expo, `app.config.ts` with per-environment ids | ObytesApp, `com.obytes` (the production entry) | Expo Router, 8 routes; signed in `(app)/index`, signed out `login` (a `<Redirect>`) | Zustand, TanStack Query, axios, MMKV; CommonJS colors | both launch test IDs (the screens have none) | 0.4 s |
+| [Bluesky](https://github.com/bluesky-social/social-app) (`946700f`) | Expo, web and native roots | Bluesky, `xyz.blueskyweb.app` | React Navigation, 26 routes, the native root of several; signed in `Home`, signed out `LoggedOut` (a gate in the navigator) | TanStack Query, fetch, MMKV; Lingui catalogs | the signed-in test ID (Home switches implementations) | 7 s |
+| [Mattermost](https://github.com/mattermost/mattermost-mobile) (`0c1c7f3`) | Expo prebuild, routes in `ExpoRoot`'s `require.context` | Mattermost, `com.mattermost.rnbeta` | Expo Router, 127 routes; signed in `(authenticated)/(home)/index`, signed out `(unauthenticated)/server` (`server.screen`) | fetch; react-intl, 64 locale files | the signed-in test ID; the theme (kept outside a theme folder) | 5 s |
+| [New Expensify](https://github.com/Expensify/App) (`63393cd`) | Expo prebuild, Xcode `ReleaseProduction` configurations | New Expensify, `com.chat.expensify.chat` / `com.expensify.chat` | React Navigation, 163 routes, one root per session; signed out shows `SignInPageWrapper` | REST sign-in `POST /login`; theme colors, fonts and spacing | the signed-in test ID | 30 s |
+| [Happier](https://github.com/happier-dev/happier) (`127a5ce`) | Expo in a monorepo, ids from helper functions, routes under `sources/app` | Happier, `dev.happier.app` | Expo Router, 178 routes; signed in `(app)/index`, signed out `NotAuthenticated` (a gate in the index route) | Zustand, MMKV; REST sign-in `POST /v1/auth/mtls` with its session keys | the signed-in test ID | 18 s |
+
+Each question is the kind a person answers once in `.rn2native/config.json`: most are launch test IDs, where
+the screen renders no `testID` to wait on. Runs that found something wrong (a development bundle id, a test
+helper taken for the app's sign-in, a web-only navigator) became fixes in the analysis, each covered by a test
+in `src/analyze/generic.test.ts`.
 
 ## Project configuration (`.rn2native/`)
 
