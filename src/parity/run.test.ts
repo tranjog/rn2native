@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { parseAllDocuments } from "yaml";
 
-import { compareRuns, fixtureSource, isInfraFailure, runFixture, signInArgs, staleReference, traceWindow, withFlowMocks } from "./run.ts";
+import { compareRuns, fixtureSource, isInfraFailure, runControl, runFixture, signInArgs, staleReference, traceWindow, withFlowMocks } from "./run.ts";
 import { FIXTURE } from "../testing.ts";
 import { arrivalScreen, flowBackup, flowEmpties, flowFails, flowHolds, segmentFlow } from "./segment.ts";
 
@@ -161,20 +161,28 @@ test("a reference/rn checkout behind the pinned commit is stale; the pinned one 
   assert.equal(staleReference(root), null);
 });
 
-test("a flow's fixture comes from RN when RN has it, else from the flow's own checkout", () => {
+test("a flow's fixture comes from the flow's own checkout, else the main one", () => {
   const dir = mkdtempSync(join(tmpdir(), "parity-fixtures-"));
-  const rn = join(dir, "main/reference/rn");
-  mkdirSync(join(rn, ".maestro/fixtures"), { recursive: true });
-  writeFileSync(join(rn, ".maestro/fixtures/subscriber.json"), "{}");
+  const root = join(dir, "main");
+  mkdirSync(join(root, "shared/e2e/fixtures"), { recursive: true });
+  writeFileSync(join(root, "shared/e2e/fixtures/subscriber.json"), "{}");
   const worktree = join(dir, "main/.worktrees/a.b");
   mkdirSync(join(worktree, "shared/e2e/fixtures"), { recursive: true });
   mkdirSync(join(worktree, "shared/e2e/checkpoints/a.b"), { recursive: true });
   writeFileSync(join(worktree, "shared/e2e/fixtures/no-progress.json"), "{}");
   const flow = join(worktree, "shared/e2e/checkpoints/a.b/c.yaml");
-  const root = join(dir, "main");
-  assert.deepEqual(fixtureSource("subscriber", flow, rn, root), { kind: "rn" });
-  assert.deepEqual(fixtureSource("no-progress", flow, rn, root), { kind: "own", path: join(worktree, "shared/e2e/fixtures/no-progress.json") });
-  assert.deepEqual(fixtureSource("nowhere", flow, rn, root), { kind: "missing" });
+  assert.deepEqual(fixtureSource("subscriber", flow, root), { kind: "own", path: join(root, "shared/e2e/fixtures/subscriber.json") });
+  assert.deepEqual(fixtureSource("no-progress", flow, root), { kind: "own", path: join(worktree, "shared/e2e/fixtures/no-progress.json") });
+  assert.deepEqual(fixtureSource("nowhere", flow, root), { kind: "missing" });
+});
+
+test("the seed's control comes from the run's mocks and the flow's headers", () => {
+  assert.deepEqual(runControl(["--clock", "2026-11-07T08:00:00Z", "--access", "premium", "--backup", "empty"], ["Flow"], [], ["Login"]), {
+    clock: "2026-11-07T08:00:00Z",
+    mocks: { access: "premium", backup: "empty", hold: ["Flow"], fail: ["Login"] },
+  });
+  assert.deepEqual(runControl(["--clock", "x"], [], [], []), { clock: "x", mocks: undefined });
+  assert.throws(() => runControl(["--backup", "full"], [], [], []), /--backup takes "empty"/);
 });
 
 test("a flow's `# backup: empty` joins the run's mocks unless the run sets a backup", () => {
@@ -188,7 +196,7 @@ test("a flow's `# backup: empty` joins the run's mocks unless the run sets a bac
 test("the sign-in finds the progress of the fixture the run seeds", () => {
   assert.deepEqual(signInArgs("emulator-5554", [], "/f/subscriber.json"), ["app", "sign-in", "--device", "emulator-5554", "--progress", "/f/subscriber.json"]);
   const flow = join(process.cwd(), "shared/e2e/flows/app-launch.yaml");
-  // No `# fixture:` line: the baseline fixture, from RN's fixtures (or ours, without the submodule).
-  assert.match(runFixture("appId: x\n---\n- launchApp\n", flow) ?? "", /(\.maestro|shared\/e2e)\/fixtures\/subscriber\.json$/);
+  // No `# fixture:` line: the baseline fixture.
+  assert.match(runFixture("appId: x\n---\n- launchApp\n", flow) ?? "", /shared\/e2e\/fixtures\/subscriber\.json$/);
   assert.equal(runFixture("# fixture: no-such-fixture\n- launchApp\n", flow), undefined);
 });

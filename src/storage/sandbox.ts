@@ -5,8 +5,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { appId } from "../cli/device.ts";
-import { sdkTool } from "../cli/device.ts";
+import { appId, platformOf, sdkTool, toolId } from "../cli/device.ts";
 
 export type Sandbox = {
   platform: "ios" | "android";
@@ -69,3 +68,6 @@ export const androidSandbox = (serial: string, packageName = appId("android")): 
     },
   };
 };
+
+/** The app's sandbox on device `id` (a simulator UDID or an emulator serial, as rn2native names devices). */
+export const sandboxFor = (id: string): Sandbox => (platformOf(id) === "ios" ? iosSandbox(toolId(id)) : androidSandbox(toolId(id)));

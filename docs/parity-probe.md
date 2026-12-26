@@ -58,6 +58,27 @@ that finds no `state.json` at launch therefore knows it was just seeded.
 | `fail` | never sends the request, and answers it with an error |
 | `access`, `backup` | app-specific answers (an access level, or no backup on the server). The app decides what they mean |
 
+## Seeding
+
+Every parity run, and `rn2native app seed`, starts by seeding a fixture: `shared/e2e/fixtures/<name>.json`,
+either a storage dump (`rn2native storage dump`, `rn2native-storage/1`) or an older single-store MMKV
+fixture (`{ "format": "…-legacy-state/1", "mmkv": { … } }`). The runner stops the app, writes the
+fixture's keys over the device's (`--merge` keeps the device's other keys), and resets the probe in
+both apps' places, writing the run's clock and mocks.
+
+Fixtures are committed, so they hold placeholders where the session's secrets were. List those keys
+and their placeholders, and seeding keeps the device's own value for each. Sign the test account in
+first. With no value on the device, the key is left out, and the app starts signed out.
+
+```json
+"parity": {
+  "fixtures": { "keep_from_device": { "session_token": "<redacted-token>", "user_email": "test-user@example.com" } }
+}
+```
+
+Anything else only the app knows, such as clearing a cache that would hide the seeded data, goes in
+the `prepare-fixture` hook ([hooks.md](hooks.md)).
+
 ## An RN probe, sketched
 
 With MMKV:

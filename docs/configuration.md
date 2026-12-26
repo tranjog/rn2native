@@ -129,7 +129,9 @@ decodes `value` into its own types, and any correction to RN's data is the app's
 ## `parity`: the probe
 
 `parity.probe.rn` and `parity.probe.native` say where each app's E2E build keeps its probe
-records: a store of the RN storage, or files in the sandbox. See [parity-probe.md](parity-probe.md).
+records: a store of the RN storage, or files in the sandbox. `parity.fixtures.keep_from_device`
+maps the session keys a fixture holds placeholders for to those placeholders. See
+[parity-probe.md](parity-probe.md).
 
 ## Agents and gates
 
