@@ -8,6 +8,8 @@ import { detectStorage, type StorageSettings } from "../storage/index.ts";
 import { type IdentityFacts, detectIdentity } from "./identity.ts";
 import { type Library, inventory, roles } from "./libraries.ts";
 import { type NavigationFacts, detectNavigation } from "./navigation.ts";
+import { appSources, constants } from "./ast.ts";
+import { type StackFacts, detectStack } from "./stack.ts";
 import { type ProjectFacts, detectProject } from "./project.ts";
 import { type Fact, type PackageJson, type Question, RnTree } from "./tree.ts";
 
@@ -24,6 +26,8 @@ export type Analysis = {
   stack: {
     navigation: string[];
     state: string[];
+    /** What the code does with them: stores, clients, endpoints, operations, sign-in, session keys. */
+    code: StackFacts | null;
     data: string[];
     auth: string[];
     storage: Fact<StorageSettings | null> & { others: string[] };
@@ -52,7 +56,7 @@ export const analyze = (rnPath: string, from = process.cwd()): Analysis => {
     navigation: null,
     libraries: [],
     unmapped: [],
-    stack: { navigation: [], state: [], data: [], auth: [], storage: { value: null, from: [], others: [] } },
+    stack: { navigation: [], state: [], code: null, data: [], auth: [], storage: { value: null, from: [], others: [] } },
     notes: [],
     questions,
   };
@@ -69,7 +73,18 @@ export const analyze = (rnPath: string, from = process.cwd()): Analysis => {
   if (unmapped.length) notes.push(`native dependencies rn2native doesn't know: ${unmapped.join(", ")}. Each needs a native counterpart (add a row to defaults/rn-libraries.json, or decide per feature)`);
   if (project?.kind.value === "expo-managed") notes.push("an Expo managed app has no ios/ or android/: run `npx expo prebuild` in the RN checkout before building the RN reference");
   const navigation = roles(libraries, "navigation");
-  const screens = detectNavigation(app, sourceDirs(app), navigation);
+  const dirs = sourceDirs(app);
+  const files = appSources(app, dirs);
+  const known = constants(files);
+  const screens = detectNavigation(app, dirs, navigation, files, known);
+  const graphqlFiles = dirs.flatMap((dir) => app.files(dir, (path) => /\.(graphql|gql)$/.test(path))).map((path) => ({ path, text: app.read(path) ?? "" }));
+  const code = detectStack(files, known, graphqlFiles);
+  const signIn = code.sign_in;
+  if (signIn && !signIn.seedable)
+    notes.push(`the app signs in with ${signIn.kind} (${signIn.file}:${signIn.line}), which keeps its session in native storage rn2native can't write: flows sign in through the app's own sign-in screens, not \`rn2native app sign-in\``);
+  if (!signIn) notes.push("no sign-in call found (a GraphQL mutation or REST POST named like log in, or an auth SDK): write the sign-in hook by hand, or sign in through the app's screens in flows");
+  const secure = code.session_keys.filter((k) => k.store === "secure");
+  if (secure.length) notes.push(`session values in secure storage (${secure.map((k) => k.key).join(", ")}) can't be read or seeded: fixtures start signed out unless the app also keeps the session in its key-value store`);
   const data = roles(libraries, "data");
 
   return {
@@ -81,6 +96,7 @@ export const analyze = (rnPath: string, from = process.cwd()): Analysis => {
     stack: {
       navigation,
       state: roles(libraries, "state"),
+      code,
       data,
       auth: roles(libraries, "auth"),
       storage: { value: storage, from: storage ? ["package.json", ...(storage.kind === "async-storage" ? ["android/gradle.properties"] : [])] : [], others: stores.filter((l) => !l.adapter).map((l) => l.package) },

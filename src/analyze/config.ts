@@ -2,6 +2,7 @@
 // never changed; where the analysis found something else, it's reported.
 
 import { type Analysis, dataApi, sourceDirs } from "./index.ts";
+import { endpointName } from "./stack.ts";
 import { RnTree } from "./tree.ts";
 import { join } from "node:path";
 
@@ -46,6 +47,9 @@ export const proposedConfig = (analysis: Analysis, projectRoot: string): Json =>
       Object.entries(launch).map(([session, fact]) => [session, { screen: fact!.value.screen, ...(fact!.value.test_id ? { test_id: fact!.value.test_id } : {}) }]),
     );
   if (analysis.navigation?.screen_test_id) proposal.screen_test_id = analysis.navigation.screen_test_id.value;
+  // Session keys in the key-value store: fixtures hold placeholders, and seeding keeps the device's value.
+  const keys = (analysis.stack.code?.session_keys ?? []).filter((k) => k.store === "kv");
+  if (keys.length) proposal.parity = { fixtures: { keep_from_device: Object.fromEntries(keys.map((k) => [k.key, `<redacted-${k.key}>`])) } };
   const dirs = sourceDirs(new RnTree(join(projectRoot, analysis.rn_root)));
   if (dirs.length) proposal.rn_sources = { source_dirs: dirs };
   return proposal;
@@ -72,4 +76,18 @@ export const mergeConfig = (existing: Json, proposal: Json, path = ""): Merge =>
     } else if (JSON.stringify(current) !== JSON.stringify(value) && key !== "schema") differs.push({ key: at, configured: current, detected: value });
   }
   return { config, added, differs };
+};
+
+/** shared/api/endpoints.json for the REST endpoints the app calls, each named (docs/data-layer.md); null with none. */
+export const proposedEndpoints = (analysis: Analysis): { endpoints: Array<{ name: string; method: string; path: string }> } | null => {
+  const found = analysis.stack.code?.endpoints ?? [];
+  if (!found.length) return null;
+  const used = new Map<string, number>();
+  const endpoints = found.map(({ method, path }) => {
+    const base = endpointName(method, path);
+    const count = (used.get(base) ?? 0) + 1;
+    used.set(base, count);
+    return { name: count === 1 ? base : `${base}${count}`, method, path };
+  });
+  return { endpoints };
 };
