@@ -1,3 +1,5 @@
+<img src="assets/logo/rn2native-rounded.svg" alt="rn2native logo" width="112">
+
 # rn2native
 
 Ports a React Native app to native SwiftUI (iOS) and Jetpack Compose (Android) with AI agents,
