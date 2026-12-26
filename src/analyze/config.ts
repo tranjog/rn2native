@@ -57,6 +57,10 @@ export const proposedConfig = (analysis: Analysis, projectRoot: string): Json =>
   if (content?.theme) sources.theme = content.theme.value;
   if (content?.assets) sources.assets = content.assets.value;
   if (content?.strings_exclude) sources.strings = { exclude: content.strings_exclude.value };
+  // The i18n library's base locale module: English when there is one, else the first.
+  const modules = (content?.i18n?.value.files ?? []).filter((file) => /\.([jt]sx?|json)$/.test(file));
+  const base = modules.find((file) => /(^|\/)en([-_][A-Za-z]+)?(\/[a-z]+)?\.([jt]sx?|json)$/.test(file)) ?? modules[0];
+  if (base) sources.strings = { ...(sources.strings as object), locale: base };
   if (content?.config) sources.config = content.config.value;
   if (Object.keys(sources).length) proposal.rn_sources = sources;
   return proposal;

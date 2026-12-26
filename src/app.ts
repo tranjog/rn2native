@@ -137,3 +137,19 @@ export const usesGraphql = (data = dataSettings()) => data.api !== "rest";
 /** Paths rn2native generates from the data layer's own sources: Apollo's iOS output with GraphQL. */
 export const generatedDataPaths = (data = dataSettings()): RegExp[] =>
   data.graphql ? [new RegExp(`^${data.graphql.ios_output.replace(/\/+$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/`)] : [];
+
+export const RN_REFERENCE = "reference/rn";
+
+/**
+ * Where the RN app sits in the RN repository pinned at reference/rn: "rn_app_dir" in
+ * .rn2native/config.json, for an app in a subfolder (a monorepo, a starter kit). Default: the top.
+ */
+export const rnAppDir = (path = configFile("config.json")): string => {
+  const raw = existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as { rn_app_dir?: string }).rn_app_dir : undefined;
+  const dir = (raw ?? "").replace(/^\.(\/|$)/, "").replace(/\/+$/, "");
+  if (dir.startsWith("/") || dir.split("/").includes("..")) throw new AppUnset(`rn_app_dir "${raw}" must be a folder inside the RN repository`);
+  return dir;
+};
+
+/** The RN app's own folder, relative to the project: reference/rn, or reference/rn/<rn_app_dir>. */
+export const rnAppPath = (dir = rnAppDir()) => (dir ? `${RN_REFERENCE}/${dir}` : RN_REFERENCE);

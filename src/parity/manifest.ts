@@ -6,9 +6,9 @@
 //   rn2native manifest draft [<area> ...]   prints feature and flow entries for uncovered screens
 //                                         and flows, to curate into the manifest
 //
-// Inputs (all generated from the RN reference by rn2native sync-reference):
-//   shared/test-ids/test-ids.json  screens
-//   shared/e2e/FLOWS.md            journey table: flow → screens
+// Inputs:
+//   shared/test-ids/test-ids.json  screens (rn2native sync-reference)
+//   shared/e2e/FLOWS.md            journey table: flow → screens (the project's, once it has flows)
 //   shared/e2e/flows/*.yaml        `# fixture:` and `# guards:` headers
 //
 // The manifest is curated by hand. Fields copied from the inputs (a flow's `source`, `fixture`,
@@ -17,6 +17,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { parse, stringify } from "yaml";
 
+import { rnAppPath } from "../app.ts";
 import { ROOT } from "../home.ts";
 
 const MANIFEST = "docs/parity-manifest.yaml";
@@ -164,7 +165,7 @@ const loadScreens = (): Map<string, Screen> => {
   const overrides = (projectConfig().parity?.areas ?? {}) as Record<string, string>;
   for (const [name, { file }] of Object.entries(json.screens)) {
     const place = placeScreen(file, overrides);
-    screens.set(name, { name, file, area: place.area, dir: `reference/rn/${place.dir}`, id: `${place.area}.${place.name}` });
+    screens.set(name, { name, file, area: place.area, dir: `${rnAppPath()}/${place.dir}`, id: `${place.area}.${place.name}` });
   }
   return screens;
 };
@@ -184,14 +185,15 @@ const header = (text: string, key: string): string[] => {
 
 const loadFlows = (screens: Map<string, Screen>): Map<string, FlowInput> => {
   const table = new Map<string, { journey: string; screens: string[] }>();
-  for (const line of read("shared/e2e/FLOWS.md").split("\n")) {
+  // A project starts with no flows: both inputs are optional.
+  for (const line of (exists("shared/e2e/FLOWS.md") ? read("shared/e2e/FLOWS.md") : "").split("\n")) {
     const match = line.match(/^\| (.+?) \| \[`([a-z0-9-]+)`\]\(flows\/[a-z0-9-]+\.yaml\) \| (.+?) \|/);
     if (!match) continue;
     const named = match[3].match(/[A-Za-z]+/g) ?? [];
     table.set(match[2], { journey: match[1], screens: named.filter((name) => screens.has(name)) });
   }
   const flows = new Map<string, FlowInput>();
-  for (const file of readdirSync(join(ROOT, FLOWS_DIR)).filter((f) => f.endsWith(".yaml")).sort()) {
+  for (const file of (exists(FLOWS_DIR) ? readdirSync(join(ROOT, FLOWS_DIR)) : []).filter((f) => f.endsWith(".yaml")).sort()) {
     const id = basename(file, ".yaml");
     const text = read(join(FLOWS_DIR, file));
     flows.set(id, {

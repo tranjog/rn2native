@@ -20,7 +20,12 @@ import { configFile } from "../home.ts";
 export type RnSources = {
   /** The app's own code: strings are extracted from it, assets found in it. */
   source_dirs: string[];
-  strings: { exclude: string[] };
+  /**
+   * `exclude`: path prefixes left out of extraction. `locale`: an i18n library's base locale module
+   * (i18next, LinguiJS…: `export default { loginScreen: { logIn: "Log In" } }`): its entries are the
+   * copy, keyed by their path (loginScreen.logIn), and its folder is left out of extraction.
+   */
+  strings: { exclude: string[]; locale?: string };
   assets: {
     dirs: string[];
     /** Leading path parts dropped from an asset's key: `src/components/` makes `src/components/card/bg.png` `card_bg`. */
@@ -50,7 +55,7 @@ export const rnSources = (rn: string, path = configFile("config.json")): RnSourc
   const main = source_dirs[0] ?? "src";
   return {
     source_dirs,
-    strings: { exclude: raw.strings?.exclude ?? [`${main}/theme/`] },
+    strings: { exclude: raw.strings?.exclude ?? [`${main}/theme/`], ...(raw.strings?.locale ? { locale: raw.strings.locale } : {}) },
     assets: {
       dirs: raw.assets?.dirs ?? [...source_dirs, "assets"],
       strip_prefixes: raw.assets?.strip_prefixes ?? [...source_dirs.map((dir) => `${dir}/components/`), "assets/fonts/", "assets/images/", "assets/"],
@@ -64,4 +69,6 @@ export const rnSources = (rn: string, path = configFile("config.json")): RnSourc
 
 /** Whether `path` is left out of string extraction: an `exclude` entry is a path prefix. */
 export const excludedFromStrings = (path: string, sources: RnSources) =>
-  STRINGS_ALWAYS_EXCLUDED.some((pattern) => pattern.test(path)) || sources.strings.exclude.some((prefix) => path.startsWith(prefix));
+  STRINGS_ALWAYS_EXCLUDED.some((pattern) => pattern.test(path)) ||
+  sources.strings.exclude.some((prefix) => path.startsWith(prefix)) ||
+  (sources.strings.locale?.includes("/") === true && path.startsWith(sources.strings.locale.replace(/[^/]*$/, "")));

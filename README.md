@@ -33,7 +33,14 @@ rn2native init --rn ../my-rn-app
 
 It reads the app's source and works out its ids, project kind, libraries and stack, then writes
 `.rn2native/config.json` and `.rn2native/analysis.json`. Whatever it can't settle from the source,
-it asks ([docs/init.md](docs/init.md)).
+it asks ([docs/init.md](docs/init.md)). It also pins the app's current commit at `reference/rn`, the
+reference the port is compared against. Then check it out and generate `shared/` from it: the
+copy, design tokens, assets, config and test IDs both native apps use.
+
+```sh
+git submodule update --init reference/rn
+rn2native sync-reference
+```
 
 Run `rn2native` from anywhere inside the native project. The project is the nearest directory with
 a `.rn2native/` folder, up to the git top level (else the top level itself), so a feature worktree

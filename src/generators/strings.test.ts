@@ -44,3 +44,35 @@ test("a string literal keeps RN's line breaks, without the spaces around them (#
 test("JSX text joins its lines with spaces, as RN does", () => {
   assert.equal(normalize("Week\n        one"), "Week one");
 });
+
+test("i18n placeholders become the positional ones the native generators take", async () => {
+  const { positional } = await import("./strings.ts");
+  assert.deepEqual(positional("Hi {{name}}, {{ count }} new for {{name}}"), { value: "Hi {0}, {1} new for {0}", args: ["name", "count"] });
+  assert.deepEqual(positional("No placeholders"), { value: "No placeholders", args: [] });
+});
+
+test("a base locale's copy, from a module with spread-in parts or from JSON, keyed by its path", async () => {
+  const { localeStrings } = await import("./strings.ts");
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const rn = mkdtempSync(join(tmpdir(), "rn2native-locale-"));
+  mkdirSync(join(rn, "src/i18n"), { recursive: true });
+  writeFileSync(join(rn, "src/i18n/extra-en.ts"), `const extraEn = { cart: { total: "Total: {{amount}}" } }\nexport default extraEn\n`);
+  writeFileSync(join(rn, "src/i18n/en.ts"), `import extraEn from "./extra-en"\nconst en = { common: { ok: "OK" }, login: { title: "Log In" }, ...extraEn }\nexport default en\nexport type Translations = typeof en\n`);
+  writeFileSync(join(rn, "src/i18n/en.json"), JSON.stringify({ home: { greeting: "Hello {{name}}" } }));
+  assert.deepEqual(localeStrings(rn, "src/i18n/en.ts"), {
+    "common.ok": { kind: "i18n", sources: ["src/i18n/en.ts"], value: "OK" },
+    "login.title": { kind: "i18n", sources: ["src/i18n/en.ts"], value: "Log In" },
+    "cart.total": { kind: "i18n", sources: ["src/i18n/en.ts"], value: "Total: {0}", args: ["amount"] },
+  });
+  assert.deepEqual(localeStrings(rn, "src/i18n/en.json"), { "home.greeting": { kind: "i18n", sources: ["src/i18n/en.json"], value: "Hello {0}", args: ["name"] } });
+});
+
+test("a locale folder is left out of literal extraction; one at the top level excludes nothing else", async () => {
+  const { excludedFromStrings } = await import("./sources.ts");
+  const sources = (locale?: string) => ({ strings: { exclude: [], ...(locale ? { locale } : {}) } }) as never;
+  assert.equal(excludedFromStrings("app/i18n/fr.ts", sources("app/i18n/en.ts")), true);
+  assert.equal(excludedFromStrings("app/screens/Login.tsx", sources("app/i18n/en.ts")), false);
+  assert.equal(excludedFromStrings("app/screens/Login.tsx", sources("en.json")), false);
+});
