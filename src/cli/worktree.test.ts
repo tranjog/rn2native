@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { DEFAULT_AGENT_EXCLUDES, agentExcludes, agentExcludesFile } from "./worktree.ts";
+
 test("a worktree's reference export is made again when the pin moves", async () => {
   const { execFileSync } = await import("node:child_process");
   const { EXPORT_MARK, refreshReference } = await import("./worktree.ts");
@@ -56,4 +58,12 @@ test("a feature name without its area resolves to the one feature that has it", 
   assert.equal(featureName(manifest, "plan.day-celebration"), "plan.day-celebration", "a full name is kept");
   assert.equal(featureName(manifest, "index"), "index", "two areas have index: left for the command to refuse");
   assert.equal(featureName(manifest, "nothing"), "nothing", "no match: left as typed");
+});
+
+test("agents never receive env files or signing keys: the defaults, when the project lists no excludes", () => {
+  const root = mkdtempSync(join(tmpdir(), "rn2native-excludes-"));
+  assert.deepEqual(agentExcludes(root), DEFAULT_AGENT_EXCLUDES);
+  mkdirSync(join(root, ".rn2native"));
+  writeFileSync(join(root, ".rn2native/agent-excludes"), agentExcludesFile(["app/src/config/values.json"]));
+  assert.deepEqual(agentExcludes(root), [...DEFAULT_AGENT_EXCLUDES, "app/src/config/values.json"]);
 });
