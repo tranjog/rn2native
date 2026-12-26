@@ -4,8 +4,8 @@
 // to settle; BLOCKED with the questions only the owner can answer, after writing what it could.
 
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 
 import { analyze } from "../analyze/index.ts";
 import { mergeConfig, proposedConfig, proposedEndpoints } from "../analyze/config.ts";
@@ -23,7 +23,10 @@ export const init = (args: string[], root = ROOT): Result => {
   const analysis = analyze(options.rn, root);
   const configPath = join(root, CONFIG_DIR, "config.json");
   const existing = existsSync(configPath) ? JSON.parse(readFileSync(configPath, "utf8")) : {};
-  const merge = mergeConfig(existing, analysis.project ? proposedConfig(analysis, root) : {});
+  // An app below its repository's top (a monorepo, a starter kit): where it sits under reference/rn.
+  const top = git(resolve(options.rn), ["rev-parse", "--show-toplevel"]);
+  const appDir = top && analysis.project ? relative(realpathSync(top), realpathSync(resolve(root, analysis.rn_root))) : "";
+  const merge = mergeConfig(existing, analysis.project ? { ...proposedConfig(analysis, root), ...(appDir ? { rn_app_dir: appDir } : {}) } : {});
   if (!flags.has("dry-run")) {
     mkdirSync(join(root, CONFIG_DIR), { recursive: true });
     writeFileSync(join(root, CONFIG_DIR, "analysis.json"), `${JSON.stringify(analysis, null, 2)}\n`);

@@ -43,7 +43,7 @@ Each fact in `analysis.json` names the files it came from.
   - `name`, `ios.bundle_id` and `android.application_id` are the RN app's own: the native app ships as its update.
   - `ios.project` and `ios.scheme` name the native Xcode project after the app.
   - `android.namespace` is the application id, lower-cased.
-- `rn_checkout`, `rn_ios_scheme` and `rn_storage`.
+- `rn_checkout`, `rn_ios_scheme` and `rn_storage`, and `rn_app_dir` when the app is below its repository's top.
 - `data.api`: `graphql`, `rest` or `both`, from the data libraries.
 - `rn_sources.source_dirs`.
 - `launch`: `{ "signed-in": { screen, test_id }, "signed-out": { … } }`. `rn2native app launch` waits for these test IDs, the parity runner names the launch checkpoint after the signed-in screen, and a manifest state with no `entry` starts on its session's screen.
@@ -53,6 +53,7 @@ Each fact in `analysis.json` names the files it came from.
   - `theme`: the objects that hold mostly colors, font families and sizes, wherever they're defined (a theme object's `colors`, a `palette` module, an Expo template's `Colors`). Fonts and sizing next to the colors win.
   - `assets`: the folders holding images, fonts, sounds and videos, and the kind folders (`images/`, `fonts/`) and `components/` their keys leave out.
   - `strings.exclude`: the theme's folder, and modules most of whose strings are screens' test IDs.
+  - `strings.locale`: the i18n library's English locale module or JSON file (else the first), whose entries are the copy.
   - `config`: the one JSON file of settings the app imports, its keys split into `public` and `injected` by name (keys, secrets, tokens, DSNs are injected).
 - `screen_test_id`: the root test ID pattern, the screen name as its group. A flow that waits for a matching ID arrives on that screen, which is a checkpoint boundary.
 

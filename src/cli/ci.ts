@@ -13,7 +13,7 @@
 // Each run is recorded in <git-common-dir>/rn2native/ci/<commit>.json. `--update-pr` writes the checklist
 // into the open PR's body, between the rn2native-ci markers (.github/pull_request_template.md).
 
-import { appIdentity, usesGraphql } from "../app.ts";
+import { appIdentity, rnAppDir, rnAppPath, usesGraphql } from "../app.ts";
 import { ghRun } from "./gh.ts";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
@@ -170,13 +170,13 @@ const runCheck = (id: string, tier: Tier, root: string, worktree: () => string):
     case "generated":
       // shared/strings is generated from the RN source too (its corrections in
       // .rn2native/strings.overrides.json), so a hand edit there fails here.
-      if (!existsSync(join(root, "reference/rn/package.json"))) return { ok: false, reason: "reference/rn is empty: git submodule update --init", log: "" };
+      if (!existsSync(join(root, rnAppPath(rnAppDir(join(root, ".rn2native/config.json"))), "package.json"))) return { ok: false, reason: "reference/rn is empty: git submodule update --init", log: "" };
       return runSteps([
         { cmd: node, args: ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", join(TOOL, "src/generators/index.ts"), "--check", "strings"], cwd: root },
         { cmd: tool("gen"), args: ["--check", "swift", "kotlin"], cwd: root },
       ]);
     case "manifest":
-      if (!existsSync(join(root, "reference/rn/package.json"))) return { ok: false, reason: "reference/rn is empty: git submodule update --init", log: "" };
+      if (!existsSync(join(root, rnAppPath(rnAppDir(join(root, ".rn2native/config.json"))), "package.json"))) return { ok: false, reason: "reference/rn is empty: git submodule update --init", log: "" };
       return runSteps([{ cmd: tool("manifest"), args: ["check"], cwd: root }]);
     case "lint-swift":
     case "lint-kotlin": {

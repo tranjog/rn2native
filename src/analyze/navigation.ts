@@ -32,6 +32,8 @@ export type Route = {
   child: string | null;
   /** The first testID the screen's component renders. */
   test_id: string | null;
+  /** The file that defines the screen's component, when rn2native can follow it there. */
+  screen_file?: string | null;
 };
 
 export type Launch = { screen: string; test_id: string | null };
@@ -212,6 +214,10 @@ const resolveComponent = (file: SourceFile, component: string | null, tree: RnTr
   return elsewhere.length === 1 ? elsewhere[0] : null;
 };
 
+/** The file defining the route's component (the route's own file for a file-based route). */
+const screenFile = (file: SourceFile, component: string | null, tree: RnTree, files: Map<string, SourceFile>, defined: Definitions = new Map()): string | null =>
+  resolveComponent(file, component, tree, files, defined)?.file?.path ?? null;
+
 const rootTestId = (file: SourceFile, component: string | null, tree: RnTree, known: Map<string, string>, files: Map<string, SourceFile>, defined: Definitions = new Map(), depth = 0): string | null => {
   const found = resolveComponent(file, component, tree, files, defined);
   if (!found || depth > 3) return null;
@@ -332,7 +338,7 @@ const reactNavigation = (files: SourceFile[], tree: RnTree, known: Map<string, s
             const component = dotted(value);
             navigator.routes.push({
               name, navigator: id, kind: navigator.kind, component, file: file.path, line: p.loc?.start.line ?? 0,
-              session: conditionSession(condition, file.code) ?? session, child: null, test_id: rootTestId(file, component, tree, known, cache, defined),
+              session: conditionSession(condition, file.code) ?? session, child: null, test_id: rootTestId(file, component, tree, known, cache, defined), screen_file: screenFile(file, component, tree, cache, defined),
             });
           }
         };
@@ -367,7 +373,7 @@ const reactNavigation = (files: SourceFile[], tree: RnTree, known: Map<string, s
         const component = componentAttr?.type === "JSXExpressionContainer" ? dotted(componentAttr.expression) : lazy ? dotted(lazy) : null;
         navigator.routes.push({
           name: routeName, navigator: navigator.id, kind: navigator.kind, component, file: file.path, line: node.loc?.start.line ?? 0,
-          session: sessionAbove(node, ancestors, file.code), child: null, test_id: rootTestId(file, component, tree, known, cache, defined),
+          session: sessionAbove(node, ancestors, file.code), child: null, test_id: rootTestId(file, component, tree, known, cache, defined), screen_file: screenFile(file, component, tree, cache, defined),
         });
       }
     });
@@ -462,7 +468,7 @@ const expoRouter = (tree: RnTree, known: Map<string, string>): Navigator[] => {
       if (file) cache.set(path, file);
       return {
         name: routeName(path), navigator: dir, kind: "files" as const, component: "default", file: path, line: 1,
-        session: sessionOf(routeName(path)), child: null, test_id: file ? rootTestId(file, "default", tree, known, cache) : null,
+        session: sessionOf(routeName(path)), child: null, test_id: file ? rootTestId(file, "default", tree, known, cache) : null, screen_file: file?.path ?? null,
       };
     });
   return [{ id: dir, kind: "files", file: dir, initial: null, routes, firsts }];
@@ -486,7 +492,7 @@ const wixNavigation = (files: SourceFile[], tree: RnTree, known: Map<string, str
         const name = stringOf(node.arguments[0], known);
         const fn = node.arguments[1];
         const component = fn?.type === "ArrowFunctionExpression" ? dotted(fn.body) : null;
-        if (name) routes.push({ name, navigator: "registered", kind: "registered", component, file: file.path, line: node.loc?.start.line ?? 0, session: null, child: null, test_id: rootTestId(file, component, tree, known, cache, defined) });
+        if (name) routes.push({ name, navigator: "registered", kind: "registered", component, file: file.path, line: node.loc?.start.line ?? 0, session: null, child: null, test_id: rootTestId(file, component, tree, known, cache, defined), screen_file: screenFile(file, component, tree, cache, defined) });
       }
       if (callee.endsWith(".setRoot"))
         walk(node.arguments, (inner) => {
