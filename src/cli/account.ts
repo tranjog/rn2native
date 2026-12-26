@@ -18,16 +18,31 @@ const SECRET_PATTERNS: Array<[string, RegExp]> = [
 ];
 
 /** Names of the secret kinds found in `text`; the values in `secrets` (e.g. the test account's) count too. */
-export const findSecrets = (text: string, secrets: string[] = []): string[] => [
-  ...SECRET_PATTERNS.filter(([, pattern]) => pattern.test(text)).map(([name]) => name),
+export const findSecrets = (text: string, secrets: string[] = [], allowed: string[] = publicValues()): string[] => [
+  ...SECRET_PATTERNS.filter(([, pattern]) => matches(text, pattern).some((match) => !isPublic(match, allowed))).map(([name]) => name),
   ...secrets.filter((value) => value.length >= 4 && text.includes(value)).map(() => "test-account"),
 ];
 
+/**
+ * Values that look like secrets but are public, which the owner listed in `.rn2native/config.json`
+ * (`redaction.public_values`): a demo login the RN app ships in its open source, say. A match that
+ * holds one isn't a secret. The test account's values are never public.
+ */
+export const publicValues = (path = join(mainRoot(), ".rn2native/config.json")): string[] => {
+  if (!existsSync(path)) return [];
+  const values = (JSON.parse(readFileSync(path, "utf8")) as { redaction?: { public_values?: unknown } }).redaction?.public_values;
+  return Array.isArray(values) ? values.filter((v): v is string => typeof v === "string" && v.length >= 4) : [];
+};
+
+const matches = (text: string, pattern: RegExp) => [...text.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))].map(([match]) => match);
+const isPublic = (match: string, allowed: string[]) => allowed.some((value) => match.includes(value));
+
 /** `text` with every secret pattern and each of `secrets` replaced by [redacted:<kind>]. */
-export const redact = (text: string, secrets: string[] = []): string => {
+export const redact = (text: string, secrets: string[] = [], allowed: string[] = publicValues()): string => {
   let clean = text;
   for (const value of [...secrets].filter((v) => v.length >= 4).sort((a, b) => b.length - a.length)) clean = clean.split(value).join("[redacted:test-account]");
-  for (const [name, pattern] of SECRET_PATTERNS) clean = clean.replace(new RegExp(pattern.source, `${pattern.flags}g`), `[redacted:${name}]`);
+  for (const [name, pattern] of SECRET_PATTERNS)
+    clean = clean.replace(new RegExp(pattern.source, `${pattern.flags}g`), (match) => (isPublic(match, allowed) ? match : `[redacted:${name}]`));
   return clean;
 };
 

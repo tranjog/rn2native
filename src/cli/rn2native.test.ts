@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { findSecrets } from "./account.ts";
+import { findSecrets, publicValues, redact } from "./account.ts";
 import { type AgentsConfig, agentRun, isPlaceholder, resolve } from "./agent.ts";
 import { doctor, misePins, satisfies } from "./doctor.ts";
 import { conflictMessage, parseStates, settlePackage, settleRegistry } from "./feature.ts";
@@ -289,4 +289,18 @@ test("a usage lookup inside an agent run isn't logged: `escalate --help` doesn't
   assert.equal(existsSync(join(dir, "commands.jsonl")), false);
   run("escalate");
   assert.match(readFileSync(join(dir, "commands.jsonl"), "utf8"), /"command":"escalate","status":"INVALID"/);
+});
+
+test("a value the owner lists as public (a demo login in the RN app's open source) isn't a secret; nothing else changes", () => {
+  const code = 'let password = "demoPass123"';
+  assert.deepEqual(findSecrets(code, [], []), ["password-assignment"]);
+  assert.deepEqual(findSecrets(code, [], ["demoPass123"]), []);
+  assert.deepEqual(findSecrets(`${code}\nkeyPassword "realSecret1"`, [], ["demoPass123"]), ["password-assignment"]);
+  // The test account's values are caught whatever the list says.
+  assert.deepEqual(findSecrets(code, ["demoPass123"], ["demoPass123"]), ["test-account"]);
+  assert.equal(redact(code, [], ["demoPass123"]), code);
+  assert.equal(redact('password: "hunter22"', [], ["demoPass123"]), '[redacted:password-assignment]"');
+  const config = join(mkdtempSync(join(tmpdir(), "rn2native-public-")), "config.json");
+  writeFileSync(config, JSON.stringify({ redaction: { public_values: ["demoPass123", "abc", 5] } }));
+  assert.deepEqual(publicValues(config), ["demoPass123"]);
 });

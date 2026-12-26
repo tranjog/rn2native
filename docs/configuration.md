@@ -135,6 +135,7 @@ decodes `value` into its own types, and any correction to RN's data is the app's
 | `screen_test_id` | The pattern of a screen's root test ID, the screen's name as its group, e.g. `^([A-Za-z0-9]+)Screen$` |
 | `rn_ios_scheme` | Optional. The RN app's Xcode scheme, workspace and app name; by default the name of the one `ios/*.xcworkspace` |
 | `rn_build_env` | Optional. Environment variables for the RN reference builds, e.g. `{ "E2E": "1" }` for an app whose parity probe is built in on a flag |
+| `redaction.public_values` | Optional, the owner's to set. Values that look like secrets but are public, such as a demo login the RN app ships in its open source. A password, token or key pattern that holds one of them isn't refused or redacted when rn2native sends a prompt, a diff or a plan to a model. The test account's values are never public |
 | `rn_reference_devices` | The simulator (UDID) and emulator (AVD) the RN reference builds are captured on |
 
 ## `parity`: the probe
