@@ -79,6 +79,21 @@ first. With no value on the device, the key is left out, and the app starts sign
 Anything else only the app knows, such as clearing a cache that would hide the seeded data, goes in
 the `prepare-fixture` hook ([hooks.md](hooks.md)).
 
+## The native probe
+
+`rn2native new` makes native projects with the probe in their debug builds: `ios/Modules/Sources/Probe`
+(every file `#if DEBUG`) and `android/app/src/debug/.../probe` (a no-op in `src/release`). It keeps
+its records as files in the default place, and:
+
+- records the focused route on every change of screen;
+- puts the values the app reports to `AppEnvironment.parity` beside the route in `state.json`
+  (`parity.report(name, value)`), and its stored values in `persisted.json` (`parity.store(name, value)`).
+  Report them under the names the project's `rn-state` and `rn-persisted` hooks give the RN state;
+- is the API client's `AppEnvironment.network`: the client names each request, asks it for a mock
+  (`hold`, `empty`, `fail`) and records the request, which the probe writes with the route and secrets
+  redacted;
+- starts the app's clock (`AppEnvironment.clock`) at `config.clock`.
+
 ## An RN probe, sketched
 
 `rn2native init` writes a probe for the app's stack in `.rn2native/probe/rn/`, with a guide to

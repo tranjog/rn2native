@@ -1,16 +1,38 @@
 import Core
 import SwiftUI
 
+#if DEBUG
+    import Probe
+#endif
+
 /// The app: a navigation stack of RN routes, each drawn by the feature FeatureRegistry names. It opens on
 /// `launchRoute`, the screen the RN app shows a new install.
 public struct RootView: View {
     public static let launchRoute = "__launch_route__"
 
-    @State private var navigation = StackNavigator(root: RootView.launchRoute)
+    @State private var navigation: StackNavigator
     private let environment: AppEnvironment
 
-    public init(environment: AppEnvironment = AppEnvironment()) {
+    /// The app's environment: in debug builds with the parity probe, which sets the clock, sees the
+    /// network and records each screen the stack shows.
+    public init() {
+        let parity = ParityReport()
+        #if DEBUG
+            // Malformed seeded mocks are a seeding bug: the app stops rather than run without them.
+            let probe = try! ParityProbe(report: parity)
+            self.init(environment: AppEnvironment(clock: probe.clock, parity: parity, network: probe)) {
+                probe.navigated(to: $0)
+            }
+        #else
+            self.init(environment: AppEnvironment(parity: parity))
+        #endif
+    }
+
+    /// The app on `environment`; `navigated` hears each screen the stack shows, the first included.
+    public init(environment: AppEnvironment, navigated: @escaping @MainActor (String) -> Void = { _ in }) {
         self.environment = environment
+        _navigation = State(initialValue: StackNavigator(root: RootView.launchRoute, onChange: navigated))
+        navigated(RootView.launchRoute)
     }
 
     public var body: some View {
@@ -44,18 +66,28 @@ extension View {
 @MainActor
 @Observable
 final class StackNavigator: AppNavigator {
-    var root: String
-    var path: [String] = []
+    var root: String {
+        didSet { onChange(current) }
+    }
+    // Also set by the stack itself, when a swipe or the back button pops a screen.
+    var path: [String] = [] {
+        didSet { onChange(current) }
+    }
+    @ObservationIgnored private let onChange: @MainActor (String) -> Void
 
-    init(root: String) {
+    /// The route on screen.
+    var current: String { path.last ?? root }
+
+    init(root: String, onChange: @escaping @MainActor (String) -> Void = { _ in }) {
         self.root = root
+        self.onChange = onChange
     }
 
     func push(_ route: String) { path.append(route) }
     func pop() { _ = path.popLast() }
     func reset(to route: String) {
-        root = route
         path = []
+        root = route
     }
 }
 

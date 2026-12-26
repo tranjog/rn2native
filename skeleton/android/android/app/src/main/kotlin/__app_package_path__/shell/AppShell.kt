@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -23,11 +26,14 @@ fun AppShell(
     environment: AppEnvironment,
     modifier: Modifier = Modifier,
     launchRoute: String = LAUNCH_ROUTE,
+    onNavigated: (String) -> Unit = {},
 ) {
     val stack = remember { mutableStateListOf(launchRoute) }
     val navigator = remember(stack) { StackNavigator(stack) }
     BackHandler(enabled = stack.size > 1) { navigator.pop() }
     val route = stack.last()
+    val navigated by rememberUpdatedState(onNavigated)
+    LaunchedEffect(route, stack.size) { navigated(route) }
     Box(modifier.fillMaxSize()) {
         key(stack.size, route) {
             val content = FeatureRegistry.content(route)
