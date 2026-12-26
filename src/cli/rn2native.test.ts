@@ -1,6 +1,7 @@
 // node --test "src/cli/*.test.ts"
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -9,10 +10,11 @@ import { findSecrets } from "./account.ts";
 import { type AgentsConfig, agentRun, isPlaceholder, resolve } from "./agent.ts";
 import { doctor, misePins, satisfies } from "./doctor.ts";
 import { conflictMessage, parseStates, settlePackage, settleRegistry } from "./feature.ts";
+import { HANDOFF_ENV } from "./handoff.ts";
 import { main, usageFor } from "./main.ts";
 import { parseJUnitXml, parseKotlinCompile, parseSwiftCompile, parseSwiftTesting, parseXCTest } from "./parse.ts";
 import { MAX_FAILURES, Stop, UsageError, result } from "./result.ts";
-import { noProgress, parseArgs } from "./util.ts";
+import { newFailure, noProgress, parseArgs } from "./util.ts";
 
 const agents: AgentsConfig = {
   schema: "rn2native-agents/1",
@@ -119,6 +121,15 @@ test("no_progress turns true after two cycles without a lower failure count", ()
   assert.equal(noProgress([3, 2, 4], 2), false, "the last two include a lower count than the best before them");
   assert.equal(noProgress([5, 3, 2, 2], 2), false);
   assert.equal(noProgress([2, 3, 4], 2), true);
+});
+
+test("a cycle that fails for a reason no earlier one did got further: it isn't a stall", () => {
+  // tests check: no tests yet, then lint and build, then a review finding.
+  assert.equal(newFailure([{ total: 1, ids: ["no-new-tests"] }, { total: 2, ids: ["lint-failed", "build-failed"] }, { total: 1, ids: ["test-finding"] }]), true);
+  assert.equal(newFailure([{ total: 1, ids: ["test-finding"] }, { total: 1, ids: ["test-finding"] }]), false);
+  assert.equal(newFailure([3, { total: 3, ids: ["lint-failed"] }]), true, "records from before ids were kept count as having none");
+  assert.equal(newFailure([{ total: 1, ids: ["a"] }]), true);
+  assert.equal(newFailure([]), false);
 });
 
 test("doctor reads mise pins and matches version prefixes", () => {
@@ -267,4 +278,15 @@ test("doctor reports a missing optional tool without failing on it", () => {
   );
   assert.ok(report.failures.some((f) => f.message.startsWith("needed ")));
   assert.ok(!report.failures.some((f) => f.message.startsWith("speedup ")));
+});
+
+test("a usage lookup inside an agent run isn't logged: `escalate --help` doesn't read as the skill escalating", () => {
+  const dir = mkdtempSync(join(tmpdir(), "rn2native-help-"));
+  const cli = join(import.meta.dirname, "main.ts");
+  const run = (...args: string[]) =>
+    spawnSync(process.execPath, ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", cli, ...args], { env: { ...process.env, [HANDOFF_ENV]: dir }, encoding: "utf8" });
+  assert.equal(run("escalate", "--help").status, 0);
+  assert.equal(existsSync(join(dir, "commands.jsonl")), false);
+  run("escalate");
+  assert.match(readFileSync(join(dir, "commands.jsonl"), "utf8"), /"command":"escalate","status":"INVALID"/);
 });

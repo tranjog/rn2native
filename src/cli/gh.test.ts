@@ -1,8 +1,12 @@
 // node --test "src/cli/*.test.ts"
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
-import { GH_WAITS_SECONDS, ghRetryable, ghRun } from "./gh.ts";
+import { GH_WAITS_SECONDS, ghRetryable, ghRun, hasRemote } from "./gh.ts";
 import type { Run } from "./util.ts";
 
 const ok: Run = { status: 0, stdout: "[]", stderr: "", timedOut: false, missing: false, ms: 1 };
@@ -56,4 +60,12 @@ test("a call that creates something is sent again only when the first never reac
   assert.equal(ghRetryable(["pr", "list"], gateway), true);
   assert.equal(ghRetryable(["pr", "edit", "url"], failed("read: connection reset by peer")), true);
   assert.equal(ghRetryable(["api", "repos/{owner}/{repo}/pulls/1/reviews"], failed("", { status: null, timedOut: true })), true);
+});
+
+test("a repository kept only on this machine has no remote, so no PRs to list", () => {
+  const dir = mkdtempSync(join(tmpdir(), "rn2native-remote-"));
+  execFileSync("git", ["init", "-q"], { cwd: dir });
+  assert.equal(hasRemote(dir), false);
+  execFileSync("git", ["remote", "add", "origin", "https://example.com/app.git"], { cwd: dir });
+  assert.equal(hasRemote(dir), true);
 });

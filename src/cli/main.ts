@@ -89,10 +89,13 @@ export const usageFor = (contract: string, name: string | undefined, sub: string
   return exact.length ? exact : of(`rn2native ${name}`);
 };
 
+/** `--help` or `-h`: the command's usage, which runs nothing. */
+export const isHelp = (argv: string[]) => argv.includes("--help") || argv.includes("-h");
+
 export const main = (argv: string[]): { output: Result; exit: number } => {
   const [name, ...args] = argv;
   const command = [name, args[0]].filter((part) => part && !part.startsWith("-")).join(" ") || "rn2native";
-  if (argv.includes("--help") || argv.includes("-h")) {
+  if (isHelp(argv)) {
     const sub = args.find((a) => !a.startsWith("-"));
     const usage = usageFor(readFileSync(join(TOOL, "docs/TOOLING_CONTRACT.md"), "utf8"), name?.startsWith("-") ? undefined : name, sub);
     const output = usage.length
@@ -128,8 +131,9 @@ export const main = (argv: string[]): { output: Result; exit: number } => {
 
 if (import.meta.main) {
   const { output, exit } = main(process.argv.slice(2));
-  // Inside `rn2native agent run`, every command's result goes to the run's log (handoff.ts).
-  logCommand(output);
+  // Inside `rn2native agent run`, every command's result goes to the run's log (handoff.ts), except
+  // a usage lookup: `escalate --help` would otherwise read as the skill escalating.
+  if (!isHelp(process.argv.slice(2))) logCommand(output);
   console.log(JSON.stringify(output, null, 2));
   process.exit(exit);
 }

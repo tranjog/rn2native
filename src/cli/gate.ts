@@ -480,7 +480,7 @@ export const gate = (args: string[]): Result => {
     if (outcome.status !== "PASS") break;
   }
   const passed = outcome.status === "PASS";
-  const noProgress = outcome.status === "FAIL" ? recordProgress(`gate-${feature}-${checkpoint}-${platform}`, progressScore(last, outcome.failures.length), false) : false;
+  const noProgress = outcome.status === "FAIL" ? recordProgress(`gate-${feature}-${checkpoint}-${platform}`, progressScore(last, outcome.failures.length), false, outcome.failures.map((f) => `${last}:${f.id}`)) : false;
   if (passed && through === "review") recordProgress(`gate-${feature}-${checkpoint}-${platform}`, 0, true);
   const record: GateRecord = {
     cycle,

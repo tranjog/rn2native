@@ -50,9 +50,12 @@ let package = Package(
         .testTarget(name: "CoreTests", dependencies: ["Core"], swiftSettings: strict),
         // Design tokens generated from the RN theme, and the shared views built on them.
         .target(name: "DesignSystem", dependencies: ["Core"], swiftSettings: strict),
+        // The parity probe, debug builds only: what `rn2native parity` reads and seeds.
+        .target(name: "Probe", dependencies: ["Core"], swiftSettings: strict),
+        .testTarget(name: "ProbeTests", dependencies: ["Probe"], swiftSettings: strict),
         .target(
             name: "AppShell",
-            dependencies: core + features.map { .target(name: "\($0)Feature") },
+            dependencies: core + ["Probe"] + features.map { .target(name: "\($0)Feature") },
             swiftSettings: strict
         ),
         .testTarget(name: "AppShellTests", dependencies: ["AppShell"], swiftSettings: strict),

@@ -9,11 +9,21 @@ public struct AppEnvironment {
     public var navigator: any AppNavigator
     /// The RN route the feature's screen was opened with: the shell sets it for each screen it draws.
     public var route: String
+    /// What the app reports to the parity probe: state and stored values (`ParityReport`).
+    public var parity: ParityReport
+    /// The probe's view of the network, for the API client: mocks and the request trace. Nil in
+    /// release builds.
+    public var network: (any NetworkObserver)?
 
-    public init(clock: __Prefix__Clock = .system, navigator: any AppNavigator = NoNavigator(), route: String = "") {
+    public init(
+        clock: __Prefix__Clock = .system, navigator: any AppNavigator = NoNavigator(), route: String = "",
+        parity: ParityReport = ParityReport(), network: (any NetworkObserver)? = nil
+    ) {
         self.clock = clock
         self.navigator = navigator
         self.route = route
+        self.parity = parity
+        self.network = network
     }
 
     /// This environment for a screen opened at `route`.

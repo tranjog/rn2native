@@ -14,7 +14,7 @@
 // into the open PR's body, between the rn2native-ci markers (.github/pull_request_template.md).
 
 import { appIdentity, rnAppDir, rnAppPath, usesGraphql } from "../app.ts";
-import { ghRun } from "./gh.ts";
+import { ghRun, hasRemote } from "./gh.ts";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
 
@@ -311,7 +311,7 @@ export const ciRun = (root: string, options: CiOptions): Result => {
 /** Writes the checklist into the open PR for the current branch; returns its url, or null when there is none. */
 const updatePr = (root: string, checks: CheckDef[], record: CiRecord): string | null => {
   const branch = git(root, "branch", "--show-current").stdout.trim();
-  if (!branch) return null;
+  if (!branch || !hasRemote(root)) return null;
   const list = ghRun(["pr", "list", "--state", "open", "--head", branch, "--json", "url,body"], { cwd: root, timeoutMinutes: 2 });
   if (list.status !== 0) throw new Stop("INFRA", { id: "gh-failed", message: `gh pr list failed: ${tail(list)}` });
   const open = (JSON.parse(list.stdout || "[]") as Array<{ url: string; body: string }>)[0];

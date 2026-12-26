@@ -105,6 +105,21 @@ export const build = (args: string[], root = ROOT): Result => {
  * android/app/build.gradle declares one, else Release (the JS bundled in, signed as the app's
  * Gradle file says).
  */
+/**
+ * A Gradle init script that makes the RN app's Release build debuggable, so `run-as` can read its
+ * parity probe; React Native still bundles the JS, as it decides by variant name. An app's own `e2e`
+ * build type is left as the app made it.
+ */
+export const DEBUGGABLE_RELEASE = `// rn2native: the RN reference's Release build, debuggable so its parity probe can be read (run-as).
+allprojects {
+    pluginManager.withPlugin("com.android.application") {
+        extensions.getByName("androidComponents").finalizeDsl { android ->
+            android.buildTypes.getByName("release").debuggable = true
+        }
+    }
+}
+`;
+
 export const rnAndroidBuildType = (gradle: string): "e2e" | "release" => (/buildTypes\s*\{[\s\S]*?\b(create\(\s*"e2e"\s*\)|e2e\s*\{)/.test(gradle) ? "e2e" : "release");
 export const rnAndroidApk = (type: "e2e" | "release") => `android/app/build/outputs/apk/${type}/app-${type}.apk`;
 
@@ -303,7 +318,16 @@ const rnBuild = (platform: string, variant: Variant): Result => {
               ["-workspace", `${scheme}.xcworkspace`, "-scheme", scheme!, "-configuration", "Release", "-sdk", "iphonesimulator", "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", "build/e2e", "build"],
               { cwd: join(checkout, "ios"), env, timeoutMinutes: config().build_timeout_minutes * 2 },
             )
-          : run("./gradlew", ["--console=plain", "-q", `:app:assemble${buildType === "e2e" ? "E2e" : "Release"}`], { cwd: join(checkout, "android"), env, timeoutMinutes: config().build_timeout_minutes });
+          : run(
+              "./gradlew",
+              [
+                "--console=plain",
+                "-q",
+                ...(buildType === "e2e" ? [] : ["--init-script", writeArtifact(join(ROOT, dir, "debuggable-release.gradle"), DEBUGGABLE_RELEASE)]),
+                `:app:assemble${buildType === "e2e" ? "E2e" : "Release"}`,
+              ],
+              { cwd: join(checkout, "android"), env, timeoutMinutes: config().build_timeout_minutes },
+            );
     } finally {
       for (const [path, text] of restore) writeFileSync(path, text);
     }

@@ -12,6 +12,7 @@ import { mergeConfig, proposedConfig, proposedEndpoints } from "../analyze/confi
 import { scaffoldFiles } from "../analyze/scaffold.ts";
 import { CONFIG_DIR, ROOT } from "../home.ts";
 import { type Result, UsageError, result } from "./result.ts";
+import { agentExcludesFile } from "./worktree.ts";
 import { parseArgs } from "./util.ts";
 
 const USAGE = "rn2native init --rn <path to the RN app> [--dry-run]";
@@ -42,7 +43,14 @@ export const init = (args: string[], root = ROOT): Result => {
   }
   // The hooks and the RN probe for the app's stack; a file the project has is never replaced.
   const listed = existsSync(endpointsPath) ? (JSON.parse(readFileSync(endpointsPath, "utf8")).endpoints ?? []) : (endpoints?.endpoints ?? []);
-  const scaffold = analysis.project ? scaffoldFiles(analysis, listed) : [];
+  const rnValues = merge.config.secrets?.rn_values as string | undefined;
+  const scaffold = analysis.project
+    ? [
+        ...scaffoldFiles(analysis, listed),
+        // The files agents never receive from the reference: the defaults, and the file of the app's own values.
+        { path: join(CONFIG_DIR, "agent-excludes"), content: agentExcludesFile(rnValues ? [join(appDir, rnValues)] : []) },
+      ]
+    : [];
   const scaffolded = scaffold.filter((file) => !existsSync(join(root, file.path)));
   if (!flags.has("dry-run"))
     for (const file of scaffolded) {

@@ -86,9 +86,23 @@ export const linkShared = (main: string, worktree: string) => {
   }
 };
 
-/** Paths the reference export leaves out. */
+/** What agents never receive from any reference: env files and signing keys, at any depth (tar patterns). */
+export const DEFAULT_AGENT_EXCLUDES = [".env", ".env.*", "*.keystore", "*.jks", "*.p12", "*.p8", "*.mobileprovision"];
+
+/** `.rn2native/agent-excludes` as `rn2native init` writes it; `extra` are the app's own files, under reference/rn. */
+export const agentExcludesFile = (extra: string[] = []) =>
+  [
+    "# Paths in reference/rn that agent worktrees never receive (tar patterns, one per line; a bare name",
+    "# matches at any depth). Add every file that holds a real secret or password: agents must never read",
+    "# or send them.",
+    ...DEFAULT_AGENT_EXCLUDES,
+    ...extra,
+    "",
+  ].join("\n");
+
+/** Paths the reference export leaves out: `.rn2native/agent-excludes`, else the defaults. */
 export const agentExcludes = (root = ROOT) =>
-  readFileSync(configFile("agent-excludes", root), "utf8")
+  (existsSync(configFile("agent-excludes", root)) ? readFileSync(configFile("agent-excludes", root), "utf8") : agentExcludesFile())
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith("#"));

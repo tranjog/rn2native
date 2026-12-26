@@ -5,7 +5,7 @@
 // the next action and who takes it (an agent with its skill and input, or the owner with the exact
 // command), and the feature's escalations. Read-only.
 
-import { ghRun } from "./gh.ts";
+import { ghRun, hasRemote } from "./gh.ts";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -161,6 +161,7 @@ const unpushed = (root: string, feature: string): boolean => {
 };
 
 const openPrUrl = (root: string, feature: string): string | null => {
+  if (!hasRemote(root)) return null;
   const list = ghRun(["pr", "list", "--state", "open", "--head", branchFor(feature), "--json", "url,isDraft"], { cwd: root, timeoutMinutes: 2 });
   if (list.missing || list.status !== 0) throw new Stop("INFRA", { id: "gh-failed", message: `gh pr list failed: ${list.stderr.trim() || "gh not found"}` });
   return featurePrUrl(list.stdout);
