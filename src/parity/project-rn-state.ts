@@ -234,13 +234,15 @@ export type ParityPersisted = {
 };
 
 /**
- * Projects storage after a journey (bin/dump-legacy-fixture's rn2native-legacy-state/1) to what the
+ * Projects storage after a journey (an rn2native-storage/1 dump, or an older single-store
+ * rn2native-legacy-state/1 one) to what the
  * persisted-state comparator checks: the progress the app wrote, not what it holds in memory.
  * Native probes emit rn2native-parity-persisted/1 directly from their own storage.
  */
 export const projectRnPersisted = (dump: Json): ParityPersisted => {
   const users: ParityPersisted["users"] = {};
-  for (const [key, entry] of Object.entries((dump.mmkv ?? {}) as Record<string, Json>)) {
+  const entries = (dump.mmkv ?? Object.assign({}, ...Object.values((dump.stores ?? {}) as Record<string, Json>))) as Record<string, Json>;
+  for (const [key, entry] of Object.entries(entries)) {
     const id = key.match(/^user_progress_(\d+)$/)?.[1];
     if (!id || entry?.type !== "string" || !entry.value) continue;
     let file: Json;

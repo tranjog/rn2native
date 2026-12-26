@@ -126,3 +126,21 @@ export const seedDevice = (
   for (const place of places) resetProbe(sandbox, place, options.control, settings);
   return seeded;
 };
+
+/**
+ * Storage after a journey, safe to keep: each keep_from_device key holds its placeholder again
+ * (the session's secrets never leave the device), then the sanitize hook (docs/hooks.md) has the
+ * last word, e.g. to drop personal fields.
+ */
+export const sanitizeDump = (dump: StorageDump, placeholders = keepFromDevice()): StorageDump => {
+  const stores = Object.fromEntries(
+    Object.entries(dump.stores).map(([name, store]) => [
+      name,
+      Object.fromEntries(
+        Object.entries(store).map(([key, value]) => [key, key in placeholders ? { type: "string" as const, value: placeholders[key] } : value]),
+      ),
+    ]),
+  );
+  const masked: StorageDump = { ...dump, stores };
+  return runHook<StorageDump>("sanitize", masked) ?? masked;
+};

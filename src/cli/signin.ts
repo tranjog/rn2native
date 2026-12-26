@@ -41,7 +41,7 @@ export type ShownGuides = { shownAppGuide: boolean; shownExerciseGuide: boolean 
 
 /**
  * The storage RN's login screen writes (app/screens/auth-screens/login/login-screen.tsx), as an
- * rn2native-legacy-state/1 fixture for `bin/seed-legacy-fixture --merge`.
+ * rn2native-legacy-state/1 fixture, seeded with `--merge` (parity/seed.ts).
  */
 export const sessionFixture = (auth: Authenticated, guides: ShownGuides, restored?: string, appVersion?: string | null) => {
   const u = auth.user;

@@ -146,7 +146,7 @@ const makeReadOnly = (path: string) => {
   const stat = lstatSync(path);
   if (stat.isSymbolicLink()) return;
   if (stat.isDirectory()) for (const entry of readdirSync(path)) makeReadOnly(join(path, entry));
-  // Scripts (bin/e2e, bin/seed-legacy-fixture, bin/parity-pull) keep their execute bits.
+  // Scripts in the checkout keep their execute bits.
   chmodSync(path, stat.isDirectory() ? 0o555 : stat.mode & 0o555);
 };
 
