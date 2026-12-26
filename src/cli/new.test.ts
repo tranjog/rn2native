@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -58,4 +59,21 @@ test("a new install opens on the signed-out launch screen, else the signed-in on
   assert.equal(launchRoute(config({ "signed-in": { screen: "Home" }, "signed-out": { screen: "Login" } })), "Login");
   assert.equal(launchRoute(config({ "signed-in": { screen: "Home" } })), "Home");
   assert.equal(launchRoute(config({})), "");
+});
+
+test("the skeleton's ignore rules keep generated Swift and Kotlin in git, and only the asset copies out", () => {
+  const repo = mkdtempSync(join(tmpdir(), "rn2native-ignore-"));
+  const git = (...args: string[]) => spawnSync("git", args, { cwd: repo, encoding: "utf8" });
+  git("init", "-q");
+  const skeleton = join(import.meta.dirname, "../../skeleton");
+  for (const [from, to] of [["common/.gitignore", ".gitignore"], ["ios/ios/.gitignore", "ios/.gitignore"], ["android/android/.gitignore", "android/.gitignore"]]) {
+    mkdirSync(join(repo, to, ".."), { recursive: true });
+    copyFileSync(join(skeleton, from), join(repo, to));
+  }
+  const ignored = (path: string) => git("check-ignore", "-q", "--no-index", path).status === 0;
+  assert.equal(ignored("ios/Modules/Sources/Core/Generated/AppStrings.swift"), false);
+  assert.equal(ignored("android/core/src/main/kotlin/com/example/core/generated/Tokens.kt"), false);
+  assert.equal(ignored("ios/Generated/Assets.xcassets/Contents.json"), true);
+  assert.equal(ignored("ios/Generated.stamp"), true);
+  assert.equal(ignored("ios/build/analyze/xcodebuild.log"), true);
 });

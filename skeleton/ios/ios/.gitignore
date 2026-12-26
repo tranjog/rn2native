@@ -1,6 +1,6 @@
 build/
 # Build-time copies of shared/assets (rn2native gen assets ios)
-Generated/
-Generated.stamp
+/Generated/
+/Generated.stamp
 *.xcuserstate
 xcuserdata/
