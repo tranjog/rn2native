@@ -8,8 +8,8 @@
 //   rn2native parity compare <reference-run-dir> <candidate-run-dir>
 //
 // `run` writes <out>/<NN>-<Screen>/{state.json, trace.jsonl, trace-full.jsonl, screen.png or screen-error.txt, mask.json}, run.json and
-// persisted.json (storage after the journey: a native probe's own persisted.json, or for RN
-// bin/dump-legacy-fixture).
+// persisted.json (storage after the journey: a native probe's own persisted.json, or RN's storage
+// dumped and sanitized).
 // trace.jsonl is the checkpoint's window: the network requests (GraphQL or HTTP) since the previous checkpoint.
 // Every run starts from a seeded fixture: the flow's own, or BASELINE_FIXTURE for flows that
 // declare none. Those flows otherwise start wherever the previous flow left the device, which no
@@ -33,22 +33,23 @@
 // flows use it for both the RN capture and the native run, so the two start alike.
 // Every command prints one rn2native-result/1 object; exit 0 PASS, 1 FAIL, 2 INVALID, 3 INFRA, 64 usage.
 //
-// The runner seeds the fixture, the clock and the mocks itself (seed.ts), and reads the probe's
-// records through probe.ts (docs/parity-probe.md). Flows still run through the RN repo's bin/e2e,
-// which loads the test account. The app on the device must be an E2E build (E2E=1). The native
-// apps keep the same bundle ids, so the same runner captures them.
+// The runner seeds the fixture, the clock and the mocks itself (seed.ts), runs each segment with
+// rn2native's own Maestro runner (cli/flow.ts: the test account's env, redaction, INFRA vs FAIL),
+// and reads the probe's records through probe.ts (docs/parity-probe.md). Nothing in the RN checkout
+// runs. The app on the device must be an E2E build. The native app keeps the same bundle id, so the
+// same runner captures it.
 
-import { type SpawnSyncOptionsWithStringEncoding, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 
 import { type Failure, comparePersisted, compareState, compareTrace, normalizeTrace } from "./compare.ts";
-import { scrubDir } from "../cli/account.ts";
-import { classifyFailure, driverDiedIn, failedSteps, showsForeignSystemDialog, withScratchTmp } from "../cli/maestro.ts";
 import { adb } from "../cli/device.ts";
 import { json } from "../generators/lib.ts";
-import { type Control, parseMocks, seedDevice } from "./seed.ts";
+import { type Control, parseMocks, sanitizeDump, seedDevice } from "./seed.ts";
+import { runMaestro } from "../cli/flow.ts";
+import { dumpStorage } from "../storage/index.ts";
 import { PROBE_KEYS, probeSettings, probeTrace, readProbe } from "./probe.ts";
 import { captureScreen } from "./screen.ts";
 import { androidSandbox, iosSandbox } from "../storage/sandbox.ts";
@@ -56,16 +57,12 @@ import { flowBackup, flowEmpties, flowFails, flowHolds, segmentFlow } from "./se
 
 import { ROOT, tool } from "../home.ts";
 
-const RN = join(ROOT, "reference/rn");
 const FLOWS = join(ROOT, "shared/e2e/flows");
 // Lets the app finish its debounced store write (300 ms in the RN probe) before pulling.
 const SETTLE_MS = 1000;
 // shared/e2e/fixtures/<name>.json, seeded before flows without a `# fixture:` header.
 export const BASELINE_FIXTURE = "subscriber";
 
-/** Runs one of reference/rn's bin scripts with a temp directory of its own (withScratchTmp). */
-const rnScript = (script: string, args: string[], options: SpawnSyncOptionsWithStringEncoding) =>
-  withScratchTmp(process.env, (env) => spawnSync(join(RN, script), args, { ...options, env }));
 /**
  * Where a flow's `# fixture: <name>` comes from: shared/e2e/fixtures/<name>.json in the checkout
  * holding the flow (a feature worktree may add one), else in this one.
@@ -81,10 +78,10 @@ export const fixtureSource = (name: string, flowPath: string, root: string): { k
 
 // The fixtures' progress is dated up to the day before this.
 export const DEFAULT_CLOCK = "2026-11-07T08:00:00Z";
-// The longest segments (every exercise and set of a day) take about 16 minutes. Maestro can hang
-// on a step without timing out (Android eraseText), so a segment past this is INFRA. 20 minutes,
-// not 30: a hung segment is a device's trouble, and rn2native run restarts the device and retries it.
-const SEGMENT_TIMEOUT_MS = 20 * 60 * 1000;
+// A long segment (every step of a long journey) can take a quarter of an hour. Maestro can hang on
+// a step without timing out (Android eraseText), so a segment past this is INFRA: a hung segment is
+// a device's trouble, and the caller restarts the device and retries it.
+const SEGMENT_MINUTES = 20;
 
 type Status = "PASS" | "FAIL" | "INVALID" | "INFRA" | "BLOCKED";
 const EXIT: Record<Status, number> = { PASS: 0, FAIL: 1, INVALID: 2, INFRA: 3, BLOCKED: 4 };
@@ -119,23 +116,6 @@ const parseDevice = (value: string | undefined): Device | null => {
 
 type Checkpoint = { index: number; checkpoint: string; dir: string; traceLines: number };
 
-/**
- * Whether a failed bin/e2e run failed for the device or driver rather than the app. Healthy runs
- * log "Failed to connect" while the driver starts, so the failed step in Maestro's debug output
- * decides: an assertion or a missing element is the app's failure (FAIL), unless a system dialog
- * about another app covered the screen (showsForeignSystemDialog).
- */
-export const isInfraFailure = (output: string): boolean => {
-  if (/no booted|seeding failed|maestro: command not found/i.test(output)) return true;
-  const debug = output.match(/\/[^\s]*\.maestro\/tests\/[0-9_-]+/)?.[0];
-  // Another app's "isn't responding" dialog over ours: the emulator, not the app, failed the step.
-  if (debug && showsForeignSystemDialog(debug)) return true;
-  const failed = debug ? failedSteps(debug) : [];
-  // No step failed, and the driver died under the one running: the device's trouble.
-  if (debug && !failed.length && driverDiedIn(debug)) return true;
-  return classifyFailure(failed, output) === "INFRA";
-};
-
 /** A flow id in shared/e2e/flows, or a path to a flow file (checkpoint flows in shared/e2e/checkpoints/). */
 export const flowFile = (flow: string): string => (/\.ya?ml$/.test(flow) ? resolve(process.env.RN2NATIVE_CALLER_CWD ?? process.cwd(), flow) : join(FLOWS, `${flow}.yaml`));
 const flowName = (flow: string) => basename(flow).replace(/\.ya?ml$/, "");
@@ -152,20 +132,6 @@ const pullProbe = (device: Device): Record<string, string> | null => {
     if (records[PROBE_KEYS.state]) return records;
   }
   return null;
-};
-
-/**
- * Why `root`'s reference/rn checkout isn't the commit `root`'s HEAD pins, or null. `git pull` moves
- * the pin but not the submodule, and an old checkout's scripts fail in ways that look like app or
- * device failures. A worktree's export (marked .rn2native-export) is kept current by `rn2native checkpoint start`.
- */
-export const staleReference = (root: string): string | null => {
-  const git = (cwd: string, ...args: string[]) => spawnSync("git", args, { cwd, encoding: "utf8" }).stdout?.trim() ?? "";
-  const pinned = git(root, "ls-tree", "HEAD", "reference/rn").split(/\s+/)[2];
-  const dir = join(root, "reference/rn");
-  if (!pinned || existsSync(join(dir, ".rn2native-export"))) return null;
-  const actual = git(dir, "rev-parse", "HEAD");
-  return actual === pinned ? null : `reference/rn is at ${actual.slice(0, 12)}, not the pinned ${pinned.slice(0, 12)}: run git submodule update reference/rn`;
 };
 
 /** The run's mocks plus the flow's own: `# backup: empty` adds `--backup empty` unless the run sets a backup. */
@@ -266,7 +232,7 @@ const runFlow = (
     for (const segment of segments) {
       const name = `${String(segment.index + 1).padStart(2, "0")}-${segment.checkpoint}`;
       const segmentPath = join(work, `${flow}-${name}.yaml`);
-      // The first segment seeds the run's fixture, with the clock and mocks; bin/e2e then runs
+      // The first segment seeds the run's fixture, with the clock and mocks; Maestro then runs
       // each segment without the header.
       const named = segment.index === 0 ? segment.yaml.match(/^#\s*fixture:\s*([a-z0-9-]+)\s*$/m)?.[1] : undefined;
       writeFileSync(segmentPath, segment.yaml.replace(/^#\s*fixture:.*\n/m, ""));
@@ -283,29 +249,13 @@ const runFlow = (
           return { status: "INFRA", failures: [{ id: "seed-failed", message: `${flow}: seeding ${named} failed: ${(error as Error).message}` }], checkpoints };
         }
       }
-      const e2e = rnScript("bin/e2e", ["--device", device.id, segmentPath], {
-        encoding: "utf8",
-        timeout: SEGMENT_TIMEOUT_MS,
-        killSignal: "SIGINT",
-      });
-      writeFileSync(join(out, `${name}.log`), `${e2e.stdout ?? ""}${e2e.stderr ?? ""}`);
-      // Maestro's debug output (~/.maestro/tests/…, named in the log) records the flow's env, the
-      // test account's email and password among it, and the logs send readers there.
-      const debugDir = `${e2e.stdout ?? ""}${e2e.stderr ?? ""}`.match(/\/[^\s]*\.maestro\/tests\/[0-9_-]+/)?.[0];
-      if (debugDir) scrubDir(debugDir);
-      if (e2e.error || e2e.signal) {
-        return {
-          status: "INFRA",
-          failures: [{ id: "driver-failed", message: `${flow} segment ${name} hung for ${SEGMENT_TIMEOUT_MS / 60000} minutes and was stopped` }],
-          checkpoints,
-        };
-      }
-      if (e2e.status !== 0) {
+      const maestroDir = join(out, `${name}-maestro`);
+      const segmentRun = runMaestro(`${device.id}`, segmentPath, relative(ROOT, maestroDir), {}, SEGMENT_MINUTES);
+      if (segmentRun.status !== "PASS") {
         // Driver and device failures say nothing about the app: INFRA, so they're retried, not judged.
-        const infra = isInfraFailure(`${e2e.stdout}${e2e.stderr}`);
         return {
-          status: infra ? "INFRA" : "FAIL",
-          failures: [{ id: infra ? "driver-failed" : "flow-failed", message: `${flow} segment ${name} failed; see ${join(out, `${name}.log`)}` }],
+          status: segmentRun.status === "INFRA" ? "INFRA" : "FAIL",
+          failures: segmentRun.failures.map((failure) => ({ ...failure, message: `${flow} segment ${name}: ${failure.message}` })),
           checkpoints,
         };
       }
@@ -335,16 +285,17 @@ const runFlow = (
     // What the journey left in storage, for the persisted-state comparator. A native probe writes
     // persisted.json (rn2native-parity-persisted/1) next to its other records: native apps keep progress
     // in their own database, not in the RN storage. RN's probe has no such key, so RN storage is
-    // dumped; dump-legacy-fixture replaces tokens and personal fields.
+    // dumped, its session secrets put back to placeholders (sanitizeDump).
     const persisted = pullProbe(device)?.[PROBE_KEYS.persisted];
     if (persisted) {
       writeFileSync(join(out, "persisted.json"), `${JSON.stringify(JSON.parse(persisted), null, 2)}\n`);
     } else {
-      const dump = rnScript("bin/dump-legacy-fixture", [work, "--name", "persisted", "--device", `${device.platform}:${device.id}`], { encoding: "utf8" });
-      if (dump.status !== 0) {
-        return { status: "INFRA", failures: [{ id: "storage-dump-failed", message: (dump.stderr || dump.stdout).trim() }], checkpoints };
+      try {
+        const dump = sanitizeDump(dumpStorage(device.platform === "ios" ? iosSandbox(device.id) : androidSandbox(device.id)));
+        writeFileSync(join(out, "persisted.json"), `${JSON.stringify(dump, null, 2)}\n`);
+      } catch (error) {
+        return { status: "INFRA", failures: [{ id: "storage-dump-failed", message: (error as Error).message }], checkpoints };
       }
-      writeFileSync(join(out, "persisted.json"), readFileSync(join(work, "persisted.json")));
     }
   } finally {
     rmSync(work, { recursive: true, force: true });
@@ -445,9 +396,6 @@ if (import.meta.main) {
   const out = flag("out");
   if (!flow || flow.startsWith("--") || !device || !out) finish(command, "INVALID", [{ id: "usage", message: usage }], null, {}, 64);
   if (!existsSync(flowFile(flow))) finish(command, "BLOCKED", [{ id: "unknown-flow", message: `no flow ${flow} (an id in shared/e2e/flows/ or a .yaml path)` }], null);
-  if (!existsSync(join(RN, "bin/e2e"))) finish(command, "BLOCKED", [{ id: "reference-missing", message: "reference/rn is empty; run git submodule update --init" }], null);
-  const stale = staleReference(ROOT);
-  if (stale) finish(command, "BLOCKED", [{ id: "reference-stale", message: stale }], null);
 
   const mocks = [
     "--clock",

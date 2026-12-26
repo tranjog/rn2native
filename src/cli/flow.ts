@@ -16,7 +16,7 @@ import { appId, checkLock, deviceDir, platformOf, readInstalled, rel, sdkTool, s
 import { type Failure, type Result, Stop, UsageError, result } from "./result.ts";
 import { ROOT, parseArgs, run, stamp, writeArtifact } from "./util.ts";
 import { seedFixture } from "./app.ts";
-import { classifyFailure, failedSteps, maestroFailures, withScratchTmp } from "./maestro.ts";
+import { failedSteps, infraCause, maestroFailures, withScratchTmp } from "./maestro.ts";
 
 export const FLOWS_DIR = "shared/e2e/flows";
 /** The parity runs' clock (src/parity/run.ts DEFAULT_CLOCK). */
@@ -51,7 +51,7 @@ export const flowFixture = (text: string): string | null => text.split(/^---$/m)
 export type MaestroRun = { status: "PASS" | "FAIL" | "INFRA"; failures: Failure[]; dir: string; seconds: number };
 
 /** Runs one flow file with Maestro on `id`, output under `dir` (repo-relative). */
-export const runMaestro = (id: string, flowPath: string, dir: string, extraEnv: Record<string, string> = {}): MaestroRun => {
+export const runMaestro = (id: string, flowPath: string, dir: string, extraEnv: Record<string, string> = {}, minutes = FLOW_MINUTES): MaestroRun => {
   const full = join(ROOT, dir);
   // Maestro runs in it: a missing cwd is ENOENT, which would read as "maestro not found".
   mkdirSync(full, { recursive: true });
@@ -61,7 +61,7 @@ export const runMaestro = (id: string, flowPath: string, dir: string, extraEnv: 
     run(
       "maestro",
     ["--device", toolId(id), "test", "--no-ansi", "--debug-output", join(full, "debug"), "--flatten-debug-output", "--test-output-dir", join(full, "output"), "--format", "JUNIT", "--output", join(full, "report.xml"), "-e", `APP_ID=${appId(platform)}`, flowPath],
-      { cwd: full, env, timeoutMinutes: FLOW_MINUTES },
+      { cwd: full, env, timeoutMinutes: minutes },
     ),
   );
   const secrets = accountSecrets();
@@ -71,12 +71,20 @@ export const runMaestro = (id: string, flowPath: string, dir: string, extraEnv: 
   const log = join(dir, "maestro.log");
   if (outcome.status === 0) return { status: "PASS", failures: [], dir, seconds };
   if (outcome.missing) return { status: "INFRA", failures: [{ id: "driver-failed", message: "maestro not found: rn2native doctor" }], dir, seconds };
-  if (outcome.timedOut) return { status: "INFRA", failures: [{ id: "driver-failed", message: `${basename(flowPath)} ran past ${FLOW_MINUTES} minutes and was stopped`, artifact: log }], dir, seconds };
+  if (outcome.timedOut) return { status: "INFRA", failures: [{ id: "driver-failed", message: `${basename(flowPath)} ran past ${minutes} minutes and was stopped`, artifact: log }], dir, seconds };
   const report = existsSync(join(full, "report.xml")) ? readFileSync(join(full, "report.xml"), "utf8") : "";
   const reported = maestroFailures(report);
   const messages = (reported.length ? reported : failedSteps(join(full, "debug"))).map((m) => redact(m, secrets));
-  if (classifyFailure(messages, `${outcome.stdout}\n${outcome.stderr}`) === "INFRA")
+  const cause = infraCause(messages, `${outcome.stdout}\n${outcome.stderr}`, join(full, "debug"));
+  if (cause === "driver")
     return { status: "INFRA", failures: [{ id: "driver-failed", message: `the Maestro driver failed${messages[0] ? `: ${messages[0]}` : ""}; rn2native device doctor`, artifact: log }], dir, seconds };
+  if (cause === "system-dialog")
+    return {
+      status: "INFRA",
+      failures: [{ id: "system-dialog", message: `another app's "isn't responding" dialog covered the app (the device is overloaded or still booting)`, artifact: log }],
+      dir,
+      seconds,
+    };
   return {
     status: "FAIL",
     failures: (messages.length ? messages : ["the flow failed; see the log"]).map((message) => ({ id: "flow-failed", message, artifact: log })),

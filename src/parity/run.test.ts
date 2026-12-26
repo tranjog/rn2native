@@ -7,7 +7,8 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { parseAllDocuments } from "yaml";
 
-import { compareRuns, fixtureSource, isInfraFailure, runControl, runFixture, signInArgs, staleReference, traceWindow, withFlowMocks } from "./run.ts";
+import { infraCause } from "../cli/maestro.ts";
+import { compareRuns, fixtureSource, runControl, runFixture, signInArgs, traceWindow, withFlowMocks } from "./run.ts";
 import { FIXTURE } from "../testing.ts";
 import { arrivalScreen, flowBackup, flowEmpties, flowFails, flowHolds, segmentFlow } from "./segment.ts";
 
@@ -100,15 +101,15 @@ test("runs compare checkpoint by checkpoint", () => {
 });
 
 test("a failed step decides FAIL even when the driver logged connection retries", () => {
-  const debug = mkdtempSync(join(tmpdir(), "parity-debug-.maestro-tests-"));
-  const dir = join(debug, ".maestro/tests/2026-11-14_180302");
+  const dir = mkdtempSync(join(tmpdir(), "parity-debug-"));
   mkdirSync(join(dir, "flow"), { recursive: true });
   writeFileSync(join(dir, "maestro.log"), "xcTestDriverStatusCheck: Failed to connect to /127.0.0.1:58009\n");
-  writeFileSync(join(dir, "flow/commands-(flow).json"), JSON.stringify([{ metadata: { status: "FAILED", error: { message: "Assertion is false: id: TabBar_Today is visible" } } }]));
-  assert.equal(isInfraFailure(`  app-launch … FAILED (130s)\n    Debug output: ${dir}`), false);
-  writeFileSync(join(dir, "flow/commands-(flow).json"), JSON.stringify([{ metadata: { status: "FAILED", error: { message: "UNAVAILABLE: io exception" } } }]));
-  assert.equal(isInfraFailure(`Debug output: ${dir}`), true);
-  assert.equal(isInfraFailure("bin/e2e: no booted iOS simulator"), true);
+  assert.equal(infraCause(["Assertion is false: id: TabBar_Today is visible"], "Failed to connect to /127.0.0.1:58009", dir), null);
+  assert.equal(infraCause(["UNAVAILABLE: io exception"], "", dir), "driver");
+  writeFileSync(join(dir, "maestro.log"), "DeviceServerDiedException\n");
+  assert.equal(infraCause([], "some output", dir), "driver");
+  writeFileSync(join(dir, "flow/hierarchy.json"), JSON.stringify({ text: "System UI isn't responding" }));
+  assert.equal(infraCause(["Assertion is false: id: TabBar_Today is visible"], "x", dir), "system-dialog");
 });
 
 test("a flow's # hold: header names the operations it holds", () => {
@@ -139,26 +140,6 @@ test("a flow's # fail: header names the operations it fails, apart from its hold
   assert.deepEqual(flowEmpties(text), ["Flow"]);
   assert.deepEqual(flowHolds(text), []);
   assert.deepEqual(flowFails("# fixture: subscriber\nappId: x\n---\n- launchApp\n"), []);
-});
-
-test("a reference/rn checkout behind the pinned commit is stale; the pinned one and an export aren't", () => {
-  const root = mkdtempSync(join(tmpdir(), "stale-ref-"));
-  const git = (cwd: string, ...args: string[]) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, encoding: "utf8" }).stdout.trim();
-  const rn = join(root, "reference/rn");
-  mkdirSync(rn, { recursive: true });
-  git(rn, "init", "-q");
-  git(rn, "commit", "-q", "--allow-empty", "-m", "old freeze");
-  const old = git(rn, "rev-parse", "HEAD");
-  git(rn, "commit", "-q", "--allow-empty", "-m", "new freeze");
-  const pinned = git(rn, "rev-parse", "HEAD");
-  git(root, "init", "-q");
-  git(root, "update-index", "--add", "--cacheinfo", `160000,${pinned},reference/rn`);
-  git(root, "commit", "-q", "-m", "pin");
-  assert.equal(staleReference(root), null);
-  git(rn, "checkout", "-q", old);
-  assert.match(staleReference(root) ?? "", /not the pinned .*git submodule update reference\/rn/);
-  writeFileSync(join(rn, ".rn2native-export"), `${pinned}\n`);
-  assert.equal(staleReference(root), null);
 });
 
 test("a flow's fixture comes from the flow's own checkout, else the main one", () => {

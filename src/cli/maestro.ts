@@ -39,8 +39,8 @@ export const showsForeignSystemDialog = (dir: string): boolean => {
 
 /**
  * The driver dying mid-step, in a Maestro debug directory's `maestro.log`: the step is left RUNNING,
- * not FAILED, so `failedSteps` finds nothing, and bin/e2e's output doesn't carry the exception
- * (auth.login's Android repair, 2026-11-22: `DeviceServerDiedException` during inputText). Not
+ * not FAILED, so `failedSteps` finds nothing, and the run's output doesn't carry the exception
+ * (`DeviceServerDiedException` during an inputText). Not
  * "Failed to connect", which healthy runs log while the driver starts.
  */
 export const DRIVER_DIED = /DeviceServerDiedException|DEADLINE_EXCEEDED|UNAVAILABLE: io exception|device offline/;
@@ -48,6 +48,17 @@ export const DRIVER_DIED = /DeviceServerDiedException|DEADLINE_EXCEEDED|UNAVAILA
 export const driverDiedIn = (dir: string): boolean => {
   const log = join(dir, "maestro.log");
   return existsSync(log) && DRIVER_DIED.test(readFileSync(log, "utf8"));
+};
+
+/**
+ * Why a failed run is the device's or the driver's failure rather than the app's, or null:
+ *   "driver"         the driver failed (classifyFailure), or died mid-step with no failed step
+ *   "system-dialog"  a step failed under another app's "isn't responding" dialog
+ */
+export const infraCause = (messages: string[], output: string, debugDir: string): "driver" | "system-dialog" | null => {
+  if (classifyFailure(messages, output) === "INFRA" || (!messages.length && driverDiedIn(debugDir))) return "driver";
+  if (messages.length && showsForeignSystemDialog(debugDir)) return "system-dialog";
+  return null;
 };
 
 const SCRATCH_PREFIX = "rn2native-scratch-tmp-";
