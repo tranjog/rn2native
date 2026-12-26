@@ -1,3 +1,4 @@
+import { codePrefix } from "../../app.ts";
 import { camel, HEADER, pascal, placeholders, readShared, swiftName, swiftString, unique } from "./names.ts";
 import {
   type Config,
@@ -79,7 +80,7 @@ const stringTable = (): Buffer => {
 
 const stringAccessors = (): Buffer => {
   const groups = stringGroups(readShared<Strings>("strings/en.json"));
-  const lines = ["import Foundation", "", "/// User-facing copy from the RN reference (`shared/strings/en.json`).", "public enum MMStrings {"];
+  const lines = ["import Foundation", "", "/// User-facing copy from the RN reference (`shared/strings/en.json`).", `public enum ${codePrefix()}Strings {`];
   for (const [group, entries] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
     lines.push(`    public enum ${pascal(group)} {`);
     const members = entries.map(([key, value]): [string, string] => {
@@ -91,7 +92,7 @@ const stringAccessors = (): Buffer => {
       const values = args.map((n) => `arg${n}`).join(", ");
       return [name, `        public static func ${name}(${params}) -> String { String(format: ${localized}, ${values}) }`];
     });
-    lines.push(...unique(members, `MMStrings.${group}`).map(([, line]) => line).sort());
+    lines.push(...unique(members, `${codePrefix()}Strings.${group}`).map(([, line]) => line).sort());
     lines.push("    }");
   }
   lines.push("}");
@@ -101,17 +102,17 @@ const stringAccessors = (): Buffer => {
 const tokens = (): Buffer => {
   const design = readShared<Tokens>("design/tokens.json");
   const round = (n: number) => Number(n.toFixed(4));
-  const lines = ["import SwiftUI", "", "/// Colors from the RN theme (`app/theme/colors.ts`).", "public enum MMColor {"];
+  const lines = ["import SwiftUI", "", "/// Colors from the RN theme (`shared/design/tokens.json`).", `public enum ${codePrefix()}Color {`];
   for (const [name, { r, g, b, a }] of Object.entries(design.colors).sort()) {
     lines.push(
       `    public static let ${swiftName(camel(name))} = Color(.sRGB, red: ${round(r / 255)}, green: ${round(g / 255)}, blue: ${round(b / 255)}, opacity: ${round(a)})`,
     );
   }
-  lines.push("}", "", "/// PostScript names of the RN font roles (`app/theme/fonts.ts`).", "public enum MMFontName {");
+  lines.push("}", "", "/// PostScript names of the RN font roles (`shared/design/tokens.json`).", `public enum ${codePrefix()}FontName {`);
   for (const [role, name] of Object.entries(design.fonts).sort()) {
     lines.push(`    public static let ${swiftName(camel(role))} = ${swiftString(name)}`);
   }
-  lines.push("}", "", "public enum MMSizing {");
+  lines.push("}", "", `public enum ${codePrefix()}Sizing {`);
   for (const [name, value] of Object.entries(design.sizing).sort()) {
     lines.push(`    public static let ${swiftName(camel(name))}: CGFloat = ${value}`);
   }
@@ -125,7 +126,7 @@ export const swift = {
     new Map([
       [`${CORE}/Generated/TestID.swift`, testIds()],
       [`${CORE}/Generated/AppConfig.swift`, appConfig()],
-      [`${CORE}/Generated/MMStrings.swift`, stringAccessors()],
+      [`${CORE}/Generated/${codePrefix()}Strings.swift`, stringAccessors()],
       [`${CORE}/Resources/en.lproj/Localizable.strings`, stringTable()],
       [`${DESIGN}/Generated/Tokens.swift`, tokens()],
     ]),

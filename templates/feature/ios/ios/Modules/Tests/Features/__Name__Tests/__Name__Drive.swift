@@ -1,6 +1,6 @@
 import Core
 import Foundation
-import MMTestSupport
+import __Prefix__TestSupport
 import Testing
 
 @testable import __Name__Feature
@@ -10,7 +10,7 @@ import Testing
 @MainActor
 struct __Name__Drive {
     @Test func drive() async throws {
-        let clock = MMClock.fixed(Date(timeIntervalSince1970: 1_794_038_400))
+        let clock = __Prefix__Clock.fixed(Date(timeIntervalSince1970: 1_794_038_400))
         let model = __Name__Model(dependencies: .init(clock: clock))
         try await Drive.run(
             send: { (action: __Name__Model.Action) in await model.send(action).value },

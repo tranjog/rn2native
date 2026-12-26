@@ -34,6 +34,7 @@ Everything rn2native builds, installs, generates or scaffolds takes the app's na
 | Key | Meaning |
 |---|---|
 | `name` | The name the system shows for the app: an "isn't responding" dialog naming it is the app's own failure, one naming any other app is the device's |
+| `code_prefix` | The prefix of the code's shared names. Generated: `<prefix>Strings`, `<prefix>Color`, `<prefix>FontName`, `<prefix>Sizing` (Swift), `<prefix>Colors`, `<prefix>Fonts`, `<prefix>Sizing` and `<prefix>_strings.xml` (Android). The feature templates also use it for the project's own `<prefix>Clock` and `<prefix>TestSupport`. Default: `name` in PascalCase (`My App` → `MyApp`) |
 | `ios.bundle_id` | The iOS app's bundle identifier: what is installed, launched and seeded on a simulator |
 | `ios.project` | The Xcode project, relative to the project root |
 | `ios.scheme` | The scheme that builds the app |

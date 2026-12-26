@@ -1,4 +1,4 @@
-import { androidPackage, injectedEnvName } from "../../app.ts";
+import { androidPackage, codePrefix, injectedEnvName, resourcePrefix } from "../../app.ts";
 import { camel, HEADER, kotlinName, kotlinString, pascal, placeholders, readShared, unique } from "./names.ts";
 import {
   type AssetManifest,
@@ -97,7 +97,7 @@ const strings = (): Buffer => {
 };
 
 /**
- * The same copy as mm_strings.xml, by R.string id, for `EnglishStrings` (core's AppStrings.kt):
+ * The same copy as <prefix>_strings.xml, by R.string id, for `EnglishStrings` (core's AppStrings.kt):
  * code that resolves copy where there are no Android resources (JVM tests) gets what
  * `Resources.getString` would. Formatted entries hold the same `%1$s` format the XML does.
  */
@@ -110,7 +110,7 @@ const englishStrings = (): Buffer => {
   const lines = [
     `import ${androidPackage("core.R")}`,
     "",
-    "/** `shared/strings/en.json` by `R.string` id, as `mm_strings.xml` resolves it. */",
+    `/** \`shared/strings/en.json\` by \`R.string\` id, as \`${stringsXml()}\` resolves it. */`,
     "internal object EnglishCopy {",
     "    val byId: Map<Int, String> by lazy {",
     "        mapOf(",
@@ -139,19 +139,19 @@ const tokens = (): Buffer => {
     "import androidx.compose.ui.text.font.FontFamily",
     `import ${androidPackage("designsystem.R")}`,
     "",
-    "/** Colors from the RN theme (app/theme/colors.ts). */",
-    "object MMColors {",
+    "/** Colors from the RN theme (shared/design/tokens.json). */",
+    `object ${codePrefix()}Colors {`,
   ];
   for (const [name, { r, g, b, a }] of Object.entries(design.colors).sort()) {
     lines.push(`    val ${kotlinName(camel(name))} = Color(0x${hex(Math.round(a * 255))}${hex(r)}${hex(g)}${hex(b)})`);
   }
-  lines.push("}", "", "/** The RN font roles (app/theme/fonts.ts). */", "object MMFonts {");
+  lines.push("}", "", "/** The RN font roles (shared/design/tokens.json). */", `object ${codePrefix()}Fonts {`);
   for (const [role, name] of Object.entries(design.fonts).sort()) {
     const resource = name.toLowerCase().replace(/-/g, "_");
     if (!fonts.has(resource)) throw new Error(`tokens: font ${name} has no asset ${resource}`);
     lines.push(`    val ${kotlinName(camel(role))} = FontFamily(Font(R.font.${resource}))`);
   }
-  lines.push("}", "", "object MMSizing {");
+  lines.push("}", "", `object ${codePrefix()}Sizing {`);
   for (const [name, value] of Object.entries(design.sizing).sort()) {
     lines.push(`    const val ${kotlinName(camel(name))} = ${value}`);
   }
@@ -159,19 +159,22 @@ const tokens = (): Buffer => {
   return file(designPkg(), lines);
 };
 
+/** The generated string resources' file: <prefix>_strings.xml, so it can't clash with the app's own strings.xml. */
+const stringsXml = () => `${resourcePrefix()}_strings.xml`;
+
 const kotlinDir = (main: string, pkg: string) => `${main}/kotlin/${pkg.replace(/\./g, "/")}`;
 
 export const kotlin = {
   // A getter: the packages come from the project's config, read when the generator runs.
   get owns() {
-    return [kotlinDir(CORE, corePkg()), `${CORE}/res/values/mm_strings.xml`, kotlinDir(DESIGN, designPkg())];
+    return [kotlinDir(CORE, corePkg()), `${CORE}/res/values/${stringsXml()}`, kotlinDir(DESIGN, designPkg())];
   },
   generate: (): Map<string, Buffer> =>
     new Map([
       [`${kotlinDir(CORE, corePkg())}/TestTags.kt`, testTags()],
       [`${kotlinDir(CORE, corePkg())}/AppConfig.kt`, appConfig()],
       [`${kotlinDir(CORE, corePkg())}/EnglishCopy.kt`, englishStrings()],
-      [`${CORE}/res/values/mm_strings.xml`, strings()],
+      [`${CORE}/res/values/${stringsXml()}`, strings()],
       [`${kotlinDir(DESIGN, designPkg())}/Tokens.kt`, tokens()],
     ]),
 };

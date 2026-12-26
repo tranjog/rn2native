@@ -20,6 +20,8 @@ import { configFile } from "./home.ts";
 export type AppIdentity = {
   /** The name the system shows for the app (an ANR dialog's "<name> isn't responding"). */
   name: string;
+  /** The prefix of the generated code's names (<prefix>Strings, <prefix>Color…). Default: `name` in PascalCase. */
+  code_prefix?: string;
   ios: { bundle_id: string; project: string; scheme: string; product?: string };
   android: { application_id: string; namespace: string; app_package?: string };
 };
@@ -43,6 +45,28 @@ export const appIdentity = (path = configFile("config.json")): AppIdentity => {
   if (!PACKAGE.test(raw.android.namespace)) throw new AppUnset(`app.android.namespace "${raw.android.namespace}" isn't a package name like com.example`);
   return raw;
 };
+
+const PREFIX = /^[A-Z][A-Za-z0-9]*$/;
+
+/** The generated names' prefix: `code_prefix`, else the app's name in PascalCase ("My App" → MyApp). */
+export const codePrefix = (app = appIdentity()): string => {
+  const prefix =
+    app.code_prefix ??
+    app.name
+      .split(/[^A-Za-z0-9]+/)
+      .filter(Boolean)
+      .map((word) => word[0].toUpperCase() + word.slice(1))
+      .join("");
+  if (!PREFIX.test(prefix)) throw new AppUnset(`app.code_prefix "${prefix}" must start with an upper-case letter and hold only letters and digits (set app.code_prefix)`);
+  return prefix;
+};
+
+/** The prefix as a resource-name part: MyApp → my_app. */
+export const resourcePrefix = (prefix = codePrefix()) =>
+  prefix
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
+    .toLowerCase();
 
 export const appIds = (app = appIdentity()) => ({ ios: app.ios.bundle_id, android: app.android.application_id });
 

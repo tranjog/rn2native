@@ -10,7 +10,7 @@ import { FIXTURE } from "../testing.ts";
 import { FEATURE_ID, REGISTRY, addRoutes, addSwiftFeature, featureRoutes, names, plan } from "./scaffold.ts";
 
 test("a feature id names the module on both platforms", () => {
-  assert.deepEqual(names("auth.forgot-password", "com.example", ":data"), {
+  assert.deepEqual(names("auth.forgot-password", "com.example", ":data", "Shop"), {
     __feature__: "auth.forgot-password",
     __Name__: "AuthForgotPassword",
     __module__: "auth-forgot-password",
@@ -18,9 +18,11 @@ test("a feature id names the module on both platforms", () => {
     __namespace_path__: "com/example",
     __namespace__: "com.example",
     __data_module__: ":data",
+    __Prefix__: "Shop",
   });
-  // Without one, the namespace is the project's (.rn2native/config.json "app").
+  // Without them, the namespace and the prefix are the project's (.rn2native/config.json "app").
   assert.equal(names("today.index").__namespace__, "com.example.myapp");
+  assert.equal(names("today.index").__Prefix__, "MyApp");
   assert.ok(FEATURE_ID.test("today.index"));
   assert.ok(!FEATURE_ID.test("Today.Index") && !FEATURE_ID.test("today") && !FEATURE_ID.test("today..index"));
 });
