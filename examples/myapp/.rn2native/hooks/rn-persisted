@@ -1,0 +1,18 @@
+#!/usr/bin/env node
+// What a journey stored, comparable: the persisted cart and orders from RN's storage dump
+// (rn2native-storage/1), without the order ids and timestamps the server assigns
+// (docs/hooks.md#rn-persisted).
+let input = "";
+process.stdin.on("data", (chunk) => (input += chunk)).on("end", () => {
+  const { dump } = JSON.parse(input);
+  const store = dump.stores?.["mmkv.default"] ?? {};
+  const json = (key) => (store[key]?.type === "string" ? JSON.parse(store[key].value) : null);
+  const orders = json("orders") ?? [];
+  process.stdout.write(
+    JSON.stringify({
+      schema: "rn2native-parity-persisted/1",
+      cart: (json("cart")?.items ?? []).map((item) => `${item.sku}x${item.quantity}`).sort(),
+      orders: orders.map((order) => ({ items: order.items.length, total: order.total })),
+    }),
+  );
+});

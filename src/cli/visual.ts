@@ -149,7 +149,11 @@ const pairs = (scope: GateScope): { pairs: Pair[]; unpaired: string[] } => {
 export const readMask = (dir: string): Mask | null => (existsSync(join(dir, "mask.json")) ? (JSON.parse(readFileSync(join(dir, "mask.json"), "utf8")) as Mask) : null);
 
 /** The route as the journey compares it: RN records its navigation tree, native the screen name. */
-export const route = (dir: string): unknown => toParityState(JSON.parse(readFileSync(join(dir, "state.json"), "utf8"))).route ?? null;
+export const route = (dir: string): unknown => {
+  const value = toParityState(JSON.parse(readFileSync(join(dir, "state.json"), "utf8"))).route ?? null;
+  // A navigation route recorded whole ({ current, path, ... }, as an RN probe may) is its current screen.
+  return value && typeof value === "object" && "current" in value ? (value as { current: unknown }).current : value;
+};
 
 type PairResult = {
   flow: string;

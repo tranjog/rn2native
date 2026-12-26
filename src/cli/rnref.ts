@@ -14,7 +14,7 @@ import { config } from "./util.ts";
 /** The RN reference device for `platform`, or null when none is configured. */
 export const referenceDevice = (platform: Platform): string | null => config().rn_reference_devices?.[platform] ?? null;
 
-/** Whether the device needs the RN build installed: anything but an mm-installed RN build at least as new. */
+/** Whether the device needs the RN build installed: anything but an rn2native-installed RN build at least as new. */
 export const needsRnInstall = (installed: { app: string; installed_at: string } | null, builtAt: string): boolean =>
   !installed || installed.app !== "rn" || installed.installed_at < builtAt;
 

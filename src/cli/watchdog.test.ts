@@ -27,12 +27,12 @@ test("a wall-clock run stops the command and what it started at the deadline", (
 test("a wall-clock run passes the command's output and exit code through", () => {
   const outcome = run("sh", ["-c", "echo out; echo err >&2; exit 3"], { timeoutMinutes: 1, wallClock: true });
   assert.deepEqual([outcome.status, outcome.stdout, outcome.stderr, outcome.timedOut, outcome.missing], [3, "out\n", "err\n", false, false]);
-  const missing = run("mm-no-such-command", [], { timeoutMinutes: 1, wallClock: true });
+  const missing = run("rn2native-no-such-command", [], { timeoutMinutes: 1, wallClock: true });
   assert.deepEqual([missing.missing, missing.timedOut], [true, false]);
 });
 
 test("a watched run stops once nothing in its folder changes for the idle time, and not while it does", () => {
-  const dir = mkdtempSync(join(tmpdir(), "mm-watchdog-"));
+  const dir = mkdtempSync(join(tmpdir(), "rn2native-watchdog-"));
   try {
     const idle = run("sh", ["-c", "sleep 60"], { timeoutMinutes: 1, wallClock: true, idle: { watch: dir, minutes: 0.05 } });
     assert.deepEqual([idle.stalled, idle.timedOut], [true, false]);

@@ -125,6 +125,7 @@ decodes `value` into its own types, and any correction to RN's data is the app's
 | Key | Meaning |
 |---|---|
 | `rn_checkout` | The React Native app's checkout, relative to the project root: the reference being ported |
+| `rn_ios_scheme` | Optional. The RN app's Xcode scheme, workspace and app name; by default the name of the one `ios/*.xcworkspace` |
 | `rn_reference_devices` | The simulator (UDID) and emulator (AVD) the RN reference builds are captured on |
 
 ## `parity`: the probe

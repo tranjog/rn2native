@@ -1,0 +1,18 @@
+#!/usr/bin/env node
+// Turns the RN probe's raw state (a Redux store, the navigation route) into what both apps must
+// agree on. The native probe writes this shape itself (docs/hooks.md#rn-state). Ids, timestamps and
+// anything else that differs from run to run are left out.
+let input = "";
+process.stdin.on("data", (chunk) => (input += chunk)).on("end", () => {
+  const { state } = JSON.parse(input);
+  const { auth, cart, settings } = state.stores ?? {};
+  process.stdout.write(
+    JSON.stringify({
+      schema: "rn2native-parity-state/1",
+      route: state.route?.current ?? null,
+      session: { signedIn: Boolean(auth?.token), plan: auth?.user?.plan ?? null },
+      cart: { items: (cart?.items ?? []).map((item) => `${item.sku}x${item.quantity}`).sort() },
+      settings: { darkMode: settings?.darkMode ?? false },
+    }),
+  );
+});

@@ -105,7 +105,7 @@ export const COMPOSE_RULES = {
   sha256: "a25378ec616add11d2b279a87f54ccffefea87917da13773ff753386d30c22e5",
 };
 
-const cacheDir = () => join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "mm-native");
+const cacheDir = () => join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "rn2native");
 const composeRulesJar = () => join(cacheDir(), `ktlint-compose-${COMPOSE_RULES.version}-all.jar`);
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 

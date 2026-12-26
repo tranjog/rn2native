@@ -13,5 +13,8 @@
         ]
       }
     }
+  },
+  "tolerance": {
+    "checkout.timerSeconds": 2
   }
 }

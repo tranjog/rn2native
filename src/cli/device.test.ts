@@ -40,7 +40,7 @@ test("logs and debug output lose the test account and token-like strings", () =>
   const clean = redact(text, ["tester@example.com", "pw-1234"]);
   assert.ok(!clean.includes("tester@example.com") && !clean.includes("pw-1234") && !clean.includes("eyJhbGci") && !clean.includes("abcdefghijklmnop"), clean);
   assert.match(clean, /\[redacted:test-account\].*\[redacted:bearer-token\]/);
-  const dir = mkdtempSync(join(tmpdir(), "mm-scrub-"));
+  const dir = mkdtempSync(join(tmpdir(), "rn2native-scrub-"));
   mkdirSync(join(dir, "debug"));
   writeFileSync(join(dir, "debug/commands.json"), '{"text":"pw-1234"}');
   writeFileSync(join(dir, "shot.png"), "pw-1234");
@@ -58,7 +58,7 @@ test("an assertion is the app's failure; a dead driver is INFRA", () => {
   assert.equal(classifyFailure(["io.grpc.StatusRuntimeException: UNAVAILABLE: io exception"], ""), "INFRA");
   assert.equal(classifyFailure([], "DeviceServerDiedException"), "INFRA");
   assert.equal(classifyFailure([], ""), "INFRA");
-  const dir = mkdtempSync(join(tmpdir(), "mm-maestro-"));
+  const dir = mkdtempSync(join(tmpdir(), "rn2native-maestro-"));
   mkdirSync(join(dir, "flow"));
   writeFileSync(join(dir, "flow/commands-(flow).json"), JSON.stringify([{ metadata: { status: "COMPLETED" } }, { metadata: { status: "FAILED", error: { message: "Element not found: X" } } }]));
   assert.deepEqual(failedSteps(dir), ["Element not found: X"]);

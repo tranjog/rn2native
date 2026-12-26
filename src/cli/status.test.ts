@@ -55,7 +55,7 @@ test("an escalation's draft PR isn't the feature's PR", () => {
 });
 
 test("a scope whose lock didn't list the checkpoint's flow still has it when the file exists", () => {
-  const root = mkdtempSync(join(tmpdir(), "mm-status-"));
+  const root = mkdtempSync(join(tmpdir(), "rn2native-status-"));
   const path = "shared/e2e/checkpoints/f.x/skeleton.yaml";
   assert.equal(checkpointFlow(root, "f.x", "skeleton", { flow: null }), null);
   mkdirSync(join(root, "shared/e2e/checkpoints/f.x"), { recursive: true });

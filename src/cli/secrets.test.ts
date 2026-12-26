@@ -9,7 +9,7 @@ import { configSecrets, envName, gradleName, injectedStatus, parseSettings, requ
 
 /** A fake checkout with the injected keys and the RN reference's config.json. */
 const checkout = (rn: Record<string, string> = { payments_sdk_key: "public_live_abc", graphql_bearer_token: "Bearer x/y" }) => {
-  const root = mkdtempSync(join(tmpdir(), "mm-secrets-"));
+  const root = mkdtempSync(join(tmpdir(), "rn2native-secrets-"));
   mkdirSync(join(root, "shared/config"), { recursive: true });
   writeFileSync(join(root, "shared/config/production.json"), JSON.stringify({ injected: ["payments_sdk_key", "graphql_bearer_token"] }));
   mkdirSync(join(root, "reference/rn/app/config"), { recursive: true });
@@ -63,8 +63,8 @@ test("rn2native config secrets writes the RN values to both places, idempotently
 
 test("worktrees link the main checkout's git-ignored secrets, even before they're written", async () => {
   const { linkShared } = await import("./worktree.ts");
-  const main = mkdtempSync(join(tmpdir(), "mm-main-"));
-  const worktree = mkdtempSync(join(tmpdir(), "mm-wt-"));
+  const main = mkdtempSync(join(tmpdir(), "rn2native-main-"));
+  const worktree = mkdtempSync(join(tmpdir(), "rn2native-wt-"));
   linkShared(main, worktree);
   linkShared(main, worktree);
   mkdirSync(join(main, "ios/Config"), { recursive: true });
@@ -76,7 +76,7 @@ test("a command run inside a feature worktree links the shared files there", asy
   const { execFileSync } = await import("node:child_process");
   const { featureRoot } = await import("./worktree.ts");
   const { withoutRepoVars } = await import("./util.ts");
-  const main = mkdtempSync(join(tmpdir(), "mm-main-"));
+  const main = mkdtempSync(join(tmpdir(), "rn2native-main-"));
   const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: withoutRepoVars(process.env) });
   git(main, "init", "-q", "-b", "main");
   git(main, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "--allow-empty", "-m", "main");
