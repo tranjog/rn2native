@@ -10,12 +10,13 @@
 //
 // It's static reading: names built at run time aren't seen. What it can't settle is a question.
 
-import { parse } from "@babel/parser";
 import { dirname, join, normalize } from "node:path";
 
+import { type Node, type SourceFile, SOURCE, appSources, attribute, constants, dotted, jsxName, load, parseSource, stringOf, walk } from "./ast.ts";
 import { type Fact, type Question, RnTree } from "./tree.ts";
 
-type Node = Record<string, any> & { type: string };
+export { parseSource };
+
 
 export type Session = "signed-in" | "signed-out";
 
@@ -42,111 +43,6 @@ export type NavigationFacts = {
   /** The pattern most root test IDs follow, with the screen name as its group, e.g. ^(\w+)_Screen$. */
   screen_test_id: Fact<string> | null;
 };
-
-// --- parsing ------------------------------------------------------------------------------------
-
-const SOURCE = /\.(?:[jt]sx?)$/;
-
-export const parseSource = (code: string, path: string): Node | null => {
-  try {
-    return parse(code, {
-      sourceType: "module",
-      errorRecovery: true,
-      plugins: [/\.tsx?$/.test(path) ? "typescript" : "flow", "jsx", "decorators-legacy", "classProperties"],
-    }) as unknown as Node;
-  } catch {
-    return null;
-  }
-};
-
-/** Every node under `node`, with its ancestors (nearest last). */
-const walk = (node: unknown, visit: (node: Node, ancestors: Node[]) => void, ancestors: Node[] = []): void => {
-  if (Array.isArray(node)) {
-    for (const item of node) walk(item, visit, ancestors);
-    return;
-  }
-  if (!node || typeof node !== "object" || typeof (node as Node).type !== "string") return;
-  const current = node as Node;
-  visit(current, ancestors);
-  const next = [...ancestors, current];
-  for (const [key, value] of Object.entries(current)) {
-    if (key === "loc" || key === "start" || key === "end" || key === "leadingComments" || key === "trailingComments" || key === "extra") continue;
-    if (value && typeof value === "object") walk(value, visit, next);
-  }
-};
-
-type SourceFile = { path: string; code: string; ast: Node };
-
-/** An expression without the wrappers that don't change its value: `as const`, `satisfies`, Object.freeze(…). */
-const unwrap = (node: Node | undefined): Node | undefined => {
-  if (!node) return node;
-  if (["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "ParenthesizedExpression"].includes(node.type)) return unwrap(node.expression);
-  if (node.type === "CallExpression" && dotted(node.callee) === "Object.freeze") return unwrap(node.arguments[0]);
-  return node;
-};
-
-/**
- * String constants: `const A = "x"`, `const R = { A: "x", B: { C: "y" } }` (frozen or `as const`
- * too), `enum R { A = "x" }`, by name (`A`, `R.A`, `R.B.C`).
- */
-const constants = (files: SourceFile[]): Map<string, string> => {
-  const out = new Map<string, string>();
-  const object = (prefix: string, node: Node | undefined, depth = 0) => {
-    const value = unwrap(node);
-    if (value?.type === "StringLiteral") out.set(prefix, value.value);
-    else if (value?.type === "TemplateLiteral" && value.expressions.length === 0) out.set(prefix, value.quasis[0]?.value.cooked ?? "");
-    else if (value?.type === "ObjectExpression" && depth < 4)
-      for (const prop of value.properties ?? []) {
-        const key = prop.key?.name ?? prop.key?.value;
-        if (prop.type === "ObjectProperty" && key !== undefined && !prop.computed) object(`${prefix}.${key}`, prop.value, depth + 1);
-      }
-  };
-  for (const file of files)
-    walk(file.ast, (node) => {
-      if (node.type === "VariableDeclarator" && node.id?.type === "Identifier") object(node.id.name, node.init);
-      if (node.type === "TSEnumDeclaration")
-        for (const member of node.members ?? []) {
-          const key = member.id?.name ?? member.id?.value;
-          if (key && member.initializer?.type === "StringLiteral") out.set(`${node.id.name}.${key}`, member.initializer.value);
-        }
-    });
-  return out;
-};
-
-/** An expression's dotted name: `Routes.Home` → "Routes.Home". */
-const dotted = (node: Node | undefined): string | null => {
-  if (!node) return null;
-  if (node.type === "Identifier") return node.name;
-  if ((node.type === "MemberExpression" || node.type === "OptionalMemberExpression") && !node.computed) {
-    const object = dotted(node.object);
-    return object && node.property?.type === "Identifier" ? `${object}.${node.property.name}` : null;
-  }
-  return null;
-};
-
-/** A string an expression stands for: a literal, a plain template, or a known constant. */
-const stringOf = (node: Node | undefined, known: Map<string, string>): string | null => {
-  if (!node) return null;
-  if (node.type === "StringLiteral") return node.value;
-  if (node.type === "TemplateLiteral" && node.expressions.length === 0) return node.quasis[0]?.value.cooked ?? null;
-  if (node.type === "JSXExpressionContainer") return stringOf(node.expression, known);
-  if (node.type === "TSAsExpression") return stringOf(node.expression, known);
-  const name = dotted(node);
-  return name ? (known.get(name) ?? null) : null;
-};
-
-const jsxName = (node: Node | undefined): string | null => {
-  if (!node) return null;
-  if (node.type === "JSXIdentifier") return node.name;
-  if (node.type === "JSXMemberExpression") {
-    const object = jsxName(node.object);
-    return object ? `${object}.${node.property.name}` : null;
-  }
-  return null;
-};
-
-const attribute = (element: Node, name: string): Node | undefined =>
-  element.openingElement?.attributes?.find((a: Node) => a.type === "JSXAttribute" && a.name?.name === name)?.value;
 
 // --- the session a condition stands for -----------------------------------------------------------
 
@@ -307,11 +203,6 @@ export const navigatesTo = (body: Node, code: string, known: Map<string, string>
   return out;
 };
 
-const load = (tree: RnTree, path: string): SourceFile | null => {
-  const code = tree.read(path);
-  const ast = code === null ? null : parseSource(code, path);
-  return ast ? { path, code: code!, ast } : null;
-};
 
 // --- React Navigation --------------------------------------------------------------------------
 
@@ -507,11 +398,13 @@ export const screenTestIdPattern = (routes: Route[]): string | null => {
   return `^${escape(before)}([A-Za-z0-9]+)${escape(after)}$`;
 };
 
-export const detectNavigation = (tree: RnTree, sourceDirs: string[], libraries: string[]): { facts: NavigationFacts; questions: Question[] } => {
-  const paths = sourceDirs.flatMap((dir) => tree.files(dir, (path) => SOURCE.test(path) && !/\.(test|spec)\.|__tests__|\.d\.ts$/.test(path)));
-  for (const entry of ["App.tsx", "App.ts", "App.jsx", "App.js", "index.js", "index.ts"]) if (tree.read(entry) !== null) paths.push(entry);
-  const files = [...new Set(paths)].map((path) => load(tree, path)).filter((file): file is SourceFile => file !== null);
-  const known = constants(files);
+export const detectNavigation = (
+  tree: RnTree,
+  sourceDirs: string[],
+  libraries: string[],
+  files: SourceFile[] = appSources(tree, sourceDirs),
+  known: Map<string, string> = constants(files),
+): { facts: NavigationFacts; questions: Question[] } => {
   const defined = definitions(files);
   const questions: Question[] = [];
 

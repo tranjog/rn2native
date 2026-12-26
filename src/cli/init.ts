@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { analyze } from "../analyze/index.ts";
-import { mergeConfig, proposedConfig } from "../analyze/config.ts";
+import { mergeConfig, proposedConfig, proposedEndpoints } from "../analyze/config.ts";
 import { CONFIG_DIR, ROOT } from "../home.ts";
 import { type Result, UsageError, result } from "./result.ts";
 import { parseArgs } from "./util.ts";
@@ -27,6 +27,14 @@ export const init = (args: string[], root = ROOT): Result => {
     writeFileSync(join(root, CONFIG_DIR, "analysis.json"), `${JSON.stringify(analysis, null, 2)}\n`);
     if (merge.added.length) writeFileSync(configPath, `${JSON.stringify(merge.config, null, 2)}\n`);
   }
+  // The REST endpoints, named, when the project has no list yet.
+  const endpointsPath = join(root, "shared/api/endpoints.json");
+  const endpoints = analysis.project && merge.config.data?.api !== "graphql" ? proposedEndpoints(analysis) : null;
+  const writesEndpoints = Boolean(endpoints) && !existsSync(endpointsPath);
+  if (writesEndpoints && !flags.has("dry-run")) {
+    mkdirSync(join(root, "shared/api"), { recursive: true });
+    writeFileSync(endpointsPath, `${JSON.stringify(endpoints, null, 2)}\n`);
+  }
   const data = {
     rn_root: analysis.rn_root,
     kind: analysis.project?.kind.value ?? null,
@@ -36,7 +44,9 @@ export const init = (args: string[], root = ROOT): Result => {
     config_added: merge.added,
     config_differs: merge.differs,
     notes: analysis.notes,
-    written: flags.has("dry-run") ? [] : [`${CONFIG_DIR}/analysis.json`, ...(merge.added.length ? [`${CONFIG_DIR}/config.json`] : [])],
+    sign_in: analysis.stack.code?.sign_in ? { kind: analysis.stack.code.sign_in.kind, call: analysis.stack.code.sign_in.call, seedable: analysis.stack.code.sign_in.seedable } : null,
+    session_keys: analysis.stack.code?.session_keys.map((k) => `${k.key} (${k.store})`) ?? [],
+    written: flags.has("dry-run") ? [] : [`${CONFIG_DIR}/analysis.json`, ...(merge.added.length ? [`${CONFIG_DIR}/config.json`] : []), ...(writesEndpoints ? ["shared/api/endpoints.json"] : [])],
   };
   // A question already answered in the config isn't asked.
   const open = analysis.questions.filter((q) => !configured(merge.config, q.key));

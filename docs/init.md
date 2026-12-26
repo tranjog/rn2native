@@ -26,6 +26,12 @@ finds the one workspace that depends on `react-native` or `expo`.
 | Navigation: the routes, the navigator holding each, which are behind sign-in, each screen's root test ID | React Navigation (JSX `<N.Screen>` in `<N.Navigator>`/`<N.Group>`, and the static `screens`/`groups` config), Expo Router (the files under `app/`, `<Stack.Protected guard>`, `<Redirect>`), Wix Navigation (`registerComponent`, `setRoot`). Route names given as constants (`Routes.Home`, enums) are resolved |
 | The screen each session launches on, and its test ID | the root navigator's initial route (or first), followed into nested navigators; for Expo Router, the `index` route |
 | The pattern of screens' root test IDs (`HomeScreen`, `home_root`, …) | what most root test IDs share around the screen name |
+| The stores holding the app's state | Redux `configureStore`/`createStore`, Zustand `create`, a MobX State Tree root model, MobX classes, Jotai and Recoil atoms |
+| The network clients and their base URLs | `axios.create`, `new ApolloClient`/`HttpLink`, urql, graphql-request, ky, `fetch`, Supabase |
+| The REST endpoints the app calls | `get`/`post`/… on axios, its instances, ky or an `api`/`client` object, and `fetch(url, { method })`, with literal or template URLs (`${API}/users/${id}` → `/users/:id`) |
+| The GraphQL operations | `gql`/`graphql` tags and `.graphql` files: name, type, variables |
+| How a user signs in | a GraphQL mutation or REST POST named like log in, sign in or authenticate; Supabase, Firebase, Amplify, Auth0 or AppAuth calls |
+| The storage keys that hold the session | writes to MMKV, AsyncStorage, Expo SecureStore, encrypted storage or the Keychain whose key reads like a token, session, JWT or e-mail. Storage wrappers count too: a function that passes its first parameter as a store write's key (`saveString(key, value)`) |
 
 Each fact in `analysis.json` names the files it came from.
 
@@ -41,6 +47,8 @@ Each fact in `analysis.json` names the files it came from.
 - `data.api`: `graphql`, `rest` or `both`, from the data libraries.
 - `rn_sources.source_dirs`.
 - `launch`: `{ "signed-in": { screen, test_id }, "signed-out": { … } }`. `rn2native app launch` waits for these test IDs, the parity runner names the launch checkpoint after the signed-in screen, and a manifest state with no `entry` starts on its session's screen.
+- `parity.fixtures.keep_from_device`: each session key in the key-value store, with a placeholder. Fixtures hold the placeholder, and seeding keeps the device's own value.
+- `shared/api/endpoints.json`, for a REST app without one: the endpoints found, each named (`GET /products/:id` → `GetProduct`; [data-layer.md](data-layer.md)).
 - `screen_test_id`: the root test ID pattern, the screen name as its group. A flow that waits for a matching ID arrives on that screen, which is a checkpoint boundary.
 
 A key the project already set is never changed. When the analysis found something else, init reports
@@ -63,7 +71,10 @@ Set the key and run init again.
 
 - storage rn2native can't read on a device yet (Realm, SQLite, the Keychain…);
 - native libraries the table doesn't know;
-- an Expo managed app, which needs `npx expo prebuild` before its reference build.
+- an Expo managed app, which needs `npx expo prebuild` before its reference build;
+- an auth SDK that keeps its session in its own native storage (Firebase, Amplify, Auth0, AppAuth). rn2native can't write that session, so flows sign in through the app's sign-in screens;
+- session values only in secure storage, which fixtures can't hold;
+- no sign-in found: write the `sign-in` hook by hand ([hooks.md](hooks.md)).
 
 ## Teaching it a library
 

@@ -174,3 +174,66 @@ test("a splash screen that sends signed-in users on: they land where it navigate
   assert.equal(n.screen_test_id?.value, "^([A-Za-z0-9]+)\\.screen$");
   assert.deepEqual(a.questions.map((q) => q.id), ["bundle-id", "application-id"]);
 });
+
+const strip = <T extends { file?: string; line?: number }>(items: T[]) => items.map(({ file: _f, line: _l, ...rest }) => rest);
+
+test("the stack in the code: a Redux store, an axios client, REST endpoints, a REST sign-in, session keys in MMKV", () => {
+  const code = analyze(join(APPS, "bare-shop"), APPS).stack.code!;
+  assert.deepEqual(strip(code.stores), [{ kind: "redux", name: "store" }]);
+  assert.deepEqual(strip(code.clients), [{ kind: "axios", base_url: "Config.API_URL" }, { kind: "fetch", base_url: null }]);
+  assert.deepEqual(code.endpoints.map((e) => `${e.method} ${e.path}`), ["POST /auth/login", "GET /v1/products", "GET /v1/products/:id", "POST /v1/carts/current/items", "GET /v1/categories"]);
+  assert.deepEqual([code.sign_in?.kind, code.sign_in?.call, code.sign_in?.variables, code.sign_in?.seedable], ["rest", "POST /auth/login", ["email", "password"], true]);
+  assert.deepEqual(strip(code.session_keys), [{ key: "auth_token", store: "kv" }, { key: "refresh_token", store: "kv" }], "an instance made in another file; a key from a constant; not last_screen");
+});
+
+test("the stack in the code: Zustand stores, Apollo, gql operations, a GraphQL sign-in, a key in secure storage", () => {
+  const a = analyze(join(APPS, "expo-notes"), APPS);
+  const code = a.stack.code!;
+  assert.deepEqual(code.stores.map((s) => s.name), ["useNotes", "useSettings"]);
+  assert.deepEqual(strip(code.clients), [{ kind: "apollo", base_url: "https://api.example.dev/graphql" }]);
+  assert.deepEqual(code.operations.map((o) => [o.name, o.type, o.variables]), [["SignIn", "mutation", ["email", "password"]], ["Notes", "query", ["first"]]]);
+  assert.deepEqual([code.sign_in?.kind, code.sign_in?.call], ["graphql", "SignIn"]);
+  assert.deepEqual(code.session_keys.map((k) => [k.key, k.store]), [["session_token", "kv"], ["refresh_token", "secure"]]);
+  assert.ok(a.notes.some((note) => note.includes("secure storage")));
+});
+
+test("an auth SDK that keeps its own session is noted: flows sign in through the app's screens", () => {
+  const a = analyze(join(APPS, "splash-app"), APPS);
+  assert.deepEqual([a.stack.code?.sign_in?.kind, a.stack.code?.sign_in?.seedable], ["firebase", false]);
+  assert.ok(a.notes.some((note) => note.includes("firebase") && note.includes("sign-in screens")));
+});
+
+test("REST paths and endpoint names", async () => {
+  const { endpointName, pathOf, singular } = await import("./stack.ts");
+  const { parseSource } = await import("./ast.ts");
+  const expr = (source: string) => (parseSource(`x = ${source};`, "a.ts") as any).program.body[0].expression.right;
+  assert.equal(pathOf(expr("`${API}/users/${id}/posts?limit=2`"), new Map()), "/users/:id/posts");
+  assert.equal(pathOf(expr('"https://api.example.com/v2/items/"'), new Map()), "/v2/items");
+  assert.equal(pathOf(expr('"items"'), new Map()), null);
+  assert.deepEqual(
+    [["GET", "/v1/products"], ["GET", "/v1/products/:id"], ["POST", "/auth/login"], ["GET", "/users/:id/posts"], ["DELETE", "/categories/:id"], ["POST", "/token/refresh"]].map(([m, p]) => endpointName(m, p)),
+    ["GetProducts", "GetProduct", "AuthLogin", "GetUserPosts", "DeleteCategory", "TokenRefresh"],
+  );
+  assert.deepEqual(["addresses", "boxes", "status", "categories"].map(singular), ["address", "box", "status", "category"]);
+});
+
+test("init keeps session keys from the device and names the REST endpoints", () => {
+  const project = mkdtempSync(join(tmpdir(), "rn2native-init-stack-"));
+  execFileSync("git", ["init", "-q"], { cwd: project });
+  cpSync(join(APPS, "bare-shop"), join(project, "rn"), { recursive: true });
+  const out = init(["--rn", join(project, "rn")], project);
+  const config = JSON.parse(readFileSync(join(project, ".rn2native/config.json"), "utf8"));
+  assert.deepEqual(config.parity.fixtures.keep_from_device, { auth_token: "<redacted-auth_token>", refresh_token: "<redacted-refresh_token>" });
+  const endpoints = JSON.parse(readFileSync(join(project, "shared/api/endpoints.json"), "utf8")).endpoints;
+  assert.deepEqual(endpoints.map((e: { name: string }) => e.name), ["AuthLogin", "GetProducts", "GetProduct", "CreateCartCurrentItems", "GetCategories"]);
+  assert.ok((out.data.written as string[]).includes("shared/api/endpoints.json"));
+  // A list the project already has is left alone.
+  writeFileSync(join(project, "shared/api/endpoints.json"), '{"endpoints":[]}');
+  init(["--rn", join(project, "rn")], project);
+  assert.equal(readFileSync(join(project, "shared/api/endpoints.json"), "utf8"), '{"endpoints":[]}');
+});
+
+test("a storage wrapper's calls are store writes: save(key, value) around AsyncStorage.setItem", () => {
+  const code = analyze(join(APPS, "splash-app"), APPS).stack.code!;
+  assert.deepEqual(code.session_keys.map((k) => [k.key, k.store]), [["jwt", "kv"]], "not the theme");
+});

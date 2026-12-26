@@ -67,7 +67,10 @@ request is named by its method and path, with id-like segments (numbers, UUIDs, 
 as `:id`: `GET /posts/:id/comments`.
 
 List the endpoints the app calls. Names make the trace diff readable, and they're how flows and
-`parity-ignore.json` refer to a request.
+`parity-ignore.json` refer to a request. `rn2native init` writes a first list from the calls it
+finds in the RN code (axios and its instances, ky, `fetch`): `GET /products/:id` is named
+`GetProduct`, `POST /auth/login` `AuthLogin`. Check the names, and add the calls it couldn't read
+(URLs built at run time).
 
 ## The probe's network trace
 
@@ -118,11 +121,8 @@ parsed. Ids and the row order in its lists are ignored with an owner-approved ru
 }
 ```
 
-## Still GraphQL-only
+## Response mocks with REST
 
-These assume the first port's backend, and are being generalized:
-
-- `rn2native app sign-in`, which signs in through the backend's GraphQL `Authenticate` operation;
-- the `hold`, `empty` and `fail` response mocks, which are keyed by operation name. With REST, the
-  endpoint names above serve as the keys, but the native probe's mocks have to match them;
-- the probe's storage, and the projection of the RN app's state.
+The `hold`, `empty` and `fail` mocks are keyed by name: GraphQL operation names, or the endpoint
+names above. The native probe has to recognise the same names, so it reads `shared/api/endpoints.json`
+to name each request before it checks the mocks.
