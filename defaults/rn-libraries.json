@@ -1,0 +1,690 @@
+{
+  "description": "What rn2native knows about React Native libraries: each package's category and its native counterparts. rn2native init uses it to read an app's stack. A package matches by name, or by prefix when the entry ends in *. Extend it with a row, not code.",
+  "libraries": [
+    {
+      "package": "@react-navigation/native",
+      "category": "navigation",
+      "role": "react-navigation",
+      "ios": "NavigationStack",
+      "android": "Navigation Compose"
+    },
+    {
+      "package": "expo-router",
+      "category": "navigation",
+      "role": "expo-router",
+      "ios": "NavigationStack",
+      "android": "Navigation Compose"
+    },
+    {
+      "package": "react-native-navigation",
+      "category": "navigation",
+      "role": "wix-navigation",
+      "ios": "NavigationStack",
+      "android": "Navigation Compose"
+    },
+    {
+      "package": "react-router-native",
+      "category": "navigation",
+      "role": "react-router",
+      "ios": "NavigationStack",
+      "android": "Navigation Compose"
+    },
+    {
+      "package": "react-native-mmkv",
+      "category": "storage",
+      "role": "mmkv",
+      "ios": "MMKV",
+      "android": "MMKV",
+      "adapter": true
+    },
+    {
+      "package": "@react-native-async-storage/async-storage",
+      "category": "storage",
+      "role": "async-storage",
+      "ios": "AsyncStorage's files (read once, on upgrade)",
+      "android": "AsyncStorage's database (read once, on upgrade)",
+      "adapter": true
+    },
+    {
+      "package": "expo-secure-store",
+      "category": "storage",
+      "role": "secure-store",
+      "ios": "Keychain",
+      "android": "EncryptedSharedPreferences / Keystore"
+    },
+    {
+      "package": "react-native-keychain",
+      "category": "storage",
+      "role": "keychain",
+      "ios": "Keychain",
+      "android": "Keystore"
+    },
+    {
+      "package": "react-native-encrypted-storage",
+      "category": "storage",
+      "role": "encrypted-storage",
+      "ios": "Keychain",
+      "android": "EncryptedSharedPreferences"
+    },
+    {
+      "package": "expo-sqlite",
+      "category": "storage",
+      "role": "sqlite",
+      "ios": "SQLite (GRDB)",
+      "android": "Room"
+    },
+    {
+      "package": "react-native-sqlite-storage",
+      "category": "storage",
+      "role": "sqlite",
+      "ios": "SQLite (GRDB)",
+      "android": "Room"
+    },
+    {
+      "package": "@op-engineering/op-sqlite",
+      "category": "storage",
+      "role": "sqlite",
+      "ios": "SQLite (GRDB)",
+      "android": "Room"
+    },
+    {
+      "package": "realm",
+      "category": "storage",
+      "role": "realm",
+      "ios": "Realm Swift",
+      "android": "Realm Kotlin"
+    },
+    {
+      "package": "@nozbe/watermelondb",
+      "category": "storage",
+      "role": "watermelondb",
+      "ios": "SQLite (GRDB)",
+      "android": "Room"
+    },
+    {
+      "package": "expo-file-system",
+      "category": "storage",
+      "role": "files",
+      "ios": "FileManager",
+      "android": "java.io / Context.filesDir"
+    },
+    {
+      "package": "redux",
+      "category": "state",
+      "role": "redux"
+    },
+    {
+      "package": "@reduxjs/toolkit",
+      "category": "state",
+      "role": "redux"
+    },
+    {
+      "package": "redux-persist",
+      "category": "state",
+      "role": "redux-persist"
+    },
+    {
+      "package": "mobx",
+      "category": "state",
+      "role": "mobx"
+    },
+    {
+      "package": "mobx-state-tree",
+      "category": "state",
+      "role": "mobx-state-tree"
+    },
+    {
+      "package": "zustand",
+      "category": "state",
+      "role": "zustand"
+    },
+    {
+      "package": "jotai",
+      "category": "state",
+      "role": "jotai"
+    },
+    {
+      "package": "recoil",
+      "category": "state",
+      "role": "recoil"
+    },
+    {
+      "package": "valtio",
+      "category": "state",
+      "role": "valtio"
+    },
+    {
+      "package": "xstate",
+      "category": "state",
+      "role": "xstate"
+    },
+    {
+      "package": "@apollo/client",
+      "category": "data",
+      "role": "graphql",
+      "ios": "Apollo iOS",
+      "android": "Apollo Kotlin"
+    },
+    {
+      "package": "urql",
+      "category": "data",
+      "role": "graphql",
+      "ios": "Apollo iOS",
+      "android": "Apollo Kotlin"
+    },
+    {
+      "package": "react-relay",
+      "category": "data",
+      "role": "graphql",
+      "ios": "Apollo iOS",
+      "android": "Apollo Kotlin"
+    },
+    {
+      "package": "graphql-request",
+      "category": "data",
+      "role": "graphql",
+      "ios": "Apollo iOS",
+      "android": "Apollo Kotlin"
+    },
+    {
+      "package": "aws-amplify",
+      "category": "data",
+      "role": "amplify",
+      "ios": "Amplify Swift",
+      "android": "Amplify Android"
+    },
+    {
+      "package": "@supabase/supabase-js",
+      "category": "data",
+      "role": "supabase",
+      "ios": "supabase-swift",
+      "android": "supabase-kt"
+    },
+    {
+      "package": "firebase",
+      "category": "data",
+      "role": "firebase",
+      "ios": "Firebase iOS SDK",
+      "android": "Firebase Android SDK"
+    },
+    {
+      "package": "@react-native-firebase/firestore",
+      "category": "data",
+      "role": "firestore",
+      "ios": "FirebaseFirestore",
+      "android": "firebase-firestore"
+    },
+    {
+      "package": "@react-native-firebase/database",
+      "category": "data",
+      "role": "firebase-database",
+      "ios": "FirebaseDatabase",
+      "android": "firebase-database"
+    },
+    {
+      "package": "axios",
+      "category": "data",
+      "role": "rest",
+      "ios": "URLSession",
+      "android": "OkHttp / Ktor"
+    },
+    {
+      "package": "ky",
+      "category": "data",
+      "role": "rest",
+      "ios": "URLSession",
+      "android": "OkHttp / Ktor"
+    },
+    {
+      "package": "@tanstack/react-query",
+      "category": "data",
+      "role": "query-cache",
+      "ios": "an observable repository",
+      "android": "a Flow-backed repository"
+    },
+    {
+      "package": "react-query",
+      "category": "data",
+      "role": "query-cache",
+      "ios": "an observable repository",
+      "android": "a Flow-backed repository"
+    },
+    {
+      "package": "swr",
+      "category": "data",
+      "role": "query-cache",
+      "ios": "an observable repository",
+      "android": "a Flow-backed repository"
+    },
+    {
+      "package": "@react-native-firebase/auth",
+      "category": "auth",
+      "role": "firebase-auth",
+      "ios": "FirebaseAuth",
+      "android": "firebase-auth"
+    },
+    {
+      "package": "react-native-auth0",
+      "category": "auth",
+      "role": "auth0",
+      "ios": "Auth0.swift",
+      "android": "Auth0.Android"
+    },
+    {
+      "package": "@aws-amplify/auth",
+      "category": "auth",
+      "role": "cognito",
+      "ios": "Amplify Swift Auth",
+      "android": "Amplify Android Auth"
+    },
+    {
+      "package": "@react-native-google-signin/google-signin",
+      "category": "auth",
+      "role": "google-sign-in",
+      "ios": "GoogleSignIn",
+      "android": "Credential Manager"
+    },
+    {
+      "package": "@invertase/react-native-apple-authentication",
+      "category": "auth",
+      "role": "apple-sign-in",
+      "ios": "AuthenticationServices",
+      "android": "Sign in with Apple (web flow)"
+    },
+    {
+      "package": "expo-apple-authentication",
+      "category": "auth",
+      "role": "apple-sign-in",
+      "ios": "AuthenticationServices",
+      "android": "Sign in with Apple (web flow)"
+    },
+    {
+      "package": "expo-auth-session",
+      "category": "auth",
+      "role": "oauth",
+      "ios": "ASWebAuthenticationSession",
+      "android": "Custom Tabs"
+    },
+    {
+      "package": "react-native-app-auth",
+      "category": "auth",
+      "role": "oauth",
+      "ios": "AppAuth-iOS",
+      "android": "AppAuth-Android"
+    },
+    {
+      "package": "react-native-iap",
+      "category": "purchases",
+      "role": "store-kit",
+      "ios": "StoreKit 2",
+      "android": "Play Billing"
+    },
+    {
+      "package": "react-native-purchases",
+      "category": "purchases",
+      "role": "revenuecat",
+      "ios": "RevenueCat",
+      "android": "RevenueCat"
+    },
+    {
+      "package": "react-native-adapty",
+      "category": "purchases",
+      "role": "adapty",
+      "ios": "Adapty",
+      "android": "Adapty"
+    },
+    {
+      "package": "expo-in-app-purchases",
+      "category": "purchases",
+      "role": "store-kit",
+      "ios": "StoreKit 2",
+      "android": "Play Billing"
+    },
+    {
+      "package": "@react-native-firebase/messaging",
+      "category": "push",
+      "role": "fcm",
+      "ios": "FirebaseMessaging",
+      "android": "firebase-messaging"
+    },
+    {
+      "package": "@notifee/react-native",
+      "category": "push",
+      "role": "local-notifications",
+      "ios": "UserNotifications",
+      "android": "NotificationManager"
+    },
+    {
+      "package": "expo-notifications",
+      "category": "push",
+      "role": "expo-notifications",
+      "ios": "UserNotifications",
+      "android": "NotificationManager + FCM"
+    },
+    {
+      "package": "react-native-onesignal",
+      "category": "push",
+      "role": "onesignal",
+      "ios": "OneSignal",
+      "android": "OneSignal"
+    },
+    {
+      "package": "@react-native-firebase/analytics",
+      "category": "analytics",
+      "role": "firebase-analytics",
+      "ios": "FirebaseAnalytics",
+      "android": "firebase-analytics"
+    },
+    {
+      "package": "@segment/analytics-react-native",
+      "category": "analytics",
+      "role": "segment",
+      "ios": "analytics-swift",
+      "android": "analytics-kotlin"
+    },
+    {
+      "package": "@amplitude/analytics-react-native",
+      "category": "analytics",
+      "role": "amplitude",
+      "ios": "Amplitude-Swift",
+      "android": "Amplitude-Kotlin"
+    },
+    {
+      "package": "mixpanel-react-native",
+      "category": "analytics",
+      "role": "mixpanel",
+      "ios": "Mixpanel Swift",
+      "android": "Mixpanel Android"
+    },
+    {
+      "package": "posthog-react-native",
+      "category": "analytics",
+      "role": "posthog",
+      "ios": "PostHog iOS",
+      "android": "PostHog Android"
+    },
+    {
+      "package": "@sentry/react-native",
+      "category": "crash",
+      "role": "sentry",
+      "ios": "Sentry Cocoa",
+      "android": "Sentry Android"
+    },
+    {
+      "package": "@react-native-firebase/crashlytics",
+      "category": "crash",
+      "role": "crashlytics",
+      "ios": "FirebaseCrashlytics",
+      "android": "firebase-crashlytics"
+    },
+    {
+      "package": "@bugsnag/react-native",
+      "category": "crash",
+      "role": "bugsnag",
+      "ios": "Bugsnag Cocoa",
+      "android": "Bugsnag Android"
+    },
+    {
+      "package": "react-native-video",
+      "category": "media",
+      "role": "video",
+      "ios": "AVPlayer",
+      "android": "Media3 ExoPlayer"
+    },
+    {
+      "package": "expo-av",
+      "category": "media",
+      "role": "audio-video",
+      "ios": "AVFoundation",
+      "android": "Media3"
+    },
+    {
+      "package": "expo-video",
+      "category": "media",
+      "role": "video",
+      "ios": "AVPlayer",
+      "android": "Media3 ExoPlayer"
+    },
+    {
+      "package": "react-native-track-player",
+      "category": "media",
+      "role": "audio",
+      "ios": "AVPlayer + MPNowPlayingInfoCenter",
+      "android": "Media3 MediaSession"
+    },
+    {
+      "package": "react-native-sound",
+      "category": "media",
+      "role": "sound",
+      "ios": "AVAudioPlayer",
+      "android": "SoundPool"
+    },
+    {
+      "package": "react-native-vision-camera",
+      "category": "camera",
+      "role": "camera",
+      "ios": "AVCaptureSession",
+      "android": "CameraX"
+    },
+    {
+      "package": "expo-camera",
+      "category": "camera",
+      "role": "camera",
+      "ios": "AVCaptureSession",
+      "android": "CameraX"
+    },
+    {
+      "package": "react-native-image-picker",
+      "category": "camera",
+      "role": "photo-picker",
+      "ios": "PHPickerViewController",
+      "android": "Photo Picker"
+    },
+    {
+      "package": "expo-image-picker",
+      "category": "camera",
+      "role": "photo-picker",
+      "ios": "PHPickerViewController",
+      "android": "Photo Picker"
+    },
+    {
+      "package": "@react-native-camera-roll/camera-roll",
+      "category": "camera",
+      "role": "photo-library",
+      "ios": "Photos",
+      "android": "MediaStore"
+    },
+    {
+      "package": "react-native-maps",
+      "category": "maps",
+      "role": "maps",
+      "ios": "MapKit",
+      "android": "Maps Compose"
+    },
+    {
+      "package": "@rnmapbox/maps",
+      "category": "maps",
+      "role": "mapbox",
+      "ios": "Mapbox Maps iOS",
+      "android": "Mapbox Maps Android"
+    },
+    {
+      "package": "expo-location",
+      "category": "location",
+      "role": "location",
+      "ios": "CoreLocation",
+      "android": "Fused Location Provider"
+    },
+    {
+      "package": "react-native-geolocation-service",
+      "category": "location",
+      "role": "location",
+      "ios": "CoreLocation",
+      "android": "Fused Location Provider"
+    },
+    {
+      "package": "i18next",
+      "category": "i18n",
+      "role": "i18next"
+    },
+    {
+      "package": "react-intl",
+      "category": "i18n",
+      "role": "react-intl"
+    },
+    {
+      "package": "@lingui/core",
+      "category": "i18n",
+      "role": "lingui"
+    },
+    {
+      "package": "react-native-localize",
+      "category": "i18n",
+      "role": "locale"
+    },
+    {
+      "package": "expo-localization",
+      "category": "i18n",
+      "role": "locale"
+    },
+    {
+      "package": "styled-components",
+      "category": "styling",
+      "role": "styled-components"
+    },
+    {
+      "package": "@emotion/native",
+      "category": "styling",
+      "role": "emotion"
+    },
+    {
+      "package": "@shopify/restyle",
+      "category": "styling",
+      "role": "restyle"
+    },
+    {
+      "package": "tamagui",
+      "category": "styling",
+      "role": "tamagui"
+    },
+    {
+      "package": "nativewind",
+      "category": "styling",
+      "role": "nativewind"
+    },
+    {
+      "package": "react-native-paper",
+      "category": "ui",
+      "role": "material",
+      "ios": "SwiftUI",
+      "android": "Material 3"
+    },
+    {
+      "package": "native-base",
+      "category": "ui",
+      "role": "native-base"
+    },
+    {
+      "package": "@gluestack-ui/themed",
+      "category": "ui",
+      "role": "gluestack"
+    },
+    {
+      "package": "react-native-svg",
+      "category": "ui",
+      "role": "svg",
+      "ios": "SVG assets as PDF/SF Symbols or a renderer",
+      "android": "VectorDrawable"
+    },
+    {
+      "package": "lottie-react-native",
+      "category": "ui",
+      "role": "lottie",
+      "ios": "lottie-ios",
+      "android": "lottie-compose"
+    },
+    {
+      "package": "react-native-reanimated",
+      "category": "animation",
+      "role": "reanimated",
+      "ios": "SwiftUI animation",
+      "android": "Compose animation"
+    },
+    {
+      "package": "react-native-gesture-handler",
+      "category": "animation",
+      "role": "gestures",
+      "ios": "SwiftUI gestures",
+      "android": "Compose gestures"
+    },
+    {
+      "package": "react-hook-form",
+      "category": "forms",
+      "role": "forms"
+    },
+    {
+      "package": "formik",
+      "category": "forms",
+      "role": "forms"
+    },
+    {
+      "package": "react-native-webview",
+      "category": "web",
+      "role": "webview",
+      "ios": "WKWebView",
+      "android": "WebView"
+    },
+    {
+      "package": "react-native-biometrics",
+      "category": "device",
+      "role": "biometrics",
+      "ios": "LocalAuthentication",
+      "android": "BiometricPrompt"
+    },
+    {
+      "package": "expo-local-authentication",
+      "category": "device",
+      "role": "biometrics",
+      "ios": "LocalAuthentication",
+      "android": "BiometricPrompt"
+    },
+    {
+      "package": "@react-native-community/netinfo",
+      "category": "device",
+      "role": "network-state",
+      "ios": "NWPathMonitor",
+      "android": "ConnectivityManager"
+    },
+    {
+      "package": "react-native-device-info",
+      "category": "device",
+      "role": "device-info",
+      "ios": "UIDevice / Bundle",
+      "android": "Build / PackageManager"
+    },
+    {
+      "package": "@react-native-firebase/app",
+      "category": "platform",
+      "role": "firebase-core",
+      "ios": "FirebaseCore",
+      "android": "firebase-bom"
+    },
+    {
+      "package": "@react-navigation/*",
+      "category": "navigation",
+      "role": "react-navigation",
+      "ios": "NavigationStack / TabView",
+      "android": "Navigation Compose"
+    },
+    {
+      "package": "expo-*",
+      "category": "expo-module",
+      "role": "expo-module"
+    },
+    {
+      "package": "@react-native-firebase/*",
+      "category": "firebase-module",
+      "role": "firebase-module"
+    }
+  ]
+}

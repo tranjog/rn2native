@@ -1,0 +1,18 @@
+android {
+    namespace "com.example.shop"
+    defaultConfig {
+        applicationId "com.example.ShopApp"
+        versionName "1.4.0"
+    }
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+        e2e {
+            initWith release
+        }
+        release {
+            minifyEnabled true
+        }
+    }
+}
