@@ -27,21 +27,21 @@ import {
 } from "./review.ts";
 
 test("each feature changes only its own module", () => {
-  assert.equal(otherFeature("ios/Modules/Sources/Features/TodayIndex/TodayIndexModel.swift", "today.index"), false);
-  assert.equal(otherFeature("ios/Modules/Tests/Features/TodayIndexTests/A.swift", "today.index"), false);
-  assert.equal(otherFeature("ios/Modules/Tests/Features/TodayIndexSnapshots/A.swift", "today.index"), false);
-  assert.equal(otherFeature("android/feature/today-index/src/main/A.kt", "today.index"), false);
-  assert.equal(otherFeature("ios/Modules/Sources/Features/MenuIndex/MenuIndexModel.swift", "today.index"), true);
-  assert.equal(otherFeature("ios/Modules/Tests/Features/MenuIndexTests/A.swift", "today.index"), true);
-  assert.equal(otherFeature("android/feature/menu-index/src/main/A.kt", "today.index"), true);
-  assert.equal(otherFeature("ios/App/RootView.swift", "today.index"), false);
+  assert.equal(otherFeature("ios/Modules/Sources/Features/TimelineIndex/TimelineIndexModel.swift", "timeline.index"), false);
+  assert.equal(otherFeature("ios/Modules/Tests/Features/TimelineIndexTests/A.swift", "timeline.index"), false);
+  assert.equal(otherFeature("ios/Modules/Tests/Features/TimelineIndexSnapshots/A.swift", "timeline.index"), false);
+  assert.equal(otherFeature("android/feature/timeline-index/src/main/A.kt", "timeline.index"), false);
+  assert.equal(otherFeature("ios/Modules/Sources/Features/MenuIndex/MenuIndexModel.swift", "timeline.index"), true);
+  assert.equal(otherFeature("ios/Modules/Tests/Features/MenuIndexTests/A.swift", "timeline.index"), true);
+  assert.equal(otherFeature("android/feature/menu-index/src/main/A.kt", "timeline.index"), true);
+  assert.equal(otherFeature("ios/App/RootView.swift", "timeline.index"), false);
 });
 
 test("protected paths cover tooling, settings, the lock and generated code", () => {
   const isProtected = (path: string) => PROTECTED.some((p) => p.test(path));
-  for (const path of [".rn2native/config.json", ".agents/skills/port-implement/SKILL.md", "plans/today.index.lock", "ios/Modules/Package.swift", ".swiftlint.yml", "ios/Modules/Sources/Core/Generated/TestIDs.swift", "android/core/src/main/kotlin/com/example/myapp/core/generated/TestIds.kt", "docs/architecture-ios.md", "reference/rn"])
+  for (const path of [".rn2native/config.json", ".agents/skills/port-implement/SKILL.md", "plans/timeline.index.lock", "ios/Modules/Package.swift", ".swiftlint.yml", "ios/Modules/Sources/Core/Generated/TestIDs.swift", "android/core/src/main/kotlin/com/example/myapp/core/generated/TestIds.kt", "docs/architecture-ios.md", "reference/rn"])
     assert.ok(isProtected(path), path);
-  for (const path of ["plans/today.index.md", "ios/Modules/Sources/Features/TodayIndex/A.swift", "android/app/build.gradle.kts", "shared/e2e/checkpoints/today.index/skeleton.yaml"]) assert.ok(!isProtected(path), path);
+  for (const path of ["plans/timeline.index.md", "ios/Modules/Sources/Features/TimelineIndex/A.swift", "android/app/build.gradle.kts", "shared/e2e/checkpoints/timeline.index/skeleton.yaml"]) assert.ok(!isProtected(path), path);
 });
 
 /** A repo with main, and a feature branch with `commits` (path → content, message). */
@@ -57,10 +57,10 @@ const repo = (commits: Array<{ files: Record<string, string>; message: string }>
   mkdirSync(join(dir, "ios/Modules"), { recursive: true });
   mkdirSync(join(dir, "plans"), { recursive: true });
   writeFileSync(join(dir, "ios/Modules/Package.swift"), 'let features = [\n  // port-scaffold: features\n    "MenuIndex"\n]\n');
-  writeFileSync(join(dir, "plans/today.index.lock"), "{}\n");
+  writeFileSync(join(dir, "plans/timeline.index.lock"), "{}\n");
   git("add", ".");
   git("commit", "-q", "-m", "main");
-  git("checkout", "-q", "-b", "feature/today.index");
+  git("checkout", "-q", "-b", "feature/timeline.index");
   for (const commit of commits) {
     for (const [path, content] of Object.entries(commit.files)) {
       mkdirSync(join(dir, path, ".."), { recursive: true });
@@ -73,40 +73,40 @@ const repo = (commits: Array<{ files: Record<string, string>; message: string }>
 };
 
 test("the lock may change only in rn2native plan check, rn2native tests lock and rn2native tests relock commits", () => {
-  const ok = repo([{ files: { "plans/today.index.lock": '{"a":1}\n' }, message: "tests: today.index\n\nPort-Tests: today.index/skeleton/ios" }]);
-  assert.deepEqual(protectedChanges(ok, "today.index", changedSinceMain(ok)), []);
+  const ok = repo([{ files: { "plans/timeline.index.lock": '{"a":1}\n' }, message: "tests: timeline.index\n\nPort-Tests: timeline.index/skeleton/ios" }]);
+  assert.deepEqual(protectedChanges(ok, "timeline.index", changedSinceMain(ok)), []);
   const relocked = repo([
-    { files: { "plans/today.index.lock": '{"a":1}\n' }, message: "tests: today.index\n\nPort-Tests: today.index/skeleton/android" },
-    { files: { "plans/today.index.lock": '{"a":4}\n' }, message: "tests: relock today.index skeleton/android\n\nPort-Tests-Relock: today.index/skeleton/android" },
+    { files: { "plans/timeline.index.lock": '{"a":1}\n' }, message: "tests: timeline.index\n\nPort-Tests: timeline.index/skeleton/android" },
+    { files: { "plans/timeline.index.lock": '{"a":4}\n' }, message: "tests: relock timeline.index skeleton/android\n\nPort-Tests-Relock: timeline.index/skeleton/android" },
   ]);
-  assert.deepEqual(protectedChanges(relocked, "today.index", changedSinceMain(relocked)), []);
-  const bad = repo([{ files: { "plans/today.index.lock": '{"a":2}\n' }, message: "edit the lock" }]);
-  assert.deepEqual(protectedChanges(bad, "today.index", changedSinceMain(bad)).map((f) => f.file), ["plans/today.index.lock"]);
+  assert.deepEqual(protectedChanges(relocked, "timeline.index", changedSinceMain(relocked)), []);
+  const bad = repo([{ files: { "plans/timeline.index.lock": '{"a":2}\n' }, message: "edit the lock" }]);
+  assert.deepEqual(protectedChanges(bad, "timeline.index", changedSinceMain(bad)).map((f) => f.file), ["plans/timeline.index.lock"]);
   // Uncommitted changes to the lock are never rn2native's.
-  writeFileSync(join(ok, "plans/today.index.lock"), '{"a":3}\n');
-  assert.deepEqual(protectedChanges(ok, "today.index", changedSinceMain(ok)).map((f) => f.file), ["plans/today.index.lock"]);
+  writeFileSync(join(ok, "plans/timeline.index.lock"), '{"a":3}\n');
+  assert.deepEqual(protectedChanges(ok, "timeline.index", changedSinceMain(ok)).map((f) => f.file), ["plans/timeline.index.lock"]);
 });
 
 test("another feature's files are protected unless a writes line grants its main sources", () => {
   const source = "ios/Modules/Sources/Features/MenuIndex/MenuIndexModel.swift";
   const tests = "ios/Modules/Tests/Features/MenuIndexTests/A.swift";
-  const plan = (writes: string) => `# today.index\n\n## skeleton\n- behavior: x | reference/rn/a.ts:1\n- writes: ${writes} | shared state\n`;
-  const granted = repo([{ files: { "plans/today.index.md": plan(`${source} ${tests}`), [source]: "a\n", [tests]: "b\n" }, message: "port" }]);
+  const plan = (writes: string) => `# timeline.index\n\n## skeleton\n- behavior: x | reference/rn/a.ts:1\n- writes: ${writes} | shared state\n`;
+  const granted = repo([{ files: { "plans/timeline.index.md": plan(`${source} ${tests}`), [source]: "a\n", [tests]: "b\n" }, message: "port" }]);
   // The source is granted; the tests stay protected even when a writes line names them.
-  assert.deepEqual(protectedChanges(granted, "today.index", changedSinceMain(granted)).map((f) => f.file), [tests]);
-  const ungranted = repo([{ files: { "plans/today.index.md": plan("ios/App/A.swift"), [source]: "a\n" }, message: "port" }]);
-  assert.deepEqual(protectedChanges(ungranted, "today.index", changedSinceMain(ungranted)).map((f) => f.file), [source]);
+  assert.deepEqual(protectedChanges(granted, "timeline.index", changedSinceMain(granted)).map((f) => f.file), [tests]);
+  const ungranted = repo([{ files: { "plans/timeline.index.md": plan("ios/App/A.swift"), [source]: "a\n" }, message: "port" }]);
+  assert.deepEqual(protectedChanges(ungranted, "timeline.index", changedSinceMain(ungranted)).map((f) => f.file), [source]);
 });
 
 test("the manifest may change only in rn2native pr open commits", () => {
-  const ok = repo([{ files: { "docs/parity-manifest.yaml": "accepted\n" }, message: "manifest: accept today.index\n\nPort-PR: today.index" }]);
-  assert.deepEqual(protectedChanges(ok, "today.index", changedSinceMain(ok)), []);
+  const ok = repo([{ files: { "docs/parity-manifest.yaml": "accepted\n" }, message: "manifest: accept timeline.index\n\nPort-PR: timeline.index" }]);
+  assert.deepEqual(protectedChanges(ok, "timeline.index", changedSinceMain(ok)), []);
   const bad = repo([{ files: { "docs/parity-manifest.yaml": "edited\n" }, message: "edit the manifest" }]);
-  assert.deepEqual(protectedChanges(bad, "today.index", changedSinceMain(bad)).map((f) => f.file), ["docs/parity-manifest.yaml"]);
+  assert.deepEqual(protectedChanges(bad, "timeline.index", changedSinceMain(bad)).map((f) => f.file), ["docs/parity-manifest.yaml"]);
 });
 
 test("main's changes to a protected file, merged in by a sync, don't count against the feature", () => {
-  const dir = repo([{ files: { "docs/parity-manifest.yaml": "base\n" }, message: "manifest: start\n\nPort-PR: today.index" }]);
+  const dir = repo([{ files: { "docs/parity-manifest.yaml": "base\n" }, message: "manifest: start\n\nPort-PR: timeline.index" }]);
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
   const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", env });
   // Main accepts another feature in the manifest, and the sync merges it in (rn2native feature sync).
@@ -116,7 +116,7 @@ test("main's changes to a protected file, merged in by a sync, don't count again
   writeFileSync(join(dir, "docs/parity-manifest.yaml"), "main\n");
   git("add", ".");
   git("commit", "-q", "-m", "manifest on main");
-  git("checkout", "-q", "feature/today.index");
+  git("checkout", "-q", "feature/timeline.index");
   try {
     git("merge", "-q", "--no-edit", "main");
   } catch {
@@ -126,15 +126,15 @@ test("main's changes to a protected file, merged in by a sync, don't count again
   }
   writeFileSync(join(dir, "docs/parity-manifest.yaml"), "main\naccepted\n");
   git("add", ".");
-  git("commit", "-q", "-m", "manifest: accept today.index\n\nPort-PR: today.index");
-  assert.deepEqual(protectedChanges(dir, "today.index", changedSinceMain(dir)), []);
+  git("commit", "-q", "-m", "manifest: accept timeline.index\n\nPort-PR: timeline.index");
+  assert.deepEqual(protectedChanges(dir, "timeline.index", changedSinceMain(dir)), []);
 });
 
 test("Package.swift may only gain this feature, as the scaffolder adds it", () => {
-  const scaffolded = repo([{ files: { "ios/Modules/Package.swift": 'let features = [\n  // port-scaffold: features\n    "MenuIndex",\n    "TodayIndex",\n]\n' }, message: "scaffold" }]);
-  assert.deepEqual(protectedChanges(scaffolded, "today.index", changedSinceMain(scaffolded)), []);
+  const scaffolded = repo([{ files: { "ios/Modules/Package.swift": 'let features = [\n  // port-scaffold: features\n    "MenuIndex",\n    "TimelineIndex",\n]\n' }, message: "scaffold" }]);
+  assert.deepEqual(protectedChanges(scaffolded, "timeline.index", changedSinceMain(scaffolded)), []);
   const edited = repo([{ files: { "ios/Modules/Package.swift": 'let features = [\n  // port-scaffold: features\n    "MenuIndex",\n    "Other",\n]\n' }, message: "edit" }]);
-  assert.deepEqual(protectedChanges(edited, "today.index", changedSinceMain(edited)).map((f) => f.file), ["ios/Modules/Package.swift"]);
+  assert.deepEqual(protectedChanges(edited, "timeline.index", changedSinceMain(edited)).map((f) => f.file), ["ios/Modules/Package.swift"]);
 });
 
 test("untracked files and other features' modules are found", () => {
@@ -143,7 +143,7 @@ test("untracked files and other features' modules are found", () => {
   writeFileSync(join(dir, "android/feature/menu-index/src/A.kt"), "");
   writeFileSync(join(dir, "mise.toml"), "");
   assert.deepEqual(
-    protectedChanges(dir, "today.index", changedSinceMain(dir)).map((f) => f.file),
+    protectedChanges(dir, "timeline.index", changedSinceMain(dir)).map((f) => f.file),
     ["android/feature/menu-index/src/A.kt", "mise.toml"],
   );
 });
@@ -158,29 +158,29 @@ test("a flow is completed when its other required features are accepted on the p
   const manifest = {
     features: [
       { feature: "auth.login", status: { ios: "accepted", android: "pending" } },
-      { feature: "today.index", status: { ios: "pending", android: "pending" } },
+      { feature: "timeline.index", status: { ios: "pending", android: "pending" } },
     ],
     flows: [
-      { id: "help", kind: "maestro", requires: ["today.index"] },
-      { id: "sign-in", kind: "maestro", requires: ["auth.login", "today.index"] },
-      { id: "manual", kind: "manual", requires: ["today.index"] },
+      { id: "help", kind: "maestro", requires: ["timeline.index"] },
+      { id: "sign-in", kind: "maestro", requires: ["auth.login", "timeline.index"] },
+      { id: "manual", kind: "manual", requires: ["timeline.index"] },
       { id: "other", kind: "maestro", requires: ["auth.login"] },
     ],
   } as unknown as Manifest;
-  assert.deepEqual(completedFlows(manifest, "today.index", "ios").map((f) => f.id), ["help", "sign-in"]);
-  assert.deepEqual(completedFlows(manifest, "today.index", "android").map((f) => f.id), ["help"]);
+  assert.deepEqual(completedFlows(manifest, "timeline.index", "ios").map((f) => f.id), ["help", "sign-in"]);
+  assert.deepEqual(completedFlows(manifest, "timeline.index", "android").map((f) => f.id), ["help"]);
 });
 
 test("the journey's unported screens are other features' not accepted on the platform", () => {
   const manifest = {
     features: [
       { feature: "today.flow-index", screens: ["FlowIndex"], status: { ios: "planned", android: "planned" } },
-      { feature: "today.index", screens: ["TodayIndex"], status: { ios: "accepted", android: "accepted" } },
-      { feature: "today.flow-intro", screens: ["FlowIntro"], status: { ios: "planned", android: "accepted" } },
+      { feature: "timeline.index", screens: ["TimelineIndex"], status: { ios: "accepted", android: "accepted" } },
+      { feature: "today.onboarding", screens: ["Onboarding"], status: { ios: "planned", android: "accepted" } },
     ],
     flows: [],
   } as unknown as Manifest;
-  assert.deepEqual(unportedScreens(manifest, "today.flow-index", "ios"), ["FlowIntro"]);
+  assert.deepEqual(unportedScreens(manifest, "today.flow-index", "ios"), ["Onboarding"]);
   assert.deepEqual(unportedScreens(manifest, "today.flow-index", "android"), []);
 });
 
@@ -209,7 +209,7 @@ test("review routing and retries: high-risk features get reviewer-high-risk; a t
   assert.equal(reviewerRole("high"), "reviewer-high-risk");
   assert.equal(reviewerRole("medium"), "reviewer");
   assert.equal(reviewerRole(undefined), "reviewer");
-  // The today.index skeleton's parity reviewer, stuck repeating "Now." until the limit.
+  // The timeline.index skeleton's parity reviewer, stuck repeating "Now." until the limit.
   assert.ok(truncated([{ id: "agent-failed", message: "pi exited 1: Response was truncated: the model reached its output token limit." }]));
   assert.ok(!truncated([{ id: "agent-failed", message: "pi exited 1: connection refused" }]));
 });
@@ -288,25 +288,25 @@ test("a test file a later checkpoint locks again must match that lock, not the e
   const files = (model: string) => ({ "ios/Tests/ModelTests.swift": model });
   const hashes = lockedHashes({
     schema: "rn2native-lock/1",
-    feature: "today.index",
+    feature: "timeline.index",
     plan: null,
     tests: {
-      "help-beacon/ios": { tests: [], files: { ...files("new"), "shared/e2e/checkpoints/today.index/help-beacon.yaml": "flow" }, locked_at: "2026-11-16T10:40:00Z" },
-      "skeleton/ios": { tests: [], files: { ...files("old"), "shared/e2e/checkpoints/today.index/skeleton.yaml": "flow" }, locked_at: "2026-11-15T09:24:00Z" },
+      "help-chat/ios": { tests: [], files: { ...files("new"), "shared/e2e/checkpoints/timeline.index/help-chat.yaml": "flow" }, locked_at: "2026-11-16T10:40:00Z" },
+      "skeleton/ios": { tests: [], files: { ...files("old"), "shared/e2e/checkpoints/timeline.index/skeleton.yaml": "flow" }, locked_at: "2026-11-15T09:24:00Z" },
     },
   });
-  assert.deepEqual(hashes.get("ios/Tests/ModelTests.swift"), { key: "help-beacon/ios", hash: "new" });
-  assert.equal(hashes.get("shared/e2e/checkpoints/today.index/skeleton.yaml")?.key, "skeleton/ios");
+  assert.deepEqual(hashes.get("ios/Tests/ModelTests.swift"), { key: "help-chat/ios", hash: "new" });
+  assert.equal(hashes.get("shared/e2e/checkpoints/timeline.index/skeleton.yaml")?.key, "skeleton/ios");
 });
 
 test("an owner's relock of an earlier checkpoint makes its hash the one that counts", () => {
   const hashes = lockedHashes({
     schema: "rn2native-lock/1",
-    feature: "today.index",
+    feature: "timeline.index",
     plan: null,
     tests: {
       "skeleton/ios": { tests: [], files: { "t.swift": "relocked" }, locked_at: "2026-11-15T09:00:00Z", relocks: [{ at: "2026-11-17T09:00:00Z", reason: "r", files: ["t.swift"] }] },
-      "help-beacon/ios": { tests: [], files: { "t.swift": "beacon" }, locked_at: "2026-11-16T10:00:00Z" },
+      "help-chat/ios": { tests: [], files: { "t.swift": "chat" }, locked_at: "2026-11-16T10:00:00Z" },
     },
   });
   assert.equal(hashes.get("t.swift")?.hash, "relocked");
@@ -314,9 +314,9 @@ test("an owner's relock of an earlier checkpoint makes its hash the one that cou
 
 test("commits on the branch without an rn2native trailer are listed, not failed", () => {
   const dir = repo([
-    { files: { "plans/today.index.md": "plan" }, message: "plan: today.index\n\nPort-Plan: today.index" },
+    { files: { "plans/timeline.index.md": "plan" }, message: "plan: timeline.index\n\nPort-Plan: timeline.index" },
     { files: { "ios/x.swift": "x" }, message: "scaffold by hand\n\nPort-Scaffold is mentioned but not as a trailer" },
-    { files: { "ios/y.swift": "y" }, message: "checkpoint: today.index skeleton ios\n\nPort-Checkpoint: today.index/skeleton/ios" },
+    { files: { "ios/y.swift": "y" }, message: "checkpoint: timeline.index skeleton ios\n\nPort-Checkpoint: timeline.index/skeleton/ios" },
   ]);
   assert.deepEqual(commitsOutsideMm(dir).map((c) => c.subject), ["scaffold by hand"]);
 });

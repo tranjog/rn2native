@@ -13,7 +13,7 @@
 // the reference (status.ts). `rn2native tests check` captures a new flow before it's locked (`unlocked`),
 // so a flow RN can't pass is fixed by the tests worker, not found after the lock.
 // A checkpoint's capture seeds the access level of the manifest state its plan puts under it
-// (`access: noPurchase`) unless `--access` names one, so the automatic captures (`tests check`,
+// (`access: free`) unless `--access` names one, so the automatic captures (`tests check`,
 // `rn2native run`) start from the state the flow asserts; the journey gate replays the capture's mocks.
 
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";

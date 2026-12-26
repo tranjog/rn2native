@@ -4,18 +4,18 @@ schema: rn2native-manifest/1
 reference: rn-reference-freeze (0000000)
 
 features:
-  - feature: auth.initialise
-    screens: [Initialise]
+  - feature: auth.intro
+    screens: [Intro]
     rn_sources:
-      - reference/rn/app/screens/initialise.tsx
+      - reference/rn/app/screens/intro.tsx
     risk: high
     states:
-      - id: auth.initialise.signed-out
+      - id: auth.intro.signed-out
         session: signed-out
         fixture: none
-      - id: auth.initialise.signed-in
+      - id: auth.intro.signed-in
         session: signed-in
-        fixture: subscriber
+        fixture: signed-in
         entry: shared/e2e/flows/app-launch.yaml
     bug_parity: []
     status: { ios: accepted, android: accepted }
@@ -32,31 +32,31 @@ features:
     bug_parity: []
     status: { ios: accepted, android: accepted }
 
-  - feature: today.index
-    screens: [TodayIndex]
+  - feature: timeline.index
+    screens: [TimelineIndex]
     rn_sources:
-      - reference/rn/app/screens/today.tsx
+      - reference/rn/app/screens/timeline.tsx
     risk: medium
     states:
-      - id: today.index.shown
+      - id: timeline.index.shown
         session: signed-in
-        fixture: subscriber
+        fixture: signed-in
         entry: shared/e2e/flows/app-launch.yaml
     bug_parity: []
     status: { ios: accepted, android: accepted }
 
-  - feature: workout.index
-    screens: [Plan, Workout, WorkoutDone]
+  - feature: task.index
+    screens: [TaskList, Task, TaskDone]
     rn_sources:
-      - reference/rn/app/screens/plan.tsx
-      - reference/rn/app/screens/workout.tsx
-      - reference/rn/app/screens/workout-done.tsx
+      - reference/rn/app/screens/task-list.tsx
+      - reference/rn/app/screens/task.tsx
+      - reference/rn/app/screens/task-done.tsx
     risk: medium
     states:
-      - id: workout.index.started
+      - id: task.index.started
         session: signed-in
-        fixture: subscriber
-        entry: shared/e2e/flows/workout-complete.yaml
+        fixture: signed-in
+        entry: shared/e2e/flows/task-complete.yaml
     bug_parity: []
     status: { ios: accepted, android: accepted }
 
@@ -76,25 +76,25 @@ flows:
     kind: maestro
     source: shared/e2e/flows/app-launch.yaml
     fixture: none
-    screens: [TodayIndex]
+    screens: [TimelineIndex]
     rn_guards:
-      - app/screens/initialise.tsx
-      - app/screens/today.tsx
-    requires: [auth.initialise, today.index]
+      - app/screens/intro.tsx
+      - app/screens/timeline.tsx
+    requires: [auth.intro, timeline.index]
     guards: []
     checks: []
     human: { ios: accepted, android: accepted }
 
-  - id: workout-complete
+  - id: task-complete
     kind: maestro
-    source: shared/e2e/flows/workout-complete.yaml
-    fixture: subscriber
-    screens: [TodayIndex, Plan, Workout, WorkoutDone]
+    source: shared/e2e/flows/task-complete.yaml
+    fixture: signed-in
+    screens: [TimelineIndex, TaskList, Task, TaskDone]
     rn_guards:
-      - app/screens/plan.tsx
-      - app/screens/workout.tsx
-      - app/screens/workout-done.tsx
-    requires: [today.index, workout.index]
+      - app/screens/task-list.tsx
+      - app/screens/task.tsx
+      - app/screens/task-done.tsx
+    requires: [timeline.index, task.index]
     guards: []
     checks: []
     human: { ios: accepted, android: accepted }

@@ -11,7 +11,7 @@ import type { Flow } from "./manifest.ts";
 import { acceptInManifest, acceptedOnMain, issueOf, prOpenRunId, renderBody, renderFollowUpBody } from "./pr.ts";
 
 const MANIFEST = `features:
-  - feature: today.index
+  - feature: timeline.index
     risk: high
     status: { ios: pending, android: in-progress }
 
@@ -25,8 +25,8 @@ flows:
 `;
 
 test("accepting edits only the named entry's line and keeps the format", () => {
-  const out = acceptInManifest(MANIFEST, "feature", "today.index", "status", ["ios", "android"]);
-  assert.match(out, /  - feature: today.index\n    risk: high\n    status: \{ ios: accepted, android: accepted \}\n/);
+  const out = acceptInManifest(MANIFEST, "feature", "timeline.index", "status", ["ios", "android"]);
+  assert.match(out, /  - feature: timeline.index\n    risk: high\n    status: \{ ios: accepted, android: accepted \}\n/);
   assert.match(out, /  - feature: menu.index\n    status: \{ ios: pending, android: pending \}/);
   const flow = acceptInManifest(MANIFEST, "id", "help", "human", ["ios"]);
   assert.match(flow, /human: \{ ios: accepted, android: pending \}/);
@@ -42,7 +42,7 @@ test("the next checkpoint is the plan's first one not committed on the platform"
 
 test("the summary lists gates, runs, decisions and an escalation", () => {
   const md = renderSummary({
-    run: { run_id: "r1", feature: "today.index", checkpoint: "skeleton", platform: "ios", device: "SIM", write: [], read: [], started_at: "2026-11-14T10:00:00Z" },
+    run: { run_id: "r1", feature: "timeline.index", checkpoint: "skeleton", platform: "ios", device: "SIM", write: [], read: [], started_at: "2026-11-14T10:00:00Z" },
     head: "0123456789abcdef",
     planSha: "abc",
     history: [{ cycle: 1, through: "review", status: "PASS", gate: "review", failures_total: 0, tree: "t", at: "x" }],
@@ -55,7 +55,7 @@ test("the summary lists gates, runs, decisions and an escalation", () => {
         review: { noted: [{ kind: "parity", finding_id: "parity-2", severity: "minor", reason: "minor", problem: "Bounce.", locations: ["ios/S.swift:23"] }] },
       },
     },
-    decisions: ["`today.index-bug-1` (fix): x"],
+    decisions: ["`timeline.index-bug-1` (fix): x"],
     escalation: { reason: "infra", note: "sim gone" },
     answers: [
       {
@@ -63,7 +63,7 @@ test("the summary lists gates, runs, decisions and an escalation", () => {
         cycle: 6,
         finding_id: "parity-1",
         kind: "parity",
-        finding: { severity: "major", rule: null, rn_ref: null, locations: ["a:1"], problem: "Assessments aren't loaded.", fix: "f" },
+        finding: { severity: "major", rule: null, rn_ref: null, locations: ["a:1"], problem: "Reports aren't loaded.", fix: "f" },
         note: "They're in the progress document read on mount.",
         ref: "ios/A.swift:1",
         at: "x",
@@ -82,18 +82,18 @@ test("the summary lists gates, runs, decisions and an escalation", () => {
       },
     ],
   });
-  for (const part of ["## Noted review findings", "- parity minor: Bounce. (`ios/S.swift:23`)", "## Answered review findings", "`A1` (parity review, gate 6, parity-1): Assessments aren't loaded.", "Answer: They're in the progress document read on mount. (`ios/A.swift:1`)", "## Rejected review findings", "- `R1` (arch review, gate 10, arch-1): Codable rejects the keyed form.", "  - Rejected: Swift synthesizes the keyed form."])
+  for (const part of ["## Noted review findings", "- parity minor: Bounce. (`ios/S.swift:23`)", "## Answered review findings", "`A1` (parity review, gate 6, parity-1): Reports aren't loaded.", "Answer: They're in the progress document read on mount. (`ios/A.swift:1`)", "## Rejected review findings", "- `R1` (arch review, gate 10, arch-1): Codable rejects the keyed form.", "  - Rejected: Swift synthesizes the keyed form."])
     assert.ok(md.includes(part), part);
-  for (const part of ["# today.index · skeleton · ios", "| integrity | PASS | 7 |", "| visual | SKIPPED |  |", "| 1 | review | review | PASS | 0 |", "`help`", "today.index-bug-1", "**Escalated:** `infra`: sim gone", "`0123456789ab`"])
+  for (const part of ["# timeline.index · skeleton · ios", "| integrity | PASS | 7 |", "| visual | SKIPPED |  |", "| 1 | review | review | PASS | 0 |", "`help`", "timeline.index-bug-1", "**Escalated:** `infra`: sim gone", "`0123456789ab`"])
     assert.ok(md.includes(part), part);
 });
 
 test("the PR body has the plan, decisions, gates, and a section per flow with its checks", () => {
-  const plan = "# today.index\n\n## skeleton\n- decision: today.index-bug-1 | fix | No placeholder card | reference/rn/app/a.tsx:3\n- state: today.index.loading\n";
-  const help: Flow = { id: "help", kind: "maestro", checks: ["Beacon opens"] };
+  const plan = "# timeline.index\n\n## skeleton\n- decision: timeline.index-bug-1 | fix | No placeholder card | reference/rn/app/a.tsx:3\n- state: timeline.index.loading\n";
+  const help: Flow = { id: "help", kind: "maestro", checks: ["Help opens"] };
   const manual: Flow = { id: "bio", kind: "manual", journey: "Sign in with Face ID", checks: [] };
   const body = renderBody({
-    feature: "today.index",
+    feature: "timeline.index",
     plan,
     scopes: [
       {
@@ -116,7 +116,7 @@ test("the PR body has the plan, decisions, gates, and a section per flow with it
     ],
     guarded: [{ id: "launch", kind: "maestro" }],
   });
-  for (const part of ["## Plan", "skeleton", "`today.index-bug-1` (fix, skeleton): No placeholder card", "| skeleton | ios | PASS (review) | 3 | `evidence/today.index/skeleton/ios/summary.md` |", "## Flow: help (maestro)", "journey gate on: ios", "- [ ] Beacon opens", "## Flow: bio (manual)", "Journey: Sign in with Face ID.", "- `today.index-bug-1`: No placeholder card", "- [ ] `launch`: run it again", "## Answered review findings", "- [ ] skeleton on ios, `A1` (parity): P. Answer: N. (`ios/A.swift:1`)", "- [ ] skeleton on ios, arch major (outside the reviewed changes): Q. (`ios/B.swift:4`)", "## Rejected review findings", "- skeleton on ios, `R1` (arch): Q2. Rejected: Wrong."])
+  for (const part of ["## Plan", "skeleton", "`timeline.index-bug-1` (fix, skeleton): No placeholder card", "| skeleton | ios | PASS (review) | 3 | `evidence/timeline.index/skeleton/ios/summary.md` |", "## Flow: help (maestro)", "journey gate on: ios", "- [ ] Help opens", "## Flow: bio (manual)", "Journey: Sign in with Face ID.", "- `timeline.index-bug-1`: No placeholder card", "- [ ] `launch`: run it again", "## Answered review findings", "- [ ] skeleton on ios, `A1` (parity): P. Answer: N. (`ios/A.swift:1`)", "- [ ] skeleton on ios, arch major (outside the reviewed changes): Q. (`ios/B.swift:4`)", "## Rejected review findings", "- skeleton on ios, `R1` (arch): Q2. Rejected: Wrong."])
     assert.ok(body.includes(part), part);
 });
 
@@ -155,8 +155,8 @@ test("the PR body lists the panel's choices for the owner to confirm, and marks 
 });
 
 test("pr open takes a checkpoint run id, and says so when given a feature name", () => {
-  assert.equal(prOpenRunId("today.index-session-expiry-android-20261119T223933Z"), "today.index-session-expiry-android-20261119T223933Z");
-  assert.throws(() => prOpenRunId("today.index"), /isn't a checkpoint run id; pass the run_id of the feature's last checkpoint/);
+  assert.equal(prOpenRunId("timeline.index-session-expiry-android-20261119T223933Z"), "timeline.index-session-expiry-android-20261119T223933Z");
+  assert.throws(() => prOpenRunId("timeline.index"), /isn't a checkpoint run id; pass the run_id of the feature's last checkpoint/);
 });
 
 test("a feature main accepts on both platforms gets a follow-up PR", () => {
@@ -168,18 +168,18 @@ test("a feature main accepts on both platforms gets a follow-up PR", () => {
   git("add", ".");
   git("commit", "-q", "-m", "manifest");
   assert.equal(acceptedOnMain(repo, "menu.index"), true, "both platforms accepted on main: its PR merged");
-  assert.equal(acceptedOnMain(repo, "today.index"), false, "android still in progress");
+  assert.equal(acceptedOnMain(repo, "timeline.index"), false, "android still in progress");
   assert.equal(acceptedOnMain(repo, "no.such"), false);
 
   const body = renderFollowUpBody(
-    "today.index",
-    [{ sha: "1e68ce3", subject: "decision: 7 approved as proposed", trailers: ["Port-Decision: today.index/today.index-bug-1"] }],
+    "timeline.index",
+    [{ sha: "1e68ce3", subject: "decision: 7 approved as proposed", trailers: ["Port-Decision: timeline.index/timeline.index-bug-1"] }],
     "checks",
   );
-  assert.match(body, /^Follow-up to `today.index`, which main already accepts/);
-  assert.match(body, /- `1e68ce3` decision: 7 approved as proposed\n {2}- `Port-Decision: today.index\/today.index-bug-1`/);
+  assert.match(body, /^Follow-up to `timeline.index`, which main already accepts/);
+  assert.match(body, /- `1e68ce3` decision: 7 approved as proposed\n {2}- `Port-Decision: timeline.index\/timeline.index-bug-1`/);
   assert.match(body, /## Checks\n\nchecks\n/);  assert.doesNotMatch(body, /Closes #/);
   // A repair from an issue closes it when the follow-up merges.
-  assert.match(renderFollowUpBody("today.index", [], "checks", [213]), /merged, such as .*\n\nCloses #213\.\n\n## Commits/);
+  assert.match(renderFollowUpBody("timeline.index", [], "checks", [213]), /merged, such as .*\n\nCloses #213\.\n\n## Commits/);
   assert.deepEqual([issueOf("issue-213-repair-1"), issueOf("pr-210-repair-1"), issueOf("skeleton")], [[213], [], []]);
 });

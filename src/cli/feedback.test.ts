@@ -8,7 +8,7 @@ import { TOOL_SIGNATURE, appendRepair, feedbackAllowed, feedbackArgs, feedbackTe
 import { validateProposals } from "./harvest.ts";
 import { appliesTo, checkPlan, isRepair, parsePlan, refsOf } from "./plan.ts";
 
-const PLAN = "# today.index\n\n## skeleton\n- behavior: Shows the root | reference/rn/app/a.tsx:1\n- state: today.index.loading\n";
+const PLAN = "# timeline.index\n\n## skeleton\n- behavior: Shows the root | reference/rn/app/a.tsx:1\n- state: timeline.index.loading\n";
 const comment = (id: number, body: string, path: string | null = null, line: number | null = null) => ({ id, kind: "inline" as const, author: "owner", body, path, line, url: `https://example.test/${id}` });
 
 test("a comment's platform comes from its file", () => {
@@ -28,7 +28,7 @@ test("pr feedback appends a numbered repair checkpoint that plan check accepts",
   assert.equal(first.name, "pr-21-repair-1");
   const parsed = parsePlan(first.text);
   assert.deepEqual(parsed.errors, []);
-  assert.deepEqual(checkPlan(parsed, "today.index", ["today.index.loading"], () => true), []);
+  assert.deepEqual(checkPlan(parsed, "timeline.index", ["timeline.index.loading"], () => true), []);
   const repair = parsed.checkpoints[1];
   assert.ok(isRepair(repair));
   assert.deepEqual(refsOf(repair), []);
@@ -40,7 +40,7 @@ test("pr feedback appends a numbered repair checkpoint that plan check accepts",
   assert.ok(!isRepair(parsed.checkpoints[0]) && appliesTo(parsed.checkpoints[0], "ios"));
   // The same comment twice is a plan error.
   const twice = parsePlan(`${first.text}- feedback: both | 21#1 | again\n`);
-  assert.ok(checkPlan(twice, "today.index", ["today.index.loading"], () => true).some((f) => f.message.includes("21#1 appears twice")));
+  assert.ok(checkPlan(twice, "timeline.index", ["timeline.index.loading"], () => true).some((f) => f.message.includes("21#1 appears twice")));
 });
 
 test("harvest proposals account for every comment and every changed file", () => {
@@ -59,7 +59,7 @@ test("rn2native's own posts aren't feedback: escalations, the PR, and the panel'
   assert.ok(TOOL_SIGNATURE.test("Run x.\n\n🤖 Opened by `rn2native escalate`; only the owner merges."));
   assert.ok(TOOL_SIGNATURE.test("Settled by the panel (`t-ios-1`, A:3, majority): **Do A** (relock). The run goes on; confirm it in the PR's Panel choices."));
   assert.ok(TOOL_SIGNATURE.test("Settled by the panel (`t-ios-1`, A:3, majority): **Do A** (relock).\n\n🤖 Posted by `rn2native run`'s panel."));
-  assert.ok(!TOOL_SIGNATURE.test("Exercise timer pauses (owner): keep the 2s pause between sides."));
+  assert.ok(!TOOL_SIGNATURE.test("Task timer pauses (owner): keep the 2s pause between sides."));
   assert.ok(!TOOL_SIGNATURE.test("Why was this Settled by the panel (`x`)? Please redo it."));
 });
 
@@ -77,7 +77,7 @@ test("an issue's feedback is its own repair checkpoint, on the platform asked fo
   assert.equal(issue.name, "issue-213-repair-1");
   const parsed = parsePlan(issue.text);
   assert.deepEqual(parsed.errors, []);
-  assert.deepEqual(checkPlan(parsed, "today.index", ["today.index.loading"], () => true), []);
+  assert.deepEqual(checkPlan(parsed, "timeline.index", ["timeline.index.loading"], () => true), []);
   const repair = parsed.checkpoints[1];
   assert.ok(isRepair(repair) && appliesTo(repair, "android") && !appliesTo(repair, "ios"));
   assert.deepEqual(repair.lines.map((l) => (l.kind === "feedback" ? l.id : "")), ["213#9001", "213#9002"]);

@@ -175,7 +175,7 @@ test("a failed Android RN capture gets the emulator restarted once before it run
     capture: (args: string[], platform: string) => {
       if (fails-- > 0) {
         calls.push(`capture ${args.join(" ")} ${platform}`);
-        return ok("FAIL", [{ id: "flow-failed", message: "segment 01-TodayIndex failed" }]);
+        return ok("FAIL", [{ id: "flow-failed", message: "segment 01-TimelineIndex failed" }]);
       }
       return capture(args, platform as "ios" | "android");
     },
@@ -470,7 +470,7 @@ test("in parallel lanes, Android's tests run beside iOS's; only their deferred l
   assert.equal(out.data.ran.find((r: { lock?: string }) => r.lock)?.lock, "deferred");
 
   // An agent try that failed before the one that deferred the lock doesn't use up the lock's tries
-  // (protocol.index intro-card: a worker that exited at once, then one that deferred).
+  // (guide.index intro-card: a worker that exited at once, then one that deferred).
   const retried = { ...base(), planned: "p", scaffolded: "s" };
   const again = branch(retried);
   const deferredAgain = new Set<string>();
@@ -520,9 +520,9 @@ test("a lane leaves the other platform's devices alone", () => {
 
 test("the feature planned ahead: the first not accepted, reachable and not started, never the current one", () => {
   const c = (feature: string, accepted = false, blocked = false) => ({ feature, accepted, blocked });
-  const list = [c("today.index", true), c("exercise.guide"), c("menu.index", false, true), c("sports.index"), c("assess.index")];
-  assert.equal(aheadFeature(list, "exercise.guide", () => false), "sports.index");
-  assert.equal(aheadFeature(list, "exercise.guide", (f) => f === "sports.index"), "assess.index", "a started feature has its own run");
+  const list = [c("timeline.index", true), c("task.guide"), c("menu.index", false, true), c("search.index"), c("profile.index")];
+  assert.equal(aheadFeature(list, "task.guide", () => false), "search.index");
+  assert.equal(aheadFeature(list, "task.guide", (f) => f === "search.index"), "profile.index", "a started feature has its own run");
   assert.equal(aheadFeature([c("a.b", true), c("x.y")], "x.y", () => false), null);
 });
 

@@ -1,0 +1,43 @@
+# Timeline → task list → start → swipe through the task → done → continue → back on the timeline.
+# fixture: signed-in
+# guards: app/screens/task-list.tsx app/screens/task.tsx app/screens/task-done.tsx
+appId: ${APP_ID}
+name: Task complete
+tags:
+  - journey
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn:
+    id: TimelineIndex_Card
+- extendedWaitUntil:
+    visible:
+      id: TaskList_Screen
+    timeout: 15000
+- tapOn:
+    id: TaskList_StartButton
+- extendedWaitUntil:
+    visible:
+      id: Task_Screen
+    timeout: 15000
+- takeScreenshot: task
+- repeat:
+    times: 10
+    while:
+      notVisible:
+        id: TaskDone_Screen
+    commands:
+      - swipe:
+          from:
+            id: Task_SwipeArea
+          direction: UP
+          optional: true
+- extendedWaitUntil:
+    visible:
+      id: TaskDone_Screen
+    timeout: 15000
+- tapOn:
+    id: TaskDone_ContinueButton
+- extendedWaitUntil:
+    visible:
+      id: TaskList_Screen
+    timeout: 15000

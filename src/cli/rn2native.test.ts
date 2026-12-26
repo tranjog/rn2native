@@ -42,7 +42,7 @@ test("the dispatcher maps usage errors to 64 and planned commands to BLOCKED", (
   const planned = main(["nightly"]);
   assert.deepEqual([planned.exit, planned.output.status, planned.output.failures[0].id], [4, "BLOCKED", "not-implemented"]);
   assert.equal(main(["scaffold", "apply", "feature"]).exit, 64);
-  assert.equal(main(["feature", "render", "today.index", "--platform", "web"]).exit, 64);
+  assert.equal(main(["feature", "render", "timeline.index", "--platform", "web"]).exit, 64);
   assert.equal(main(["scaffold", "list"]).output.status, "PASS");
 });
 
@@ -77,7 +77,7 @@ test("roles resolve from the skill, placeholders and unmapped skills are BLOCKED
 });
 
 test("prompts with secrets are found before anything is sent", () => {
-  assert.deepEqual(findSecrets("plan today.index skeleton"), []);
+  assert.deepEqual(findSecrets("plan timeline.index skeleton"), []);
   assert.deepEqual(findSecrets("token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIzNDgyMCJ9abc.c2lnbmF0dXJlc2lnbmF0dXJl"), ["jwt"]);
   assert.deepEqual(findSecrets('storePassword "hunter22"'), ["password-assignment"]);
   assert.deepEqual(findSecrets('let password = "hunter22"'), ["password-assignment"]);
@@ -153,16 +153,16 @@ test("build and test output become failures with file and line", () => {
 
 test("scaffold verify commits the feature's module, test targets and shell registrations", async () => {
   const { scaffoldPaths } = await import("./feature.ts");
-  assert.deepEqual(scaffoldPaths("today.index", ["ios", "android"]), [
+  assert.deepEqual(scaffoldPaths("timeline.index", ["ios", "android"]), [
     "ios/Modules/Package.swift",
     "ios/Modules/Sources/AppShell/FeatureRegistry.swift",
-    "ios/Modules/Sources/Features/TodayIndex",
-    "ios/Modules/Tests/Features/TodayIndexTests",
-    "ios/Modules/Tests/Features/TodayIndexSnapshots",
+    "ios/Modules/Sources/Features/TimelineIndex",
+    "ios/Modules/Tests/Features/TimelineIndexTests",
+    "ios/Modules/Tests/Features/TimelineIndexSnapshots",
     "android/app/src/main/kotlin/com/example/myapp/shell/FeatureRegistry.kt",
-    "android/feature/today-index",
+    "android/feature/timeline-index",
   ]);
-  assert.deepEqual(scaffoldPaths("today.index", ["android"]).length, 2);
+  assert.deepEqual(scaffoldPaths("timeline.index", ["android"]).length, 2);
 });
 
 test("reference capture takes a checkpoint or a manifest flow, and names what it doesn't know", () => {
@@ -172,43 +172,43 @@ test("reference capture takes a checkpoint or a manifest flow, and names what it
 });
 
 test("feature sync settles a registry conflict when one side already holds the other", () => {
-  const cases = "enum FeatureRegistry {\n    // port-scaffold: routes\n        case \"todayIndex\":\n";
+  const cases = "enum FeatureRegistry {\n    // port-scaffold: routes\n        case \"timelineIndex\":\n";
   // main: the import list in swift-format's order; the feature: that, plus its own import and case.
-  const main = `// port-scaffold: imports\nimport Core\nimport SwiftUI\nimport TodayIndexFeature\n\n${cases}`;
-  const branch = `// port-scaffold: imports\nimport AuthInitialiseFeature\nimport Core\nimport SwiftUI\nimport TodayIndexFeature\n\n${cases}        case "initialise":\n`;
+  const main = `// port-scaffold: imports\nimport Core\nimport SwiftUI\nimport TimelineIndexFeature\n\n${cases}`;
+  const branch = `// port-scaffold: imports\nimport AuthIntroFeature\nimport Core\nimport SwiftUI\nimport TimelineIndexFeature\n\n${cases}        case "intro":\n`;
   assert.equal(settleRegistry(branch, main), branch);
   assert.equal(settleRegistry(main, branch), branch);
   // Each side added a feature the other lacks: not settled here.
-  const other = main.replace("import TodayIndexFeature", "import MenuIndexFeature\nimport TodayIndexFeature");
+  const other = main.replace("import TimelineIndexFeature", "import MenuIndexFeature\nimport TimelineIndexFeature");
   assert.equal(settleRegistry(branch, other), null);
 });
 
 test("feature sync settles a registry conflict when each side only added features to the base", () => {
   const swift = (imports: string, cases: string) =>
-    `${imports}\n\nenum FeatureRegistry {\n        switch route.name {\n        // port-scaffold: routes\n${cases}        case "todayIndex":\n            return AnyView(TodayIndexView(environment: environment))\n        default:\n            return nil\n        }\n}\n`;
+    `${imports}\n\nenum FeatureRegistry {\n        switch route.name {\n        // port-scaffold: routes\n${cases}        case "timelineIndex":\n            return AnyView(TimelineIndexView(environment: environment))\n        default:\n            return nil\n        }\n}\n`;
   const view = (route: string, name: string) => `        case "${route}":\n            return AnyView(${name}View(environment: environment))\n`;
   // The base's scaffold form; the branch added login, main reordered the imports and added menuIndex.
-  const base = swift("import Core\nimport SwiftUI\n// port-scaffold: imports\nimport TodayIndexFeature", "");
-  const branch = swift("import Core\nimport SwiftUI\n// port-scaffold: imports\nimport AuthLoginFeature\nimport TodayIndexFeature", view("login", "AuthLogin"));
-  const main = swift("// port-scaffold: imports\nimport Core\nimport MenuIndexFeature\nimport SwiftUI\nimport TodayIndexFeature", view("menuIndex", "MenuIndex"));
+  const base = swift("import Core\nimport SwiftUI\n// port-scaffold: imports\nimport TimelineIndexFeature", "");
+  const branch = swift("import Core\nimport SwiftUI\n// port-scaffold: imports\nimport AuthLoginFeature\nimport TimelineIndexFeature", view("login", "AuthLogin"));
+  const main = swift("// port-scaffold: imports\nimport Core\nimport MenuIndexFeature\nimport SwiftUI\nimport TimelineIndexFeature", view("menuIndex", "MenuIndex"));
   assert.equal(settleRegistry(branch, main), null);
   assert.equal(
     settleRegistry(branch, main, base, "ios"),
-    swift("// port-scaffold: imports\nimport AuthLoginFeature\nimport Core\nimport MenuIndexFeature\nimport SwiftUI\nimport TodayIndexFeature", view("login", "AuthLogin") + view("menuIndex", "MenuIndex")),
+    swift("// port-scaffold: imports\nimport AuthLoginFeature\nimport Core\nimport MenuIndexFeature\nimport SwiftUI\nimport TimelineIndexFeature", view("login", "AuthLogin") + view("menuIndex", "MenuIndex")),
   );
   // A route main already draws, or a branch change beyond imports and cases: not settled.
-  assert.equal(settleRegistry(branch, swift("// port-scaffold: imports\nimport Core\nimport SwiftUI\nimport TodayIndexFeature\nimport WelcomeFeature", view("login", "Welcome")), base, "ios"), null);
+  assert.equal(settleRegistry(branch, swift("// port-scaffold: imports\nimport Core\nimport SwiftUI\nimport TimelineIndexFeature\nimport WelcomeFeature", view("login", "Welcome")), base, "ios"), null);
   assert.equal(settleRegistry(branch.replace("return nil", "return AnyView(EmptyView())"), main, base, "ios"), null);
 
   const kotlin = (imports: string, cases: string) =>
-    `package shell\n\n${imports}\n// port-scaffold: imports\n\nobject FeatureRegistry {\n        when (route.name) {\n            // port-scaffold: routes\n${cases}            "todayIndex" -> { environment -> TodayIndexRoute(environment) }\n\n            else -> null\n        }\n}\n`;
+    `package shell\n\n${imports}\n// port-scaffold: imports\n\nobject FeatureRegistry {\n        when (route.name) {\n            // port-scaffold: routes\n${cases}            "timelineIndex" -> { environment -> TimelineIndexRoute(environment) }\n\n            else -> null\n        }\n}\n`;
   const branchOf = (route: string, name: string) => `            "${route}" -> { environment -> ${name}Route(environment) }\n\n`;
-  const androidBase = kotlin("import f.todayindex.TodayIndexRoute", "");
-  const androidBranch = kotlin("import f.authlogin.AuthLoginRoute\nimport f.todayindex.TodayIndexRoute", branchOf("login", "AuthLogin"));
-  const androidMain = kotlin("import f.menuindex.MenuIndexRoute\nimport f.todayindex.TodayIndexRoute", branchOf("menuIndex", "MenuIndex"));
+  const androidBase = kotlin("import f.timelineindex.TimelineIndexRoute", "");
+  const androidBranch = kotlin("import f.authlogin.AuthLoginRoute\nimport f.timelineindex.TimelineIndexRoute", branchOf("login", "AuthLogin"));
+  const androidMain = kotlin("import f.menuindex.MenuIndexRoute\nimport f.timelineindex.TimelineIndexRoute", branchOf("menuIndex", "MenuIndex"));
   assert.equal(
     settleRegistry(androidBranch, androidMain, androidBase, "android"),
-    kotlin("import f.authlogin.AuthLoginRoute\nimport f.menuindex.MenuIndexRoute\nimport f.todayindex.TodayIndexRoute", branchOf("login", "AuthLogin") + branchOf("menuIndex", "MenuIndex")),
+    kotlin("import f.authlogin.AuthLoginRoute\nimport f.menuindex.MenuIndexRoute\nimport f.timelineindex.TimelineIndexRoute", branchOf("login", "AuthLogin") + branchOf("menuIndex", "MenuIndex")),
   );
 });
 
@@ -226,12 +226,12 @@ test("feature sync's conflict names every file, the ones it never settles first"
 test("feature sync settles Package.swift when the branch only added feature names", () => {
   const pkg = (names: string[], tail = "") =>
     `let features: [String] = [\n    // port-scaffold: features\n${names.map((name) => `    "${name}",\n`).join("")}]\n${tail}`;
-  const base = pkg(["TodayIndex"]);
-  assert.equal(settlePackage(pkg(["AuthLogin", "TodayIndex"]), pkg(["AuthInitialise", "MenuIndex", "TodayIndex"]), base), pkg(["AuthInitialise", "AuthLogin", "MenuIndex", "TodayIndex"]));
+  const base = pkg(["TimelineIndex"]);
+  assert.equal(settlePackage(pkg(["AuthLogin", "TimelineIndex"]), pkg(["AuthIntro", "MenuIndex", "TimelineIndex"]), base), pkg(["AuthIntro", "AuthLogin", "MenuIndex", "TimelineIndex"]));
   // The branch changed more than the list, dropped a name, or there's no base: not settled.
-  assert.equal(settlePackage(pkg(["AuthLogin", "TodayIndex"], "let other = 1\n"), pkg(["MenuIndex", "TodayIndex"]), base), null);
-  assert.equal(settlePackage(pkg(["AuthLogin"]), pkg(["MenuIndex", "TodayIndex"]), base), null);
-  assert.equal(settlePackage(pkg(["AuthLogin", "TodayIndex"]), pkg(["MenuIndex", "TodayIndex"]), undefined), null);
+  assert.equal(settlePackage(pkg(["AuthLogin", "TimelineIndex"], "let other = 1\n"), pkg(["MenuIndex", "TimelineIndex"]), base), null);
+  assert.equal(settlePackage(pkg(["AuthLogin"]), pkg(["MenuIndex", "TimelineIndex"]), base), null);
+  assert.equal(settlePackage(pkg(["AuthLogin", "TimelineIndex"]), pkg(["MenuIndex", "TimelineIndex"]), undefined), null);
 });
 
 test("--help prints the contract's signatures and runs nothing", () => {

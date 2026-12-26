@@ -2,21 +2,21 @@
   "format": "rn2native-test-ids/1",
   "source": { "commit": "0000000000000000000000000000000000000000", "repo": "example-rn-app" },
   "ids": {
-    "Initialise": { "Screen": "Initialise_Screen", "SignInLink": "Initialise_SignInLink" },
+    "Intro": { "Screen": "Intro_Screen", "SignInLink": "Intro_SignInLink" },
     "Login": { "Screen": "Login_Screen" },
-    "TodayIndex": { "Screen": "TodayIndex_Screen", "Card": "TodayIndex_Card" },
-    "Plan": { "Screen": "Plan_Screen", "StartButton": "Plan_StartButton" },
-    "Workout": { "Screen": "Workout_Screen", "SwipeArea": "Workout_SwipeArea" },
-    "WorkoutDone": { "Screen": "WorkoutDone_Screen", "ContinueButton": "WorkoutDone_ContinueButton" },
-    "TabBar": { "Today": "TabBar_Today" }
+    "TimelineIndex": { "Screen": "TimelineIndex_Screen", "Card": "TimelineIndex_Card" },
+    "TaskList": { "Screen": "TaskList_Screen", "StartButton": "TaskList_StartButton" },
+    "Task": { "Screen": "Task_Screen", "SwipeArea": "Task_SwipeArea" },
+    "TaskDone": { "Screen": "TaskDone_Screen", "ContinueButton": "TaskDone_ContinueButton" },
+    "TabBar": { "Today": "TabBar_Timeline" }
   },
   "listItems": {},
   "screens": {
-    "Initialise": { "file": "app/screens/initialise.tsx", "id": "Initialise_Screen", "routes": ["initialise"] },
+    "Intro": { "file": "app/screens/intro.tsx", "id": "Intro_Screen", "routes": ["intro"] },
     "Login": { "file": "app/screens/login.tsx", "id": "Login_Screen", "routes": ["login"] },
-    "TodayIndex": { "file": "app/screens/today.tsx", "id": "TodayIndex_Screen", "routes": ["todayIndex"] },
-    "Plan": { "file": "app/screens/plan.tsx", "id": "Plan_Screen", "routes": ["plan"] },
-    "Workout": { "file": "app/screens/workout.tsx", "id": "Workout_Screen", "routes": ["workout"] },
-    "WorkoutDone": { "file": "app/screens/workout-done.tsx", "id": "WorkoutDone_Screen", "routes": ["workoutDone"] }
+    "TimelineIndex": { "file": "app/screens/timeline.tsx", "id": "TimelineIndex_Screen", "routes": ["timelineIndex"] },
+    "TaskList": { "file": "app/screens/task-list.tsx", "id": "TaskList_Screen", "routes": ["taskList"] },
+    "Task": { "file": "app/screens/task.tsx", "id": "Task_Screen", "routes": ["task"] },
+    "TaskDone": { "file": "app/screens/task-done.tsx", "id": "TaskDone_Screen", "routes": ["workoutDone"] }
   }
 }

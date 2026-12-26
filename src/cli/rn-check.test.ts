@@ -67,18 +67,18 @@ test("a checkpoint's capture seeds the access level of the manifest state under 
         feature: "a.b",
         states: [
           { id: "a.b.shown", session: "signed-in", fixture: "none" },
-          { id: "a.b.locked", session: "signed-in", access: "noPurchase", fixture: "none" },
-          { id: "a.b.manual", session: "signed-in", access: "manualOnly", fixture: "none" },
-          { id: "a.b.owned", session: "signed-in", access: { runnersAccess: true, userAccessLevel: "manualOnly", romStrongAccess: true }, fixture: "none" },
+          { id: "a.b.locked", session: "signed-in", access: "free", fixture: "none" },
+          { id: "a.b.addon", session: "signed-in", access: "addOnOnly", fixture: "none" },
+          { id: "a.b.owned", session: "signed-in", access: { bonusPackAccess: true, accessLevel: "addOnOnly", extraPackAccess: true }, fixture: "none" },
         ],
       },
     ],
     retired: [],
   } as unknown as Manifest;
-  const plan = "# a.b\n\n## skeleton\n- state: a.b.shown\n\n## locked\n- state: a.b.locked\n\n## both\n- state: a.b.locked\n- state: a.b.manual\n\n## owned\n- state: a.b.owned\n";
+  const plan = "# a.b\n\n## skeleton\n- state: a.b.shown\n\n## locked\n- state: a.b.locked\n\n## both\n- state: a.b.locked\n- state: a.b.addon\n\n## owned\n- state: a.b.owned\n";
   assert.equal(checkpointAccess(plan, manifest, "a.b", "skeleton"), undefined);
-  assert.equal(checkpointAccess(plan, manifest, "a.b", "locked"), "noPurchase");
-  assert.throws(() => checkpointAccess(plan, manifest, "a.b", "both"), /different access \(noPurchase, manualOnly\): pass --access/);
+  assert.equal(checkpointAccess(plan, manifest, "a.b", "locked"), "free");
+  assert.throws(() => checkpointAccess(plan, manifest, "a.b", "both"), /different access \(free, addOnOnly\): pass --access/);
   // A map of access fields seeds as the JSON --access takes, its keys sorted.
-  assert.equal(checkpointAccess(plan, manifest, "a.b", "owned"), '{"romStrongAccess":true,"runnersAccess":true,"userAccessLevel":"manualOnly"}');
+  assert.equal(checkpointAccess(plan, manifest, "a.b", "owned"), '{"accessLevel":"addOnOnly","bonusPackAccess":true,"extraPackAccess":true}');
 });

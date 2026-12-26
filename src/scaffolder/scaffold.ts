@@ -4,7 +4,7 @@
 //   rn2native scaffold list
 //   rn2native scaffold apply <template> <feature> --platform ios|android|both
 //
-// <feature> is a docs/parity-manifest.yaml feature id, such as today.index. Prints one rn2native-result/1
+// <feature> is a docs/parity-manifest.yaml feature id, such as timeline.index. Prints one rn2native-result/1
 // object: data.write[] lists every path created or changed, data.manual_steps[] what's left.
 // Exit 0 PASS, 4 BLOCKED (the module exists), 64 usage (INVALID status).
 
@@ -36,7 +36,7 @@ export const TEMPLATE_INFO: Record<string, string> = {
 };
 
 /**
- * today.index → TodayIndex, today-index, todayindex, and the project's Android namespace as a
+ * timeline.index → TimelineIndex, timeline-index, timelineindex, and the project's Android namespace as a
  * package (__namespace__, com.example) and a path (__namespace_path__, com/example). The namespace
  * comes from .rn2native/config.json "app" unless given, as does __Prefix__, the generated and core
  * code's name prefix (app.code_prefix: MyAppColor, MyAppClock, MyAppTestSupport).
@@ -154,7 +154,7 @@ export const listTemplates = () =>
  */
 export const apply = (template: string, feature: string, platforms: Platform[], routes = featureRoutes(feature)): ScaffoldOutcome => {
   if (!existsSync(join(TEMPLATES, template))) return { status: "INVALID", failures: [{ id: "template-unknown", message: `no template "${template}" (rn2native scaffold list)` }] };
-  if (!FEATURE_ID.test(feature)) return { status: "INVALID", failures: [{ id: "feature-id", message: `"${feature}" is not a feature id like today.index` }] };
+  if (!FEATURE_ID.test(feature)) return { status: "INVALID", failures: [{ id: "feature-id", message: `"${feature}" is not a feature id like timeline.index` }] };
   const values = names(feature);
   const work = platforms.map((platform) => ({ platform, files: plan(template, platform, feature) }));
   const existing = work.flatMap((w) => w.files.map(([, destination]) => destination)).filter((path) => existsSync(join(ROOT, path)));

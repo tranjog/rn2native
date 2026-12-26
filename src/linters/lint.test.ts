@@ -55,10 +55,10 @@ test("ktlint's JSON report becomes findings", () => {
 
 test("SwiftLint violations carry their IOS-ARCH rule", () => {
   const json = JSON.stringify([
-    { file: "ios/Modules/Sources/Features/TodayIndex/TodayIndexScreen.swift", line: 12, character: 9, reason: "IOS-ARCH-006: user-facing copy comes from AppStrings", rule_id: "ios_arch_006_copy_from_strings", severity: "Error" },
+    { file: "ios/Modules/Sources/Features/TimelineIndex/TimelineIndexScreen.swift", line: 12, character: 9, reason: "IOS-ARCH-006: user-facing copy comes from AppStrings", rule_id: "ios_arch_006_copy_from_strings", severity: "Error" },
   ]);
   assert.deepEqual(parseSwiftLint(json), [
-    { id: "lint", tool: "swiftlint", rule: "IOS-ARCH-006", message: "user-facing copy comes from AppStrings", file: "ios/Modules/Sources/Features/TodayIndex/TodayIndexScreen.swift", line: 12, column: 9 },
+    { id: "lint", tool: "swiftlint", rule: "IOS-ARCH-006", message: "user-facing copy comes from AppStrings", file: "ios/Modules/Sources/Features/TimelineIndex/TimelineIndexScreen.swift", line: 12, column: 9 },
   ]);
   assert.deepEqual(parseSwiftLint("[\n\n]"), []);
 });

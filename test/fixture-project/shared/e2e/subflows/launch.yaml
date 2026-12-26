@@ -5,15 +5,15 @@ appId: ${APP_ID}
     stopApp: true
 - extendedWaitUntil:
     visible:
-      id: TabBar_Today
+      id: TabBar_Timeline
     timeout: 120000
     optional: true
 - runFlow:
     when:
       visible:
-        id: Initialise_SignInLink
+        id: Intro_SignInLink
     file: sign-in.yaml
 - extendedWaitUntil:
     visible:
-      id: TabBar_Today
+      id: TabBar_Timeline
     timeout: 120000

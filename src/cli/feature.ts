@@ -16,7 +16,7 @@ import { tool } from "../home.ts";
 type Platform = "ios" | "android";
 
 const featureNames = (feature: string) => {
-  if (!/^[a-z][a-z0-9]*(?:[.-][a-z][a-z0-9]*)+$/.test(feature)) throw new UsageError(`"${feature}" is not a feature id like today.index`);
+  if (!/^[a-z][a-z0-9]*(?:[.-][a-z][a-z0-9]*)+$/.test(feature)) throw new UsageError(`"${feature}" is not a feature id like timeline.index`);
   return names(feature);
 };
 

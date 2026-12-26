@@ -21,7 +21,7 @@ export type Device = { platform: Platform; id: string; name: string; available: 
 
 /** The app's bundle id and application id (.rn2native/config.json "app"). */
 export const appId = (platform: Platform): string => appIds()[platform];
-/** The first screens the app can show: Today when signed in, else the start or login screen. */
+/** The first screens the app can show: config `launch`'s, signed in or out. */
 
 const UDID = /^[0-9A-F]{8}-(?:[0-9A-F]{4}-){3}[0-9A-F]{12}$/i;
 const SERIAL = /^emulator-\d+$/;

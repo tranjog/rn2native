@@ -80,11 +80,11 @@ test("rn2native agent run takes a workflow skill's status from the commands its 
   process.env.RN2NATIVE_AGENTS_CONFIG = config;
   try {
     writeFileSync(config, JSON.stringify(agents("true")));
-    const chat = agentRun(["--skill", "port-implement", "--prompt", "today.index skeleton ios"]);
+    const chat = agentRun(["--skill", "port-implement", "--prompt", "timeline.index skeleton ios"]);
     assert.deepEqual([chat.status, chat.failures[0].id], ["FAIL", "skill-not-completed"], "exit 0 with no rn2native command is not a pass");
 
     writeFileSync(config, JSON.stringify(agents(line(entry("checkpoint commit", "PASS", { commit: sha, next_checkpoint: "header" })))));
-    const done = agentRun(["--skill", "port-implement", "--prompt", "today.index skeleton ios"]);
+    const done = agentRun(["--skill", "port-implement", "--prompt", "timeline.index skeleton ios"]);
     assert.equal(done.status, "PASS");
     const handoff = done.data.handoff as { commit: string; data: Record<string, unknown> };
     assert.deepEqual([handoff.commit, handoff.data.next_checkpoint], [sha, "header"]);

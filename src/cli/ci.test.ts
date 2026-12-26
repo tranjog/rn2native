@@ -13,19 +13,19 @@ const byId = (id: string) => CHECKS.find((c) => c.id === id)!;
 const runs = (files: string[], tier: "push" | "pr" = "pr") => CHECKS.filter((c) => c.tiers.includes(tier) && relevantFiles(c, files).length).map((c) => c.id);
 
 test("a Markdown-only change runs no check", () => {
-  assert.deepEqual(runs(["README.md", "docs/TOOLING_CONTRACT.md", "plans/today.index.md", "ios/README.md", "templates/x/README.md"]), []);
+  assert.deepEqual(runs(["README.md", "docs/TOOLING_CONTRACT.md", "plans/timeline.index.md", "ios/README.md", "templates/x/README.md"]), []);
   assert.deepEqual(runs([".github/pull_request_template.md"]), []);
 });
 
 test("each kind of change runs only the checks that read it", () => {
-  assert.deepEqual(runs(["ios/Modules/Sources/Features/TodayIndex/TodayIndexView.swift"]), ["lint-swift", "ios"]);
-  assert.deepEqual(runs(["ios/Modules/Sources/Features/TodayIndex/TodayIndexView.swift"], "push"), ["lint-swift"]);
-  assert.deepEqual(runs(["android/feature/today-index/src/main/kotlin/A.kt"]), ["lint-kotlin", "android"]);
+  assert.deepEqual(runs(["ios/Modules/Sources/Features/TimelineIndex/TimelineIndexView.swift"]), ["lint-swift", "ios"]);
+  assert.deepEqual(runs(["ios/Modules/Sources/Features/TimelineIndex/TimelineIndexView.swift"], "push"), ["lint-swift"]);
+  assert.deepEqual(runs(["android/feature/timeline-index/src/main/kotlin/A.kt"]), ["lint-kotlin", "android"]);
   assert.deepEqual(runs(["docs/parity-manifest.yaml"]), ["manifest"]);
   assert.deepEqual(runs(["reference/rn"]), ["manifest"]);
   assert.deepEqual(runs(["shared/design/tokens.json"]), ["generated", "ios", "android"]);
   assert.deepEqual(runs(["shared/e2e/flows/help.yaml"]), ["manifest"]);
-  assert.deepEqual(runs(["shared/e2e/fixtures/subscriber.json"]), ["manifest", "ios", "android"]);
+  assert.deepEqual(runs(["shared/e2e/fixtures/signed-in.json"]), ["manifest", "ios", "android"]);
   assert.deepEqual(runs([".swift-format"]), ["lint-swift"]);
 });
 

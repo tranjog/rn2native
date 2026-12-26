@@ -2,7 +2,7 @@
 
 **Status:** partly implemented (#6): `doctor`, `agent run`, `scaffold list|apply|verify`, `plan start|check|discard`, `status`, `run`, `tests start|check|lock`, `checkpoint start`, `feature render|drive`, `device`, `app` (native builds), `flow run`, `probe pull`, `gate` (`integrity`, `behavior`, `journey`, `visual` report-only, `review`), `visual run`, `harness mutate --gate visual`, `reference capture`, `evidence summarize|prune`, `checkpoint commit`, `pr open|feedback|harvest`, `ci`, `finding answer|reject`, `tests relock` and `escalate`. Other commands return `BLOCKED` with `not-implemented`. Skills in `skills/` are written against this file. Protected settings (the `no_progress` budget, the PR WIP limit, timeouts) live in `.rn2native/config.json`.
 
-**Pilot scope (#12).** The pilot (`today.index`, #98) is done; post-pilot work is tracked in #101, and the visual gate now runs report-only (§5). The Phase 1 pilot needed only the `integrity`, `behavior`, `journey` and `review` gates (review on the `reviewer` role, or `reviewer-high-risk` for a manifest `risk: high` feature), `rn2native feature drive` and `rn2native feature render`, and the PR flow in §8. Commands and rules still marked *after pilot, on evidence* are built only when an escape or the pilot's reviews show they're needed (`PARITY_EVALUATION.md` principle 8).
+**Pilot scope (#12).** The pilot (`timeline.index`, #98) is done; post-pilot work is tracked in #101, and the visual gate now runs report-only (§5). The Phase 1 pilot needed only the `integrity`, `behavior`, `journey` and `review` gates (review on the `reviewer` role, or `reviewer-high-risk` for a manifest `risk: high` feature), `rn2native feature drive` and `rn2native feature render`, and the PR flow in §8. Commands and rules still marked *after pilot, on evidence* are built only when an escape or the pilot's reviews show they're needed (`PARITY_EVALUATION.md` principle 8).
 
 `rn2native` is the single entry point for agents, CI and people. It dispatches to the tools named in `docs/PARITY_EVALUATION.md` (`src/parity/gate.sh`, `rn2native parity`, `rn2native gen`, `rn2native sync-reference`) and the RN repo's `bin/*`. Runtime: Node + TypeScript, pinned with `mise` (plan §4.1).
 
@@ -15,19 +15,19 @@ Stdout is exactly one JSON object. Logs go to `artifacts`.
   "schema": "rn2native-result/1",
   "command": "gate",
   "status": "FAIL",
-  "run_id": "exercise.single-pause-resume-ios-20261108T101500Z",
+  "run_id": "task.single-pause-resume-ios-20261108T101500Z",
   "gate": "behavior",
   "failures": [{
     "id": "test-failed",
     "message": "pause_preserves_remaining_time",
     "expected": 42,
     "actual": 60,
-    "file": "ios/Features/Exercise/Tests/PauseTests.swift",
+    "file": "ios/Features/Task/Tests/PauseTests.swift",
     "line": 18,
-    "artifact": "evidence/exercise.single/pause-resume/ios/behavior.xml"
+    "artifact": "evidence/task.single/pause-resume/ios/behavior.xml"
   }],
   "failures_total": 1,
-  "artifacts": "evidence/exercise.single/pause-resume/ios/",
+  "artifacts": "evidence/task.single/pause-resume/ios/",
   "data": {}
 }
 ```
@@ -160,7 +160,7 @@ A change touching no UI paths skips `visual`, and `data.skipped` records it. The
 
 - `integrity`: the plan hash; every locked test file's hash; the scope's tests are locked; protected paths (§7) and other features' modules changed on the branch since `main`, committed or not (the feature's own lock may change only in `rn2native plan check` and `rn2native tests lock` commits, and `Package.swift` only by scaffolding this feature); `rn2native lint --changed`; the feature package builds with its tests. Without the worktree shim, `data.tooling_sha` records the tooling tree the gate ran with. `data.commits_outside_mm` lists the branch's commits (merges aside) with no `Port-` trailer; they don't fail the gate, and `rn2native pr open` lists them in the PR body for the owner.
 - `behavior`: the feature's tests. Locked tests of this checkpoint and earlier ones must pass; locked tests of later checkpoints may still fail. Fixture tables (`fixture-failed`) join when native ones exist.
-- `journey`: builds and installs the native E2E app on the run's device (`over-top` when `rn2native` installed native there, otherwise `fresh`, so an RN build there stops it with `unknown-app`), then runs the checkpoint flow and, at the plan's last checkpoint, every Maestro flow the feature completes (flows whose other required features are `accepted` on the platform) with `rn2native parity`, replaying the reference run's mocks, and compares each with its RN capture. The checkpoint flow and the manifest flows start with the test account signed in afresh (`--sign-in`: `rn2native app sign-in` before each run), as their captures did, unless the flow starts signed out. Before the plan's last checkpoint only each checkpoint's route and requests are compared (`route-trace`), since RN's screen does on mount what later checkpoints port: every request native sends must match one RN sent, in order, but RN may send more (such as Today's second `Flow` query once access sync marks a test user), except a request the flow mocks (`# hold:`, `# empty:`, `# fail:`), which is the checkpoint's own and must be sent as often as RN sent it (`trace-missing`); the last checkpoint and the manifest flows compare state, requests and persisted storage (`full`). `data.journey.compared` says which, per flow. A capture RN made on a screen another feature owns and hasn't `accepted` on the platform (manifest `screens`, matched to RN's route; `data.journey.unported`), such as open-flow's tap through to FlowIntro, holds that screen's mount work, which native can't do yet: it is compared as `route-trace` even in a `full` run, and persisted storage, saved at the run's end, isn't compared when the run ends there. The runner is the running `rn2native`'s copy, not the worktree's.
+- `journey`: builds and installs the native E2E app on the run's device (`over-top` when `rn2native` installed native there, otherwise `fresh`, so an RN build there stops it with `unknown-app`), then runs the checkpoint flow and, at the plan's last checkpoint, every Maestro flow the feature completes (flows whose other required features are `accepted` on the platform) with `rn2native parity`, replaying the reference run's mocks, and compares each with its RN capture. The checkpoint flow and the manifest flows start with the test account signed in afresh (`--sign-in`: `rn2native app sign-in` before each run), as their captures did, unless the flow starts signed out. Before the plan's last checkpoint only each checkpoint's route and requests are compared (`route-trace`), since RN's screen does on mount what later checkpoints port: every request native sends must match one RN sent, in order, but RN may send more (such as Today's second `Feed` query once access sync marks a test user), except a request the flow mocks (`# hold:`, `# empty:`, `# fail:`), which is the checkpoint's own and must be sent as often as RN sent it (`trace-missing`); the last checkpoint and the manifest flows compare state, requests and persisted storage (`full`). `data.journey.compared` says which, per flow. A capture RN made on a screen another feature owns and hasn't `accepted` on the platform (manifest `screens`, matched to RN's route; `data.journey.unported`), such as open-flow's tap through to Onboarding, holds that screen's mount work, which native can't do yet: it is compared as `route-trace` even in a `full` run, and persisted storage, saved at the run's end, isn't compared when the run ends there. The runner is the running `rn2native`'s copy, not the worktree's.
 - `review`: §6, on the platform's diff since its last committed checkpoint (or since `main`), untracked files included and locked tests left out. `BLOCKED` with `redaction` when the diff looks like it holds a secret.
 
 ## 4. Plan format
@@ -241,7 +241,7 @@ The reviewer's final message is exactly:
   "severity": "blocker|major|minor",
   "rule": "IOS-ARCH-012",
   "rn_ref": null,
-  "locations": ["ios/Features/Exercise/Model.swift:42"],
+  "locations": ["ios/Features/Task/Model.swift:42"],
   "problem": "one line",
   "fix": "one line",
   "needs": null,

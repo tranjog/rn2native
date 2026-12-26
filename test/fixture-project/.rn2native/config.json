@@ -32,12 +32,12 @@
   "min_free_disk_gb": 20,
   "launch": {
     "signed-in": {
-      "screen": "TodayIndex",
-      "test_id": "TodayIndex_Screen"
+      "screen": "TimelineIndex",
+      "test_id": "TimelineIndex_Screen"
     },
     "signed-out": {
-      "screen": "Initialise",
-      "test_id": "Initialise_Screen"
+      "screen": "Intro",
+      "test_id": "Intro_Screen"
     }
   },
   "screen_test_id": "^([A-Za-z]+)_Screen$"
