@@ -4,12 +4,15 @@
 // strings.overrides.json also holds the owner's copy corrections (`corrections` by en.json key),
 // each with the RN text it replaces.
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { parse } from "@babel/parser";
 
 import { type Generator, type Output, REF, ROOT, json, trackedFiles } from "./lib.ts";
 import { excludedFromStrings, rnSources } from "./sources.ts";
+import { appSources } from "../analyze/ast.ts";
+import { RnTree } from "../analyze/tree.ts";
+import { evaluator, exportsOf, type Value } from "../analyze/values.ts";
 import { configFile } from "../home.ts";
 
 type Node = { type: string; loc?: { start: { line: number } }; [key: string]: any };
@@ -290,6 +293,43 @@ export const correct = (strings: Record<string, { value: string }>, corrections:
   return strings;
 };
 
+/** An i18n value's named placeholders as the positional ones the native generators take: "Hi {{name}}" → "Hi {0}". */
+export const positional = (value: string): { value: string; args: string[] } => {
+  const args: string[] = [];
+  const out = value.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_, name: string) => {
+    if (!args.includes(name)) args.push(name);
+    return `{${args.indexOf(name)}}`;
+  });
+  return { value: out, args };
+};
+
+/** The object a locale module exports, read statically with the modules beside it (spread-in parts). */
+const moduleValue = (rn: string, file: string): Value | undefined => {
+  const dir = file.includes("/") ? file.replace(/\/[^/]*$/, "") : ".";
+  const files = appSources(new RnTree(rn), [dir]);
+  const own = files.find((f) => f.path === file);
+  if (!own) throw new Error(`rn_sources.strings.locale: ${file} can't be read`);
+  const ev = evaluator(files);
+  return exportsOf(own)
+    .map((name) => ev.value(name))
+    .find((value) => value && typeof value === "object" && !Array.isArray(value));
+};
+
+/** The copy in an i18n base locale: a module (`export default { screen: { title: "…" } }`) or JSON, by its dotted path. */
+export const localeStrings = (rn: string, file: string): Record<string, { kind: string; sources: string[]; value: string; args?: string[] }> => {
+  const root = file.endsWith(".json") ? (JSON.parse(readFileSync(join(rn, file), "utf8")) as Value) : moduleValue(rn, file);
+  if (!root || typeof root !== "object" || Array.isArray(root)) throw new Error(`rn_sources.strings.locale: ${file} holds no object of copy rn2native can read`);
+  const out: Record<string, { kind: string; sources: string[]; value: string; args?: string[] }> = {};
+  const visit = (value: Value, path: string[]) => {
+    if (typeof value === "string") {
+      const { value: text, args } = positional(value);
+      out[path.join(".")] = { kind: "i18n", sources: [file], value: text, ...(args.length ? { args } : {}) };
+    } else if (value && typeof value === "object" && !Array.isArray(value)) for (const [key, inner] of Object.entries(value)) visit(inner, [...path, key]);
+  };
+  visit(root, []);
+  return out;
+};
+
 /** Copy for native elements RN doesn't have (owner-requested features), by en.json key. A key the
  * RN source also has fails the generation, so native copy never shadows RN's. */
 export const addNative = (
@@ -307,28 +347,31 @@ export const addNative = (
 export const strings: Generator = {
   dir: "strings",
   generate: async (): Promise<Output> => {
-    const overrides: Overrides = JSON.parse(
-      readFileSync(configFile("strings.overrides.json"), "utf8"),
-    );
+    // The project's decisions on the copy, once it has any: none at first.
+    const overridesFile = configFile("strings.overrides.json");
+    const overrides: Overrides = existsSync(overridesFile) ? JSON.parse(readFileSync(overridesFile, "utf8")) : { include: [], exclude: [] };
     const found: Found[] = [];
     const candidates: Found[] = [];
     const sources = rnSources(REF);
     for (const file of trackedFiles(...sources.source_dirs).filter((path) => /\.tsx?$/.test(path) && !excludedFromStrings(path, sources))) {
       extract(readFileSync(join(REF, file), "utf8"), file, found, candidates);
     }
+    // An i18n key passed to a component (tx="loginScreen:logIn") names copy; it isn't copy itself.
+    const locale = sources.strings.locale ? localeStrings(REF, sources.strings.locale) : {};
+    const keys = new Set(Object.keys(locale).flatMap((key) => [key, key.replace(".", ":")]));
     const include = new Set(overrides.include);
     const exclude = new Set(overrides.exclude);
     const usable = candidates.filter((item) => !NOISE.test(item.value));
     const promoted = (item: Found) => item.kind === "property" || item.value.includes(" ") || include.has(item.value);
-    const final = [...found, ...usable.filter(promoted)].filter((item) => !exclude.has(item.value));
+    const final = [...found, ...usable.filter(promoted)].filter((item) => !exclude.has(item.value) && !keys.has(item.value));
     const shownValues = new Set(final.map((item) => item.value));
-    const pending = usable.filter((item) => !shownValues.has(item.value) && !exclude.has(item.value));
+    const pending = usable.filter((item) => !shownValues.has(item.value) && !exclude.has(item.value) && !keys.has(item.value));
     return new Map([
       [
         "en.json",
         json({
           format: "rn2native-strings/1",
-          strings: addNative(correct(keyed(final), overrides.corrections ?? {}), overrides.native ?? {}),
+          strings: addNative(correct({ ...keyed(final), ...locale }, overrides.corrections ?? {}), overrides.native ?? {}),
         }),
       ],
       ["review.json", json({ format: "rn2native-strings-review/1", candidates: keyed(pending) })],

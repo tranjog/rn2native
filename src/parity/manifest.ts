@@ -4,19 +4,22 @@
 //   rn2native manifest check [--complete]   errors exit 1; uncovered screens and flows are gaps,
 //                                         which fail only with --complete, as do deferred items
 //   rn2native manifest draft [<area> ...]   prints feature and flow entries for uncovered screens
-//                                         and flows, to curate into the manifest
+//                                         and flows, to curate into the manifest; --write makes a
+//                                         project's first manifest of them
 //
-// Inputs (all generated from the RN reference by rn2native sync-reference):
-//   shared/test-ids/test-ids.json  screens
-//   shared/e2e/FLOWS.md            journey table: flow → screens
+// Inputs:
+//   shared/test-ids/test-ids.json  screens (rn2native sync-reference)
+//   shared/e2e/FLOWS.md            journey table: flow → screens (the project's, once it has flows)
 //   shared/e2e/flows/*.yaml        `# fixture:` and `# guards:` headers
 //
 // The manifest is curated by hand. Fields copied from the inputs (a flow's `source`, `fixture`,
 // `screens` and `rn_guards`) must match them, so drift in the reference shows up here.
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { parse, stringify } from "yaml";
 
+import { rnAppPath } from "../app.ts";
 import { ROOT } from "../home.ts";
 
 const MANIFEST = "docs/parity-manifest.yaml";
@@ -111,7 +114,7 @@ export const placeScreen = (file: string, overrides: Record<string, string> = {}
 const BUILT_IN_SLICES = ["app", "harness", "review"];
 const DEFERRED_ID = /^[a-z0-9-]+$/;
 
-type Screen = { name: string; file: string; area: string; dir: string; id: string };
+type Screen = { name: string; file: string; session?: string; area: string; dir: string; id: string };
 type FlowInput = { id: string; source: string; fixture: string; guards: string[]; screens: string[] };
 
 type State = { id: string; session?: string; access?: string | Record<string, unknown>; fixture?: string; entry?: string; note?: string; hold?: string[]; empty?: string[]; fail?: string[] };
@@ -158,13 +161,13 @@ const exists = (path: string): boolean => existsSync(join(ROOT, path));
 
 const loadScreens = (): Map<string, Screen> => {
   const json = JSON.parse(read("shared/test-ids/test-ids.json")) as {
-    screens: Record<string, { file: string }>;
+    screens: Record<string, { file: string; session?: string }>;
   };
   const screens = new Map<string, Screen>();
   const overrides = (projectConfig().parity?.areas ?? {}) as Record<string, string>;
-  for (const [name, { file }] of Object.entries(json.screens)) {
+  for (const [name, { file, session }] of Object.entries(json.screens)) {
     const place = placeScreen(file, overrides);
-    screens.set(name, { name, file, area: place.area, dir: `reference/rn/${place.dir}`, id: `${place.area}.${place.name}` });
+    screens.set(name, { name, file, session, area: place.area, dir: `${rnAppPath()}/${place.dir}`, id: `${place.area}.${place.name}` });
   }
   return screens;
 };
@@ -184,14 +187,15 @@ const header = (text: string, key: string): string[] => {
 
 const loadFlows = (screens: Map<string, Screen>): Map<string, FlowInput> => {
   const table = new Map<string, { journey: string; screens: string[] }>();
-  for (const line of read("shared/e2e/FLOWS.md").split("\n")) {
+  // A project starts with no flows: both inputs are optional.
+  for (const line of (exists("shared/e2e/FLOWS.md") ? read("shared/e2e/FLOWS.md") : "").split("\n")) {
     const match = line.match(/^\| (.+?) \| \[`([a-z0-9-]+)`\]\(flows\/[a-z0-9-]+\.yaml\) \| (.+?) \|/);
     if (!match) continue;
     const named = match[3].match(/[A-Za-z]+/g) ?? [];
     table.set(match[2], { journey: match[1], screens: named.filter((name) => screens.has(name)) });
   }
   const flows = new Map<string, FlowInput>();
-  for (const file of readdirSync(join(ROOT, FLOWS_DIR)).filter((f) => f.endsWith(".yaml")).sort()) {
+  for (const file of (exists(FLOWS_DIR) ? readdirSync(join(ROOT, FLOWS_DIR)) : []).filter((f) => f.endsWith(".yaml")).sort()) {
     const id = basename(file, ".yaml");
     const text = read(join(FLOWS_DIR, file));
     flows.set(id, {
@@ -208,7 +212,7 @@ const loadFlows = (screens: Map<string, Screen>): Map<string, FlowInput> => {
 const loadFixtures = (): Set<string> =>
   new Set([
     NO_FIXTURE,
-    ...readdirSync(join(ROOT, FIXTURES_DIR))
+    ...(exists(FIXTURES_DIR) ? readdirSync(join(ROOT, FIXTURES_DIR)) : [])
       .filter((f) => f.endsWith(".json"))
       .map((f) => basename(f, ".json")),
   ]);
@@ -415,7 +419,7 @@ const check = (complete: boolean): number => {
 
 const featureId = (screen: Screen): string => screen.id;
 
-const draft = (areas: string[]): number => {
+const draft = (areas: string[], write = false): number => {
   const screens = loadScreens();
   const flowInputs = loadFlows(screens);
   const manifest = loadManifest();
@@ -439,7 +443,7 @@ const draft = (areas: string[]): number => {
       screens: [screen.name],
       rn_sources: [screen.dir],
       risk: "normal",
-      states: [{ id: `${id}.default`, session: "signed-in", fixture: NO_FIXTURE }],
+      states: [{ id: `${id}.default`, session: screen.session ?? "signed-in", fixture: NO_FIXTURE }],
       bug_parity: [],
       status: { ios: "pending", android: "pending" },
     });
@@ -464,7 +468,20 @@ const draft = (areas: string[]): number => {
       human: { ios: "pending", android: "pending" },
     });
   }
-  process.stdout.write(stringify({ features, flows }, { lineWidth: 0 }));
+  if (!write) {
+    process.stdout.write(stringify({ features, flows }, { lineWidth: 0 }));
+    return 0;
+  }
+  // A project's first manifest: the drafted entries under the reference they were drafted from.
+  if (exists(MANIFEST)) {
+    console.error(`${MANIFEST} exists: draft prints entries to curate into it (without --write)`);
+    return 4;
+  }
+  const pinned = execFileSync("git", ["ls-files", "--stage", "--", "reference/rn"], { cwd: ROOT, encoding: "utf8" }).split(/\s+/)[1] ?? "";
+  const first: Manifest = { schema: SCHEMA, reference: `reference/rn@${pinned}`, features, flows, retired: [], deferred: [] };
+  mkdirSync(join(ROOT, "docs"), { recursive: true });
+  writeFileSync(join(ROOT, MANIFEST), stringify(first, { lineWidth: 0 }));
+  console.log(`${MANIFEST}: wrote ${features.length} features and ${flows.length} flows to curate`);
   return 0;
 };
 
@@ -473,7 +490,7 @@ const draft = (areas: string[]): number => {
 if (import.meta.main) {
   const [command, ...args] = process.argv.slice(2);
   if (command === "check") process.exit(check(args.includes("--complete")));
-  if (command === "draft") process.exit(draft(args));
-  console.error("Usage: rn2native manifest check [--complete] | draft [<area> ...]");
+  if (command === "draft") process.exit(draft(args.filter((arg) => arg !== "--write"), args.includes("--write")));
+  console.error("Usage: rn2native manifest check [--complete] | draft [<area> ...] [--write]");
   process.exit(64);
 }

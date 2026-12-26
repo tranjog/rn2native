@@ -33,7 +33,22 @@ rn2native init --rn ../my-rn-app
 
 It reads the app's source and works out its ids, project kind, libraries and stack, then writes
 `.rn2native/config.json` and `.rn2native/analysis.json`. Whatever it can't settle from the source,
-it asks ([docs/init.md](docs/init.md)).
+it asks ([docs/init.md](docs/init.md)). It also pins the app's current commit at `reference/rn`, the
+reference the port is compared against. Then check it out and generate `shared/` from it: the
+copy, design tokens, assets, config and test IDs both native apps use.
+
+```sh
+git submodule update --init reference/rn
+rn2native sync-reference
+```
+
+Then make the native projects and a first parity manifest, one feature per RN screen:
+
+```sh
+rn2native new                       # ios/ and android/, each opening on the RN app's launch screen
+rn2native manifest draft --write    # docs/parity-manifest.yaml
+rn2native scaffold apply feature <feature> --platform both
+```
 
 Run `rn2native` from anywhere inside the native project. The project is the nearest directory with
 a `.rn2native/` folder, up to the git top level (else the top level itself), so a feature worktree
@@ -92,6 +107,7 @@ and PR template a project copies in.
 | `src/storage/` | The RN app's MMKV or AsyncStorage store on a device: read, written and detected without the app ([docs/storage.md](docs/storage.md)) |
 | `src/generators/` | `shared/` → Swift and Kotlin (strings, tokens, assets, config, GraphQL) |
 | `src/scaffolder/`, `templates/` | Feature module scaffolding |
+| `skeleton/` | The native projects `rn2native new` starts from |
 | `src/linters/` | swift-format, SwiftLint, ktlint, Konsist, Android Lint, Periphery |
 | `skills/` | The agent workflows (`SKILL.md`), started by `rn2native agent run` |
 | `docs/` | The tooling contract and the parity evaluation design |

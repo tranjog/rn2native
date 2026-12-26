@@ -1,10 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 
+import { rnAppPath } from "../app.ts";
 import { ROOT } from "../home.ts";
 
 export { ROOT };
-export const REF = join(ROOT, "reference/rn");
+/** The RN app's folder in the pinned reference (rn_app_dir for an app in a subfolder). */
+export const REF = join(ROOT, rnAppPath());
 
 /** Output files, relative to the generator's directory under shared/. */
 export type Output = Map<string, Buffer>;

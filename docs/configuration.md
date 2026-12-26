@@ -88,14 +88,16 @@ the RN app when left out. See [storage.md](storage.md).
 
 ## `rn_sources`: where `rn2native gen` reads the RN app
 
-`rn2native gen` builds `shared/` (strings, design tokens, assets, config and constants) from the RN
-checkout. These keys say where that app keeps each part. Paths are relative to the checkout, and
-every key is optional.
+`rn2native sync-reference` builds `shared/` (strings, design tokens, assets, config, constants and
+test IDs) from the RN app pinned at `reference/rn`, without running any of its code. These keys say
+where that app keeps each part. Paths are relative to the app's folder (`rn_app_dir`), and every
+key is optional.
 
 | Key | Meaning | Default |
 |---|---|---|
 | `source_dirs` | The app's own code. Strings are extracted from its `.ts`/`.tsx` files | `src` and `app`, those that exist |
 | `strings.exclude` | Path prefixes left out of string extraction: data files, test IDs, the theme. Tests, `.d.ts` files and `__generated__/` are always left out | `<first source dir>/theme/` |
+| `strings.locale` | An i18n library's base locale: a module (`export default { login: { title: "Log In" } }`, spread-in parts read too) or a JSON file. Its entries are the copy, keyed by their path (`login.title`), with `{{name}}` placeholders made positional (`{0}`, names in `args`). Its folder is left out of extraction, and literals that are its keys (`tx="login:title"`) aren't copy | none |
 | `assets.dirs` | Folders searched for images, fonts, sounds and videos | the source dirs and `assets` |
 | `assets.strip_prefixes` | Path prefixes dropped from an asset's key; the first that matches is used | `<dir>/components/`, `assets/fonts/`, `assets/images/`, `assets/` |
 | `assets.native` | Files RN keeps in its native projects (a sound in the iOS project), each with an optional `same_as` copy that must be identical | none |
@@ -113,7 +115,7 @@ every key is optional.
 }
 ```
 
-`rn2native init` fills in `theme`, `assets`, `strings.exclude` and `config` from what it finds
+`rn2native init` fills in `theme`, `assets`, `strings.exclude`, `strings.locale` and `config` from what it finds
 ([init.md](init.md)).
 
 `gen` fails on a config key that is in neither list, so a key added to the RN app can't reach the
@@ -127,10 +129,12 @@ decodes `value` into its own types, and any correction to RN's data is the app's
 
 | Key | Meaning |
 |---|---|
-| `rn_checkout` | The React Native app's checkout, relative to the project root: the reference being ported |
+| `rn_checkout` | The React Native app's folder in a checkout of its repository, relative to the project root: where the RN reference builds are made |
+| `rn_app_dir` | Optional. Where the app sits in its repository, for an app below the top (a monorepo, a starter kit): `reference/rn/<rn_app_dir>` is the app's folder, which `rn_sources`, the manifest's `rn_sources` and the generators read. `rn2native init` sets it |
 | `launch` | `{ "signed-in": { "screen", "test_id" }, "signed-out": { … } }`: the screen each session opens on and the test ID that shows it loaded (`rn2native init` detects them) |
 | `screen_test_id` | The pattern of a screen's root test ID, the screen's name as its group, e.g. `^([A-Za-z0-9]+)Screen$` |
 | `rn_ios_scheme` | Optional. The RN app's Xcode scheme, workspace and app name; by default the name of the one `ios/*.xcworkspace` |
+| `rn_build_env` | Optional. Environment variables for the RN reference builds, e.g. `{ "E2E": "1" }` for an app whose parity probe is built in on a flag |
 | `rn_reference_devices` | The simulator (UDID) and emulator (AVD) the RN reference builds are captured on |
 
 ## `parity`: the probe
@@ -157,9 +161,9 @@ feature folder (`features/checkout/screens/…` → `checkout`), an Expo Router 
 
 | Key | Meaning |
 |---|---|
-| `agent_timeout_minutes` | Wall-clock limit for one agent run |
+| `agent_timeout_minutes` | Wall-clock limit for one agent run (default 90) |
 | `agent_stall_minutes` | Stop a run whose transcript and command log stop changing for this long (default 45) |
-| `no_progress_cycles` | Repair cycles in a row without fewer failures before the gate reports no progress |
-| `pr_wip_limit` | Other open feature PRs at which a new checkpoint stops `BLOCKED pr-wip-limit` |
-| `build_timeout_minutes` | Limit for one build |
-| `min_free_disk_gb` | `doctor` warns below this much free disk |
+| `no_progress_cycles` | Repair cycles in a row without fewer failures before the gate reports no progress (default 2) |
+| `pr_wip_limit` | Other open feature PRs at which a new checkpoint stops `BLOCKED pr-wip-limit` (default 2) |
+| `build_timeout_minutes` | Limit for one build (default 30) |
+| `min_free_disk_gb` | `doctor` warns below this much free disk (default 20) |

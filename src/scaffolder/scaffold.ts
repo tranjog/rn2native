@@ -91,10 +91,14 @@ export const addSwiftFeature = (manifest: string, name: string): string => {
 export const featureRoutes = (feature: string, root = ROOT): string[] => {
   // No YAML parser: rn2native ci scaffolds in .worktrees/ci, which has no tooling packages. `screens` is a flow list on
   // one line of the feature's entry (rn2native manifest check keeps it so).
+  if (!existsSync(join(root, "docs/parity-manifest.yaml"))) return [];
   const manifest = readFileSync(join(root, "docs/parity-manifest.yaml"), "utf8");
   const start = manifest.indexOf(`\n  - feature: ${feature}\n`);
   const entry = start < 0 ? "" : manifest.slice(start + 1).split(/\n  - /)[0];
-  const screens = (entry.match(/^ {4}screens: \[([^\]]*)\]$/m)?.[1] ?? "").split(",").map((name) => name.trim()).filter(Boolean);
+  // `screens: [A, B]` on one line, or a block list (`screens:` then `- A` lines), as a YAML writer leaves it.
+  const inline = entry.match(/^ {4}screens: \[([^\]]*)\]$/m)?.[1];
+  const block = entry.match(/^ {4}screens:\n((?: {6}- .+\n?)+)/m)?.[1];
+  const screens = (inline !== undefined ? inline.split(",") : (block ?? "").split("\n").map((line) => line.replace(/^ {6}- /, ""))).map((name) => name.trim()).filter(Boolean);
   const ids = JSON.parse(readFileSync(join(root, "shared/test-ids/test-ids.json"), "utf8")) as { screens: Record<string, { routes?: string[] }> };
   return [...new Set(screens.flatMap((screen) => ids.screens[screen]?.routes ?? []))].sort();
 };
@@ -135,8 +139,9 @@ export const addEntries = (registry: string, platform: Platform, importLines: st
   return caseBlocks.length ? withImports.replace(ROUTES, `${ROUTES}\n${caseBlocks.join("\n")}`) : withImports;
 };
 
+// A project with no manifest yet has no features in it.
 export const inManifest = (feature: string) =>
-  readFileSync(join(ROOT, "docs/parity-manifest.yaml"), "utf8").includes(`\n  - feature: ${feature}\n`);
+  existsSync(join(ROOT, "docs/parity-manifest.yaml")) && readFileSync(join(ROOT, "docs/parity-manifest.yaml"), "utf8").includes(`\n  - feature: ${feature}\n`);
 
 export type ScaffoldOutcome =
   | { status: "PASS"; data: Record<string, unknown> }

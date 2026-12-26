@@ -8,11 +8,14 @@ import { ROOT, TOOL, configFile, pathWithTool } from "../home.ts";
 
 export { ROOT };
 
-export type Config = { no_progress_cycles: number; pr_wip_limit: number; agent_timeout_minutes: number; agent_stall_minutes?: number; build_timeout_minutes: number; min_free_disk_gb?: number; rn_checkout?: string; rn_ios_scheme?: string;
+export type Config = { no_progress_cycles: number; pr_wip_limit: number; agent_timeout_minutes: number; agent_stall_minutes?: number; build_timeout_minutes: number; min_free_disk_gb?: number; rn_checkout?: string; rn_ios_scheme?: string; rn_build_env?: Record<string, string>;
   /** Where `rn2native run` captures RN references itself: a simulator UDID and an emulator AVD. */
   rn_reference_devices?: Partial<Record<"ios" | "android", string>>;
 };
-export const config = (): Config => JSON.parse(readFileSync(configFile("config.json"), "utf8"));
+/** The run limits a project needn't set (docs/configuration.md, Agents and gates). */
+export const CONFIG_DEFAULTS = { no_progress_cycles: 2, pr_wip_limit: 2, agent_timeout_minutes: 90, agent_stall_minutes: 45, build_timeout_minutes: 30, min_free_disk_gb: 20 } as const;
+
+export const config = (): Config => ({ ...CONFIG_DEFAULTS, ...JSON.parse(readFileSync(configFile("config.json"), "utf8")) });
 
 /** `--name value` options and positionals. Flags listed in `booleans` take no value. */
 export const parseArgs = (args: string[], allowed: string[], booleans: string[] = []) => {

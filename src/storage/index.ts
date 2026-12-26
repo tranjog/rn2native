@@ -8,6 +8,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { rnAppDir, rnAppPath } from "../app.ts";
 import { appId } from "../cli/device.ts";
 import { configFile, ROOT } from "../home.ts";
 import { INLINE_LIMIT, overflowName, readDatabase, readManifest, writeDatabase, writeManifest } from "./async-storage.ts";
@@ -52,7 +53,7 @@ export const storageSettings = (root = ROOT): StorageSettings => {
     if (!["mmkv", "async-storage"].includes(configured.kind)) throw new StorageUnset(`rn_storage.kind "${configured.kind}" must be mmkv or async-storage`);
     return configured;
   }
-  const rn = join(root, "reference/rn");
+  const rn = join(root, rnAppPath(rnAppDir(join(root, ".rn2native/config.json"))));
   if (existsSync(join(rn, "package.json"))) {
     const gradle = join(rn, "android/gradle.properties");
     const detected = detectStorage(JSON.parse(readFileSync(join(rn, "package.json"), "utf8")), existsSync(gradle) ? readFileSync(gradle, "utf8") : "");

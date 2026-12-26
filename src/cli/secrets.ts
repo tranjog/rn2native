@@ -10,7 +10,7 @@
 // commits such values (public SDK keys, endpoints) and every build carries them, so they're the
 // same values native must use. Real secrets aren't in the RN repository: set them yourself.
 
-import { injectedEnvName, injectedGradleName, secretsSettings } from "../app.ts";
+import { injectedEnvName, injectedGradleName, rnAppDir, rnAppPath, secretsSettings } from "../app.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -94,18 +94,18 @@ export const xcconfigValue = (value: string) => value.replaceAll("/", "$()/");
 export const configSecrets = (env = process.env, root = ROOT): Result => {
   const config = join(root, ".rn2native/config.json");
   // The RN app's config file, unless "secrets.rn_values" names another.
-  const file = secretsSettings(config).rn_values ?? rnSources(join(root, "reference/rn"), config).config?.file;
+  const file = secretsSettings(config).rn_values ?? rnSources(join(root, rnAppPath(rnAppDir(config))), config).config?.file;
   if (!file)
     throw new Stop("BLOCKED", {
       id: "rn-values-unset",
       message: '.rn2native/config.json names no RN config file ("rn_sources.config.file" or "secrets.rn_values"): set one, or set each key yourself (docs/configuration.md)',
     });
-  const source = join(root, "reference/rn", file);
-  if (!existsSync(source)) throw new Stop("BLOCKED", { id: "reference-missing", message: `reference/rn/${file} doesn't exist: git submodule update --init reference/rn, or fix "secrets.rn_values"` });
+  const source = join(root, rnAppPath(rnAppDir(config)), file);
+  if (!existsSync(source)) throw new Stop("BLOCKED", { id: "reference-missing", message: `${rnAppPath(rnAppDir(config))}/${file} doesn't exist: git submodule update --init reference/rn, or fix "secrets.rn_values"` });
   const rn: Record<string, unknown> = JSON.parse(readFileSync(source, "utf8"));
   const keys = injectedKeys(root);
   const absent = keys.filter((key) => typeof rn[key] !== "string" || !(rn[key] as string).trim());
-  if (absent.length) throw new Stop("BLOCKED", { id: "value-missing", message: `reference/rn/${file} has no ${absent.join(", ")}` });
+  if (absent.length) throw new Stop("BLOCKED", { id: "value-missing", message: `${rnAppPath(rnAppDir(config))}/${file} has no ${absent.join(", ")}` });
 
   const xcconfig = join(root, XCCONFIG);
   let ios = read(xcconfig);

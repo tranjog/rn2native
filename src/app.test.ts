@@ -55,3 +55,19 @@ test("the code prefix is app.code_prefix, else the app's name in PascalCase", ()
   assert.equal(resourcePrefix("MS"), "ms");
   assert.equal(resourcePrefix("HTTPClient"), "http_client");
 });
+
+test("rn_app_dir: the app's folder under reference/rn, never outside the RN repository", async () => {
+  const { rnAppDir, rnAppPath } = await import("./app.ts");
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const config = (value?: string) => {
+    const path = join(mkdtempSync(join(tmpdir(), "rn2native-appdir-")), "config.json");
+    writeFileSync(path, JSON.stringify(value === undefined ? {} : { rn_app_dir: value }));
+    return path;
+  };
+  assert.equal(rnAppPath(rnAppDir(config())), "reference/rn");
+  assert.equal(rnAppPath(rnAppDir(config("."))), "reference/rn");
+  assert.equal(rnAppPath(rnAppDir(config("./apps/mobile/"))), "reference/rn/apps/mobile");
+  assert.throws(() => rnAppDir(config("../elsewhere")), /inside the RN repository/);
+});

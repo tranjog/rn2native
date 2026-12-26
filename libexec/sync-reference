@@ -1,41 +1,27 @@
 #!/usr/bin/env bash
-# Regenerates shared/ from the frozen RN reference. Deterministic: a re-sync gives an empty diff.
+# Regenerates shared/ from the RN app pinned at reference/rn: strings, design tokens, assets, config,
+# constants and test IDs (src/generators). Deterministic: a re-sync gives an empty diff.
 #
-#   RN2NATIVE_GRAPHQL_TOKEN="$(rn2native user-token)" rn2native sync-reference [--endpoint <url>]
-#   rn2native sync-reference --no-schema
+#   rn2native sync-reference
 #
-# The schema comes from the production endpoint, so it needs network. The backend scopes the schema to
-# the token: the app's public bearer token lacks `viewer`, `updateViewer` and `updatePassword`, so
-# the schema is introspected with the test account's session token (rn2native user-token).
-# shared/e2e/ is copied only if absent, because this repo owns the flows after the freeze.
-# shared/fixtures/legacy-state/ comes from devices (bin/dump-legacy-fixture), so it is left alone.
+# reference/rn must be checked out (git submodule update --init reference/rn) at the commit the
+# project pins, with no local changes. Nothing from the RN app is run: its code is read statically.
 set -euo pipefail
 
 tool="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"
 root="$(git rev-parse --show-toplevel)"
 ref="$root/reference/rn"
-tag="rn-reference-freeze"
 
-[[ -e "$ref/.git" ]] || { echo "reference/rn is missing: git submodule update --init" >&2; exit 4; }
-if [[ "$(git -C "$ref" rev-parse HEAD)" != "$(git -C "$ref" rev-parse "$tag^{commit}")" ]]; then
-  echo "reference/rn is not at $tag" >&2; exit 4
+pinned="$(git -C "$root" ls-files --stage -- reference/rn | awk '$1 == "160000" { print $2 }')"
+[[ -n "$pinned" ]] || { echo "reference/rn isn't pinned: rn2native init --rn <app> pins it" >&2; exit 4; }
+[[ -e "$ref/.git" ]] || { echo "reference/rn is empty: git submodule update --init reference/rn" >&2; exit 4; }
+if [[ "$(git -C "$ref" rev-parse HEAD)" != "$pinned" ]]; then
+  echo "reference/rn is at $(git -C "$ref" rev-parse --short HEAD), but the project pins ${pinned:0:7}: git submodule update reference/rn" >&2; exit 4
 fi
-if [[ -n "$(git -C "$ref" status --porcelain)" ]]; then
+if [[ -n "$(git -C "$ref" status --porcelain --untracked-files=no)" ]]; then
   echo "reference/rn has local changes" >&2; exit 4
 fi
 
-if [[ " $* " != *" --no-schema "* && -z "${RN2NATIVE_GRAPHQL_TOKEN:-}" ]]; then
-  echo 'Set RN2NATIVE_GRAPHQL_TOKEN="$(rn2native user-token)" for the signed-in schema, or pass --no-schema' >&2; exit 4
-fi
-
-[[ -d "$ref/node_modules" ]] || (cd "$ref" && yarn install --frozen-lockfile --ignore-scripts --silent)
 [[ -d "$tool/node_modules" ]] || npm ci --prefix "$tool" --no-audit --no-fund --silent
-
-(cd "$ref" && bin/export-reference "$root/shared" "$@")
-
-if [[ ! -d "$root/shared/e2e" ]]; then
-  mkdir -p "$root/shared/e2e"
-  git -C "$ref" archive HEAD .maestro | tar -x --strip-components=1 -C "$root/shared/e2e"
-fi
-
+cd "$root"
 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$tool/src/generators/index.ts"

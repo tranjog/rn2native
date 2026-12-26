@@ -7,7 +7,9 @@ plugins {
 // __feature__ in docs/parity-manifest.yaml. Depends on the core modules only (AND-ARCH-001).
 android {
     namespace = "__namespace__.feature.__package__"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
     defaultConfig { minSdk = 26 }
     buildFeatures { compose = true }
     testOptions { unitTests.isIncludeAndroidResources = true }
@@ -18,8 +20,7 @@ dependencies {
     implementation(project(":designsystem"))
     implementation(project("__data_module__"))
     implementation(platform(libs.compose.bom))
-    // BackHandler, for the hardware back a screen consumes (assess-guide, auth-register,
-    // assess-grading-scale).
+    // BackHandler, for a screen that consumes the hardware back.
     implementation(libs.activity.compose)
     implementation(libs.compose.foundation)
     implementation(libs.lifecycle.viewmodel.compose)

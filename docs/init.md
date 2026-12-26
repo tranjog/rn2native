@@ -43,7 +43,7 @@ Each fact in `analysis.json` names the files it came from.
   - `name`, `ios.bundle_id` and `android.application_id` are the RN app's own: the native app ships as its update.
   - `ios.project` and `ios.scheme` name the native Xcode project after the app.
   - `android.namespace` is the application id, lower-cased.
-- `rn_checkout`, `rn_ios_scheme` and `rn_storage`.
+- `rn_checkout`, `rn_ios_scheme` and `rn_storage`, and `rn_app_dir` when the app is below its repository's top.
 - `data.api`: `graphql`, `rest` or `both`, from the data libraries.
 - `rn_sources.source_dirs`.
 - `launch`: `{ "signed-in": { screen, test_id }, "signed-out": { … } }`. `rn2native app launch` waits for these test IDs, the parity runner names the launch checkpoint after the signed-in screen, and a manifest state with no `entry` starts on its session's screen.
@@ -53,6 +53,7 @@ Each fact in `analysis.json` names the files it came from.
   - `theme`: the objects that hold mostly colors, font families and sizes, wherever they're defined (a theme object's `colors`, a `palette` module, an Expo template's `Colors`). Fonts and sizing next to the colors win.
   - `assets`: the folders holding images, fonts, sounds and videos, and the kind folders (`images/`, `fonts/`) and `components/` their keys leave out.
   - `strings.exclude`: the theme's folder, and modules most of whose strings are screens' test IDs.
+  - `strings.locale`: the i18n library's English locale module or JSON file (else the first), whose entries are the copy.
   - `config`: the one JSON file of settings the app imports, its keys split into `public` and `injected` by name (keys, secrets, tokens, DSNs are injected).
 - `screen_test_id`: the root test ID pattern, the screen name as its group. A flow that waits for a matching ID arrives on that screen, which is a checkpoint boundary.
 
@@ -88,13 +89,21 @@ differs between targets, several workspaces, or no app package. It still writes 
 returns BLOCKED with one failure per question. Each failure names the config key that answers it.
 Set the key and run init again.
 
+## The reference pin
+
+The RN reference builds are made from one commit of the RN app, which the native project pins at
+`reference/rn`. When the RN app is a git checkout with an `origin` remote and the project pins
+nothing yet, `init` stages that pin: a submodule entry in `.gitmodules` with the origin's URL, and
+the checkout's current commit at `reference/rn`. Nothing is cloned or committed: commit it with
+`.rn2native/`. `data.reference` says what was pinned, or why nothing was.
+
 ## Notes
 
 `notes` lists what the port will have to handle by hand, without blocking:
 
 - storage rn2native can't read on a device yet (Realm, SQLite, the Keychain…);
 - native libraries the table doesn't know;
-- an Expo managed app, which needs `npx expo prebuild` before its reference build;
+- an Expo managed app: its reference build generates `ios/` and `android/` with `expo prebuild` in the RN checkout;
 - an auth SDK that keeps its session in its own native storage (Firebase, Amplify, Auth0, AppAuth). rn2native can't write that session, so flows sign in through the app's sign-in screens;
 - session values only in secure storage, which fixtures can't hold;
 - no sign-in found: write the `sign-in` hook by hand ([hooks.md](hooks.md));
