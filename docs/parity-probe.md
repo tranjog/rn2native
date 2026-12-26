@@ -81,6 +81,9 @@ the `prepare-fixture` hook ([hooks.md](hooks.md)).
 
 ## An RN probe, sketched
 
+`rn2native init` writes a probe for the app's stack in `.rn2native/probe/rn/`, with a guide to
+wiring it in ([init.md](init.md#hooks-and-the-rn-probe)). The sketch below shows its core.
+
 With MMKV:
 
 ```ts

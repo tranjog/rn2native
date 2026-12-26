@@ -54,6 +54,24 @@ Each fact in `analysis.json` names the files it came from.
 A key the project already set is never changed. When the analysis found something else, init reports
 it in `config_differs`.
 
+### Hooks and the RN probe
+
+init also writes starting points for the steps that depend on the app's stack. A file the project
+already has is never replaced (`scaffold.kept` lists them).
+
+| File | Built from |
+|---|---|
+| `.rn2native/hooks/sign-in` | The sign-in it found: the app's own GraphQL mutation document, its REST login path and fields, or Supabase's password grant. It seeds the session keys the app writes, each with what it holds (token, refresh token, e-mail). Not written for an auth SDK that keeps its own native session. |
+| `.rn2native/hooks/rn-state` | The probe's `{ route, stores }`, without ids, timestamps and tokens. |
+| `.rn2native/hooks/rn-persisted` | The storage dump, JSON values parsed, without the session keys and volatile fields. |
+| `.rn2native/probe/rn/rn2native-probe.ts` | The RN parity probe for the app's storage (MMKV or AsyncStorage), state library, router and network clients (an Apollo link, axios interceptors, a `fetch` wrapper), with the endpoint names from `shared/api/endpoints.json`. |
+| `.rn2native/probe/rn/PROBE.md` | Where to wire the probe in: each step names the file and line the analysis found. |
+
+Each file opens with what to review. They come from reading the code, not running it: check a
+token's format (a `Bearer ` prefix, a JSON session) and which state fields matter before relying
+on them. When the app reads its API's URL at run time, the sign-in hook takes it from
+`RN2NATIVE_API_URL`, and init notes so.
+
 ### Sessions
 
 A screen is signed in or signed out when the navigator renders it under a condition on the session: `isSignedIn ? … : …`, `token && …`, `user == null`, a static group's `if: useIsSignedIn`, or Expo Router's `guard`. The names the condition reads decide which: words like signed in, logged in, token, session or user mean signed in, and words like guest or signed out mean signed out. A `!` flips it. When no screen is rendered on such a condition, init asks which screen a signed-out user sees.

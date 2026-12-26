@@ -8,7 +8,7 @@ import { type Node, type SourceFile, dotted, stringOf, walk } from "./ast.ts";
 export type Store = { kind: "redux" | "zustand" | "mobx-state-tree" | "mobx" | "jotai" | "recoil"; name: string; file: string; line: number };
 export type Client = { kind: "axios" | "apollo" | "urql" | "graphql-request" | "ky" | "fetch" | "supabase"; file: string; line: number; base_url: string | null };
 export type Endpoint = { method: string; path: string; file: string; line: number; body?: string[] };
-export type Operation = { name: string; type: "query" | "mutation" | "subscription"; variables: string[]; file: string };
+export type Operation = { name: string; type: "query" | "mutation" | "subscription"; variables: string[]; file: string; document: string };
 export type SignIn = {
   kind: "graphql" | "rest" | "firebase" | "supabase" | "amplify" | "auth0" | "oauth";
   /** The GraphQL operation, or the REST endpoint (`POST /auth/login`). */
@@ -28,6 +28,8 @@ export type StackFacts = {
   operations: Operation[];
   sign_in: SignIn | null;
   session_keys: SessionKey[];
+  /** Where the app renders React Navigation's NavigationContainer: the probe's route listener goes there. */
+  navigation_root: { file: string; line: number } | null;
 };
 
 const at = (file: SourceFile, node: Node) => ({ file: file.path, line: node.loc?.start.line ?? 0 });
@@ -92,10 +94,23 @@ export const graphqlOperations = (text: string, file: string): Operation[] =>
     type: m[1] as Operation["type"],
     variables: [...(m[4] ?? "").matchAll(/\$([A-Za-z_][A-Za-z0-9_]*)/g)].map((v) => v[1]),
     file,
+    document: operationDocument(text, m.index ?? 0),
   }));
 
+/** The operation's text from its keyword to its closing brace. */
+const operationDocument = (text: string, start: number): string => {
+  const open = text.indexOf("{", start);
+  if (open < 0) return text.slice(start).trim();
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === "{") depth++;
+    else if (text[i] === "}" && --depth === 0) return text.slice(start, i + 1).trim();
+  }
+  return text.slice(start).trim();
+};
+
 export const detectStack = (files: SourceFile[], known: Map<string, string>, graphqlFiles: Array<{ path: string; text: string }> = []): StackFacts => {
-  const facts: StackFacts = { stores: [], clients: [], endpoints: [], operations: [], sign_in: null, session_keys: [] };
+  const facts: StackFacts = { stores: [], clients: [], endpoints: [], operations: [], sign_in: null, session_keys: [], navigation_root: null };
   const signIns: SignIn[] = [];
 
   // Key-value store instances, wherever they're made: `export const storage = new MMKV()` is used from other files.
@@ -148,6 +163,7 @@ export const detectStack = (files: SourceFile[], known: Map<string, string>, gra
     const kvNames = new Set<string>([...[...imported].filter(([, [pkg]]) => /async-storage|react-native-mmkv/.test(pkg)).map(([local]) => local), ...kvInstances]);
 
     walk(file.ast, (node, ancestors) => {
+      if (node.type === "JSXOpeningElement" && node.name?.name === "NavigationContainer" && !facts.navigation_root) facts.navigation_root = at(file, node);
       if (node.type === "TaggedTemplateExpression" && ["gql", "graphql"].includes(dotted(node.tag) ?? "")) {
         facts.operations.push(...graphqlOperations(node.quasi.quasis.map((q: Node) => q.value.cooked ?? "").join(""), file.path));
         return;
