@@ -40,6 +40,12 @@ export const proposedConfig = (analysis: Analysis, projectRoot: string): Json =>
   if (analysis.stack.storage.value) proposal.rn_storage = analysis.stack.storage.value;
   const api = dataApi(analysis.stack.data);
   proposal.data = { api, ...(api !== "rest" ? { graphql: { ios_codegen_config: "ios/apollo-codegen-config.json", ios_output: "ios/Modules/Sources/APIGraphQL" } } : {}) };
+  const launch = analysis.navigation?.launch ?? {};
+  if (launch["signed-in"] || launch["signed-out"])
+    proposal.launch = Object.fromEntries(
+      Object.entries(launch).map(([session, fact]) => [session, { screen: fact!.value.screen, ...(fact!.value.test_id ? { test_id: fact!.value.test_id } : {}) }]),
+    );
+  if (analysis.navigation?.screen_test_id) proposal.screen_test_id = analysis.navigation.screen_test_id.value;
   const dirs = sourceDirs(new RnTree(join(projectRoot, analysis.rn_root)));
   if (dirs.length) proposal.rn_sources = { source_dirs: dirs };
   return proposal;

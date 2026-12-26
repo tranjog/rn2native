@@ -23,6 +23,9 @@ finds the one workspace that depends on `react-native` or `expo`.
 | Libraries, by category: navigation, storage, state, data, auth, purchases, push, analytics, crash reporting, media, camera, maps, location, i18n, styling, UI, device | `package.json`, read against [`defaults/rn-libraries.json`](../defaults/rn-libraries.json) |
 | Storage rn2native reads and seeds on devices (MMKV, AsyncStorage) | `package.json`, `android/gradle.properties` |
 | Source folders | top-level folders holding JS or TS sources |
+| Navigation: the routes, the navigator holding each, which are behind sign-in, each screen's root test ID | React Navigation (JSX `<N.Screen>` in `<N.Navigator>`/`<N.Group>`, and the static `screens`/`groups` config), Expo Router (the files under `app/`, `<Stack.Protected guard>`, `<Redirect>`), Wix Navigation (`registerComponent`, `setRoot`). Route names given as constants (`Routes.Home`, enums) are resolved |
+| The screen each session launches on, and its test ID | the root navigator's initial route (or first), followed into nested navigators; for Expo Router, the `index` route |
+| The pattern of screens' root test IDs (`HomeScreen`, `home_root`, …) | what most root test IDs share around the screen name |
 
 Each fact in `analysis.json` names the files it came from.
 
@@ -37,9 +40,15 @@ Each fact in `analysis.json` names the files it came from.
 - `rn_checkout`, `rn_ios_scheme` and `rn_storage`.
 - `data.api`: `graphql`, `rest` or `both`, from the data libraries.
 - `rn_sources.source_dirs`.
+- `launch`: `{ "signed-in": { screen, test_id }, "signed-out": { … } }`. `rn2native app launch` waits for these test IDs, the parity runner names the launch checkpoint after the signed-in screen, and a manifest state with no `entry` starts on its session's screen.
+- `screen_test_id`: the root test ID pattern, the screen name as its group. A flow that waits for a matching ID arrives on that screen, which is a checkpoint boundary.
 
 A key the project already set is never changed. When the analysis found something else, init reports
 it in `config_differs`.
+
+### Sessions
+
+A screen is signed in or signed out when the navigator renders it under a condition on the session: `isSignedIn ? … : …`, `token && …`, `user == null`, a static group's `if: useIsSignedIn`, or Expo Router's `guard`. The names the condition reads decide which: words like signed in, logged in, token, session or user mean signed in, and words like guest or signed out mean signed out. A `!` flips it. When no screen is rendered on such a condition, init asks which screen a signed-out user sees.
 
 ## When it asks
 

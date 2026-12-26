@@ -125,6 +125,8 @@ decodes `value` into its own types, and any correction to RN's data is the app's
 | Key | Meaning |
 |---|---|
 | `rn_checkout` | The React Native app's checkout, relative to the project root: the reference being ported |
+| `launch` | `{ "signed-in": { "screen", "test_id" }, "signed-out": { … } }`: the screen each session opens on and the test ID that shows it loaded (`rn2native init` detects them) |
+| `screen_test_id` | The pattern of a screen's root test ID, the screen's name as its group, e.g. `^([A-Za-z0-9]+)Screen$` |
 | `rn_ios_scheme` | Optional. The RN app's Xcode scheme, workspace and app name; by default the name of the one `ios/*.xcworkspace` |
 | `rn_reference_devices` | The simulator (UDID) and emulator (AVD) the RN reference builds are captured on |
 

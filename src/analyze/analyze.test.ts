@@ -66,8 +66,8 @@ test("Gradle build types, Groovy and Kotlin", () => {
 });
 
 test("libraries: exact rows over prefix rows; tooling ignored; unknown native packages listed", () => {
-  const { libraries, unmapped } = inventory({ dependencies: { "expo-camera": "1", "expo-haptics": "1", "lodash": "4", "@acme/react-native-thing": "1" }, devDependencies: { "@types/react": "1", eslint: "9" } });
-  assert.deepEqual(libraries.map((l) => [l.package, l.category]), [["expo-camera", "camera"], ["expo-haptics", "expo-module"]]);
+  const { libraries, unmapped } = inventory({ dependencies: { "expo-camera": "1", "expo-clipboard": "1", "lodash": "4", "@acme/react-native-thing": "1" }, devDependencies: { "@types/react": "1", eslint: "9" } });
+  assert.deepEqual(libraries.map((l) => [l.package, l.category]), [["expo-camera", "camera"], ["expo-clipboard", "expo-module"]]);
   assert.deepEqual(unmapped, ["@acme/react-native-thing"]);
   assert.ok(!looksNative("react-native"));
   assert.deepEqual([dataApi([]), dataApi(["rest"]), dataApi(["graphql", "query-cache"]), dataApi(["rest", "graphql"])], ["rest", "rest", "graphql", "both"]);
@@ -110,4 +110,67 @@ test("rn2native init writes the analysis and the config, and asks only what's st
   answered.app.android = { application_id: "com.example.mobile", namespace: "com.example.mobile" };
   writeFileSync(join(project, "other/.rn2native/config.json"), JSON.stringify(answered));
   assert.equal(init(["--rn", join(project, "mono")], join(project, "other")).status, "PASS");
+});
+
+test("React Navigation in JSX: launch screens per session, through nested navigators; route names from constants", () => {
+  const n = analyze(join(APPS, "bare-shop"), APPS).navigation!;
+  assert.equal(n.library, "react-navigation");
+  assert.deepEqual(n.routes.map((r) => [r.name, r.navigator, r.session, r.child, r.test_id]), [
+    ["Cart", "Tabs", null, null, "CartScreen"],
+    ["Home", "Tabs", null, null, "HomeScreen"],
+    ["Main", "Stack", "signed-in", "Tabs", null],
+    ["Welcome", "Stack", "signed-out", null, "WelcomeScreen"],
+    ["SignIn", "Stack", "signed-out", null, "SignInScreen"],
+  ]);
+  assert.deepEqual(n.launch["signed-in"]?.value, { screen: "Home", test_id: "HomeScreen" }, "the tabs' initialRouteName, not their first screen");
+  assert.deepEqual(n.launch["signed-out"]?.value, { screen: "Welcome", test_id: "WelcomeScreen" }, "a testID held in a constant");
+  assert.equal(n.screen_test_id?.value, "^([A-Za-z0-9]+)Screen$");
+});
+
+test("Expo Router: file routes, Stack.Protected guards, the index route", () => {
+  const n = analyze(join(APPS, "expo-notes"), APPS).navigation!;
+  assert.deepEqual(n.routes.map((r) => [r.name, r.session, r.test_id]), [
+    ["(app)/[id]", "signed-in", "note-screen"],
+    ["(app)/index", "signed-in", "notes-screen"],
+    ["sign-in", "signed-out", "sign-in-screen"],
+  ]);
+  assert.deepEqual([n.launch["signed-in"]?.value.screen, n.launch["signed-out"]?.value.screen], ["(app)/index", "sign-in"]);
+});
+
+test("React Navigation's static config: groups with `if`", () => {
+  const n = analyze(join(APPS, "monorepo"), APPS).navigation!;
+  assert.deepEqual(n.routes.map((r) => [r.name, r.session, r.test_id]), [["Feed", "signed-in", "feed_root"], ["Login", "signed-out", "login_root"]]);
+  assert.equal(n.screen_test_id?.value, "^([A-Za-z0-9]+)_root$");
+});
+
+test("conditions are read for the session they stand for", async () => {
+  const { conditionSession, parseSource } = await import("./navigation.ts");
+  const session = (expression: string) => {
+    const code = `x = ${expression};`;
+    const ast = parseSource(code, "a.ts") as any;
+    return conditionSession(ast.program.body[0].expression.right, code);
+  };
+  assert.deepEqual(
+    ["isSignedIn", "!isSignedIn", "user", "state.auth.token !== null", "token == null", "isGuest", "!isLoggedOut", "loading"].map(session),
+    ["signed-in", "signed-out", "signed-in", "signed-in", "signed-out", "signed-out", "signed-in", null],
+  );
+});
+
+test("init writes the launch screens and the test ID pattern", () => {
+  const project = mkdtempSync(join(tmpdir(), "rn2native-init-nav-"));
+  execFileSync("git", ["init", "-q"], { cwd: project });
+  cpSync(join(APPS, "bare-shop"), join(project, "rn"), { recursive: true });
+  init(["--rn", join(project, "rn")], project);
+  const config = JSON.parse(readFileSync(join(project, ".rn2native/config.json"), "utf8"));
+  assert.deepEqual(config.launch, { "signed-in": { screen: "Home", test_id: "HomeScreen" }, "signed-out": { screen: "Welcome", test_id: "WelcomeScreen" } });
+  assert.equal(config.screen_test_id, "^([A-Za-z0-9]+)Screen$");
+});
+
+test("a splash screen that sends signed-in users on: they land where it navigates, others stay", () => {
+  const a = analyze(join(APPS, "splash-app"), APPS);
+  const n = a.navigation!;
+  assert.deepEqual(n.launch["signed-in"]?.value, { screen: "Feed", test_id: "feed.screen" }, "into the nested tabs' first screen");
+  assert.deepEqual(n.launch["signed-out"]?.value, { screen: "Splash", test_id: "splash.screen" }, "the button's navigate waits for the user");
+  assert.equal(n.screen_test_id?.value, "^([A-Za-z0-9]+)\\.screen$");
+  assert.deepEqual(a.questions.map((q) => q.id), ["bundle-id", "application-id"]);
 });

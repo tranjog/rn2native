@@ -3,8 +3,8 @@
 // The probe keeps only the latest state, and Maestro can't run a host command mid-flow, so a
 // checkpoint is a segment boundary: the runner runs a segment, pulls the probe's records, then
 // runs the next. A boundary falls after every top-level arrival assertion on a screen's root id
-// (`extendedWaitUntil` / `assertVisible` on `<Group>_Screen`) and after the launch subflow, which
-// ends on Today.
+// (`extendedWaitUntil` / `assertVisible` on an id matching the project's `screen_test_id` pattern)
+// and after the launch subflow, which ends on the signed-in launch screen (`launch`).
 //
 // Segments are written outside the flow's directory, so relative runFlow paths are made absolute.
 // Only the first segment keeps the flow's `# fixture:` header: the fixture is seeded once.
@@ -12,18 +12,18 @@
 import { dirname, resolve } from "node:path";
 import { parseAllDocuments, stringify } from "yaml";
 
+import { launchScreen, screenOfRootId, screenTestIdPattern } from "../launch.ts";
+
 export type Segment = { index: number; checkpoint: string; yaml: string };
 
 type Command = Record<string, any> | string;
 
-const SCREEN_ID = /^([A-Za-z]+)_Screen$/;
-
 /** The screen a top-level command asserts arrival on, if any. */
-export const arrivalScreen = (command: Command): string | null => {
+export const arrivalScreen = (command: Command, pattern: RegExp | null = screenTestIdPattern()): string | null => {
   if (typeof command !== "object" || command === null) return null;
   const target = command.extendedWaitUntil?.visible ?? command.assertVisible;
   const id = typeof target === "string" ? target : target?.id;
-  return typeof id === "string" ? (id.match(SCREEN_ID)?.[1] ?? null) : null;
+  return typeof id === "string" ? screenOfRootId(id, pattern) : null;
 };
 
 const isLaunch = (command: Command): boolean => {
@@ -78,7 +78,11 @@ const headerOperations = (text: string, key: string): string[] =>
     .filter(Boolean);
 
 /** Splits flow text (header document + command list) into checkpoint segments. */
-export const segmentFlow = (text: string, flowPath: string): Segment[] => {
+export const segmentFlow = (
+  text: string,
+  flowPath: string,
+  conventions: { pattern: RegExp | null; launch: string } = { pattern: screenTestIdPattern(), launch: launchScreen("signed-in") ?? "Launch" },
+): Segment[] => {
   const documents = parseAllDocuments(text);
   if (documents.length !== 2) throw new Error(`${flowPath}: expected a config document and a command list`);
   const config = documents[0].toJS() as Record<string, any>;
@@ -90,7 +94,7 @@ export const segmentFlow = (text: string, flowPath: string): Segment[] => {
   let current: Command[] = [];
   for (const command of commands) {
     current.push(command);
-    const screen = arrivalScreen(command) ?? (isLaunch(command) ? "TodayIndex" : null);
+    const screen = arrivalScreen(command, conventions.pattern) ?? (isLaunch(command) ? conventions.launch : null);
     if (screen) {
       groups.push({ checkpoint: screen, commands: current });
       current = [];

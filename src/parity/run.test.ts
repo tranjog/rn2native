@@ -14,12 +14,15 @@ import { arrivalScreen, flowBackup, flowEmpties, flowFails, flowHolds, segmentFl
 
 const FLOWS = join(FIXTURE, "shared/e2e/flows");
 
-test("arrival assertions on a screen root are checkpoint boundaries", () => {
-  assert.equal(arrivalScreen({ extendedWaitUntil: { visible: { id: "ManualDay_Screen" }, timeout: 15000 } }), "ManualDay");
-  assert.equal(arrivalScreen({ assertVisible: { id: "Login_Screen" } }), "Login");
-  assert.equal(arrivalScreen({ assertVisible: "Register_Screen" }), "Register");
-  assert.equal(arrivalScreen({ extendedWaitUntil: { visible: { id: "MobilityIndex_ManualCard_2" } } }), null);
-  assert.equal(arrivalScreen({ tapOn: { id: "ManualDay_Screen" } }), null);
+test("arrival assertions on a screen root are checkpoint boundaries, by the project's pattern", () => {
+  const pattern = /^([A-Za-z]+)_Screen$/;
+  assert.equal(arrivalScreen({ extendedWaitUntil: { visible: { id: "Orders_Screen" }, timeout: 15000 } }, pattern), "Orders");
+  assert.equal(arrivalScreen({ assertVisible: { id: "Login_Screen" } }, pattern), "Login");
+  assert.equal(arrivalScreen({ assertVisible: "Register_Screen" }, pattern), "Register");
+  assert.equal(arrivalScreen({ extendedWaitUntil: { visible: { id: "Orders_ItemCard_2" } } }, pattern), null);
+  assert.equal(arrivalScreen({ tapOn: { id: "Orders_Screen" } }, pattern), null);
+  assert.equal(arrivalScreen({ assertVisible: "CartScreen" }, /^([A-Za-z0-9]+)Screen$/), "Cart");
+  assert.equal(arrivalScreen({ assertVisible: "Login_Screen" }, null), null, "no pattern: no arrival screens");
 });
 
 test("workout-complete splits at every screen it asserts, launch first", () => {
