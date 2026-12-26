@@ -56,6 +56,14 @@ export const acceptInManifest = (text: string, key: "feature" | "id", id: string
   const start = lines.findIndex((line) => line === `  - ${key}: ${id}`);
   if (start < 0) throw new Error(`${MANIFEST} has no entry "${key}: ${id}"`);
   for (let i = start + 1; i < lines.length && !/^ {0,2}\S/.test(lines[i]); i++) {
+    // A block map (`status:`, then one `  ios: pending` line per platform), as a hand edit may leave it.
+    if (lines[i] === `    ${field}:`) {
+      for (let j = i + 1; j < lines.length && /^ {6}\S/.test(lines[j]); j++) {
+        const pair = lines[j].match(/^( {6}([\w-]+): )(.*)$/);
+        if (pair && platforms.includes(pair[2])) lines[j] = `${pair[1]}accepted`;
+      }
+      return lines.join("\n");
+    }
     const m = lines[i].match(new RegExp(`^(    ${field}: )\\{(.*)\\}\\s*$`));
     if (!m) continue;
     const entries = m[2].split(",").map((pair) => pair.split(":").map((part) => part.trim()));
