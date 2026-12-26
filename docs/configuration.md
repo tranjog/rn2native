@@ -99,7 +99,7 @@ every key is optional.
 | `assets.dirs` | Folders searched for images, fonts, sounds and videos | the source dirs and `assets` |
 | `assets.strip_prefixes` | Path prefixes dropped from an asset's key; the first that matches is used | `<dir>/components/`, `assets/fonts/`, `assets/images/`, `assets/` |
 | `assets.native` | Files RN keeps in its native projects (a sound in the iOS project), each with an optional `same_as` copy that must be identical | none |
-| `theme` | `dir` and the module names of `colors`, `fonts` and `sizing`. Each module exports a value under its own name | `<first source dir>/theme`, `color`, `typography`, `sizing` |
+| `theme` | `dir`, and the constants holding `colors`, `fonts` and `sizing`: each an exported constant's name (`palette`) or a path into one (`theme.colors`), or `null` when the app has none. They're read from the source without running it (literals, nested objects, spreads, other constants, arithmetic, `Platform.select`'s Android branch); nested names are joined (`primary.500` → `primary500`), and a font role may be a text style with a `fontFamily` | `<first source dir>/theme`, `color`, `typography`, `sizing` |
 | `constants` | Data RN keeps in code: `{ "module", "export", "out" }`. The export is written to `shared/constants/<out>` as JSON | none |
 | `config` | The RN app's JSON config: `file`, and each key listed under `public` (copied into `shared/config`) or `injected` (a secret, see `secrets`) | none: an empty config |
 
@@ -112,6 +112,9 @@ every key is optional.
   "config": { "file": "src/config/config.json", "public": ["api_url"], "injected": ["payments_sdk_key"] }
 }
 ```
+
+`rn2native init` fills in `theme`, `assets`, `strings.exclude` and `config` from what it finds
+([init.md](init.md)).
 
 `gen` fails on a config key that is in neither list, so a key added to the RN app can't reach the
 native apps until someone decides which it is.
@@ -136,6 +139,17 @@ decodes `value` into its own types, and any correction to RN's data is the app's
 records: a store of the RN storage, or files in the sandbox. `parity.fixtures.keep_from_device`
 maps the session keys a fixture holds placeholders for to those placeholders. See
 [parity-probe.md](parity-probe.md).
+
+The parity manifest (`docs/parity-manifest.yaml`) groups screens into areas, which name features
+(`cart.detail`) and the slices deferred work waits for. A screen's area comes from its folders:
+the group folder under its screens folder (`screens/cart-screens/cart-detail/` → `cart`), a
+feature folder (`features/checkout/screens/…` → `checkout`), an Expo Router group (`app/(shop)/…`
+→ `shop`), else the first word of its own folder or file. Two optional keys adjust it:
+
+| Key | Meaning |
+|---|---|
+| `parity.areas` | Path prefixes mapped to areas, where the folders name one badly: `{ "src/screens/assessment-screens/": "assess" }`. The longest matching prefix wins |
+| `parity.access` | What a manifest state's `access` may be: `levels` (the account's access levels), `level_field` (the access field holding the level, default `accessLevel`) and `flags` (per-product access fields, each true or false). Without it, any level and any map of a level and boolean flags is accepted |
 
 ## Agents and gates
 

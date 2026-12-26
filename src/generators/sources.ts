@@ -29,7 +29,8 @@ export type RnSources = {
     native: Array<{ source: string; same_as?: string }>;
   };
   /** Modules in `dir` exporting, under their own name, the colors (name → color), font roles and sizing. */
-  theme: { dir: string; colors: string; fonts: string; sizing: string };
+  /** Each a constant's name (`colors`) or a path into one (`theme.colors`); null: the app has none. */
+  theme: { dir: string; colors: string | null; fonts: string | null; sizing: string | null };
   /** RN constants the native apps need as data: `module`'s export `export`, written to shared/content/<out>. */
   constants: Array<{ module: string; export: string; out: string }>;
   /**

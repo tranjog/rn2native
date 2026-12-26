@@ -49,6 +49,11 @@ Each fact in `analysis.json` names the files it came from.
 - `launch`: `{ "signed-in": { screen, test_id }, "signed-out": { … } }`. `rn2native app launch` waits for these test IDs, the parity runner names the launch checkpoint after the signed-in screen, and a manifest state with no `entry` starts on its session's screen.
 - `parity.fixtures.keep_from_device`: each session key in the key-value store, with a placeholder. Fixtures hold the placeholder, and seeding keeps the device's own value.
 - `shared/api/endpoints.json`, for a REST app without one: the endpoints found, each named (`GET /products/:id` → `GetProduct`; [data-layer.md](data-layer.md)).
+- `rn_sources`: `source_dirs`, and what the content generators read:
+  - `theme`: the objects that hold mostly colors, font families and sizes, wherever they're defined (a theme object's `colors`, a `palette` module, an Expo template's `Colors`). Fonts and sizing next to the colors win.
+  - `assets`: the folders holding images, fonts, sounds and videos, and the kind folders (`images/`, `fonts/`) and `components/` their keys leave out.
+  - `strings.exclude`: the theme's folder, and modules most of whose strings are screens' test IDs.
+  - `config`: the one JSON file of settings the app imports, its keys split into `public` and `injected` by name (keys, secrets, tokens, DSNs are injected).
 - `screen_test_id`: the root test ID pattern, the screen name as its group. A flow that waits for a matching ID arrives on that screen, which is a checkpoint boundary.
 
 A key the project already set is never changed. When the analysis found something else, init reports
@@ -92,7 +97,10 @@ Set the key and run init again.
 - an Expo managed app, which needs `npx expo prebuild` before its reference build;
 - an auth SDK that keeps its session in its own native storage (Firebase, Amplify, Auth0, AppAuth). rn2native can't write that session, so flows sign in through the app's sign-in screens;
 - session values only in secure storage, which fixtures can't hold;
-- no sign-in found: write the `sign-in` hook by hand ([hooks.md](hooks.md)).
+- no sign-in found: write the `sign-in` hook by hand ([hooks.md](hooks.md));
+- no theme found: set `rn_sources.theme` by hand;
+- copy kept in i18n locale files (i18next, react-intl, i18n-js, Lingui): rn2native extracts the copy written in the code, so the locale files are carried over by hand for now;
+- a JSON config with secrets: check the `public`/`injected` split.
 
 ## Teaching it a library
 

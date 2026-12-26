@@ -358,3 +358,45 @@ test("init never replaces a hook the project has", () => {
   assert.equal(readFileSync(join(project, ".rn2native/hooks/sign-in"), "utf8"), "#!/bin/sh\necho mine\n");
   assert.ok((again.data.scaffold as { kept: string[] }).kept.includes(".rn2native/hooks/sign-in"));
 });
+
+// --- content ---
+
+test("the theme is found by what it holds: colors nested in a theme object, spacing by arithmetic, fonts per platform", () => {
+  const a = analyze(join(APPS, "bare-shop"), APPS);
+  assert.deepEqual(a.content?.theme?.value, { dir: "src/theme", colors: "theme.colors", fonts: "theme.fonts", sizing: "theme.spacing" });
+  assert.deepEqual(a.content?.strings_exclude?.value, ["src/constants/testIds.ts", "src/theme/"], "the theme's folder, and a module of test IDs");
+  assert.deepEqual(a.content?.config?.value, { file: "src/config/settings.json", public: ["api_url", "support_email"], injected: ["sentry_dsn", "maps_api_key"] });
+  assert.deepEqual(a.content?.assets?.value, { dirs: ["assets", "src"], strip_prefixes: ["src/components/", "assets/images/", "assets/fonts/", "assets/", "src/"] });
+});
+
+test("an Expo template's Colors with no fonts or sizing; copy in i18next locale files is noted", () => {
+  const a = analyze(join(APPS, "expo-notes"), APPS);
+  assert.deepEqual(a.content?.theme?.value, { dir: "constants", colors: "Colors", fonts: null, sizing: null });
+  assert.deepEqual(a.content?.i18n?.value, { library: "i18next", files: ["locales/de.json", "locales/en.json"] });
+  assert.ok(a.notes.some((note) => note.includes("i18next locale files")));
+});
+
+test("the token generator reads the theme statically: nested names, spreads, arithmetic, Platform.select, text styles", async () => {
+  const { readTheme } = await import("../generators/tokens.ts");
+  const project = mkdtempSync(join(tmpdir(), "rn2native-theme-"));
+  mkdirSync(join(project, ".rn2native"));
+  const config = join(project, ".rn2native/config.json");
+  writeFileSync(config, JSON.stringify({ rn_sources: { source_dirs: ["src"], theme: { dir: "src/theme", colors: "theme.colors", fonts: "theme.fonts", sizing: "theme.spacing" } } }));
+  const theme = readTheme(join(APPS, "bare-shop"), config);
+  assert.deepEqual(Object.keys(theme.colors), ["primary500", "primary700", "background", "text", "danger", "border"]);
+  assert.deepEqual(theme.colors.background, { source: "#fff", r: 255, g: 255, b: 255, a: 1 });
+  assert.deepEqual(theme.colors.text, { source: "rgba(17, 17, 17, 0.9)", r: 17, g: 17, b: 17, a: 0.9 });
+  assert.deepEqual(theme.fonts, { body: "Inter-Regular", heading: "Inter-Bold" }, "Android's branch: the font's file name");
+  assert.deepEqual(theme.sizing, { xs: 4, sm: 8, md: 16, lg: 24 });
+  writeFileSync(config, JSON.stringify({ rn_sources: { source_dirs: ["constants"], theme: { dir: "constants", colors: "Colors", fonts: null, sizing: null } } }));
+  const expo = readTheme(join(APPS, "expo-notes"), config);
+  assert.equal(Object.keys(expo.colors).length, 8);
+  assert.deepEqual([expo.fonts, expo.sizing], [{}, {}]);
+});
+
+test("init proposes rn_sources from the content it found", () => {
+  const { project } = initInto("bare-shop");
+  const sources = JSON.parse(readFileSync(join(project, ".rn2native/config.json"), "utf8")).rn_sources;
+  assert.deepEqual(Object.keys(sources).sort(), ["assets", "config", "source_dirs", "strings", "theme"]);
+  assert.equal(sources.theme.colors, "theme.colors");
+});
