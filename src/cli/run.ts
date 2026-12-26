@@ -59,6 +59,30 @@ const STEPS: StepName[] = ["plan", "scaffold", "tests", "reference", "port", "pr
 const DEFAULT_MAX_STEPS = 40;
 /** Tries of one step before its missing fact counts as no progress. */
 export const STEP_TRIES = 2;
+/** Rounds of repairs after the PR's local checks failed, before the run stops on them. */
+export const CHECK_REPAIRS = 2;
+
+/** The platform a local check (`rn2native ci`) belongs to; null for one about both (generated code, the manifest). */
+const checkPlatform = (check: string): "ios" | "android" | null =>
+  /^(ios|lint-swift)$|swift/.test(check) ? "ios" : /^(android|lint-kotlin)$|kotlin/.test(check) ? "android" : null;
+
+/**
+ * The repair steps for local checks that failed when the PR was opened: port-implement on each
+ * affected platform's last checkpoint, which lands the fix as a repair commit (checkpoint commit
+ * after a full gate). Empty when no failure is a local check.
+ */
+export const checkRepairs = (feature: string, facts: Facts, failures: Failure[], platforms: RunOptions["platforms"]): Next[] => {
+  const failed = failures.filter((f) => f.id === "check-failed");
+  if (!failed.length) return [];
+  return platforms.flatMap((platform) => {
+    const own = failed.filter((f) => [platform, null].includes(checkPlatform(String((f as { check?: string }).check ?? ""))));
+    const checkpoint = facts.checkpoints.filter((cp) => cp.platforms.includes(platform)).at(-1)?.name;
+    if (!own.length || !checkpoint) return [];
+    const list = own.map((f) => `- ${f.message}${f.artifact ? ` (log: ${f.artifact})` : ""}`).join("\n");
+    const input = `${feature} ${checkpoint} ${platform}\n\nRepair: every checkpoint is committed, and the local checks \`rn2native pr open\` runs (\`rn2native ci --tier pr\`) failed:\n${list}\nFix what they report on ${platform} and land it as a repair commit on this checkpoint: gate, then \`rn2native checkpoint commit\`. Don't open the PR; the run does.`;
+    return [{ who: "agent" as const, step: "port" as const, checkpoint, platform, skill: "port-implement", input, command: null, reason: "the PR's local checks failed" }];
+  });
+};
 
 export type RunOptions = {
   platforms: Array<"ios" | "android">;
@@ -190,6 +214,8 @@ export type Ran = {
   lock?: "deferred";
   /** The panel choice that settled the step's escalation (plans/<feature>.choices). */
   choice?: string;
+  /** A port step that repaired what the PR's local checks found. */
+  repair?: "checks";
 };
 
 /** The next action within `platforms`: other platforms' checkpoint steps are left out. */
@@ -206,6 +232,7 @@ const label = (next: Next) => [next.step, next.checkpoint, next.platform].filter
 
 export const runLoop = (feature: string, options: RunOptions, deps: RunDeps): { status: Status; failures: Failure[]; data: Record<string, unknown> } => {
   const ran: Ran[] = [];
+  let checkRounds = 0;
   const recovered = new Set<string>();
   const retaken = new Set<string>();
   const networkRetries = new Map<string, number>();
@@ -279,6 +306,20 @@ export const runLoop = (feature: string, options: RunOptions, deps: RunDeps): { 
             ? deps.lockTests!(next)
             : deps.agent(next);
     ran.push({ step: next.step!, checkpoint: next.checkpoint, platform: next.platform, status: outcome.status, artifacts: outcome.artifacts ?? null, ...(lockOnly ? { lock: "deferred" as const } : {}) });
+    // The PR's local checks failed (Android Lint, the Swift analyzer and the builds run only there):
+    // the port agent repairs each affected platform's last checkpoint, then the PR is opened again.
+    if (next.step === "pr" && outcome.status === "FAIL" && checkRounds < CHECK_REPAIRS) {
+      const repairs = checkRepairs(feature, facts, outcome.failures, options.platforms);
+      if (repairs.length) {
+        checkRounds++;
+        for (const repair of repairs) {
+          const repaired = deps.agent(repair);
+          ran.push({ step: "port", checkpoint: repair.checkpoint, platform: repair.platform, status: repaired.status, artifacts: repaired.artifacts ?? null, repair: "checks" });
+        }
+        last = "";
+        continue;
+      }
+    }
     // The device failed the step: restart it once and run the step again, not as another try. A
     // failed RN capture counts: the reference app doesn't change, so it's most often the emulator.
     const suspectDevice = deviceTrouble(outcome) || (next.step === "reference" && outcome.status === "FAIL");

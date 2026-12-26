@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { type Result, Stop } from "./result.ts";
-import { type RunOptions, aheadFeature, lacksScreens, nextFor, readThroughDrops, laneHold, runLoop, unusedPlatforms } from "./run.ts";
+import { type RunOptions, aheadFeature, checkRepairs, lacksScreens, nextFor, readThroughDrops, laneHold, runLoop, unusedPlatforms } from "./run.ts";
 import type { Facts, Next } from "./status.ts";
 
 const base = (): Facts => ({
@@ -535,4 +535,30 @@ test("a plan-ahead run uses no device and shuts none down", () => {
   // Without --ahead the same run frees both platforms before the plan and at the stop.
   runLoop("a.b", { ...both, until: "plan" }, { ...branch(base()).deps, idle: (p) => (idled.push(p), []) });
   assert.ok(idled.length > 0);
+});
+
+test("the PR's failed local checks go to the port agent of each affected platform, then the PR is opened again", () => {
+  const facts = { ...base(), planned: "p", scaffolded: "s", tested: { "skeleton/ios": "t", "skeleton/android": "t" }, committed: { "skeleton/ios": "c", "skeleton/android": "c" }, lastRun: "a.b-skeleton-android-20261120T000000Z" };
+  const { calls, deps } = branch(facts);
+  const inputs: string[] = [];
+  const agent = deps.agent;
+  let opens = 0;
+  const lintFailed = { id: "check-failed", check: "lint-kotlin", message: "Kotlin lint: rn2native lint failed", artifact: "evidence/ci/x/lint-kotlin.log" };
+  const out = runLoop("a.b", both, {
+    ...deps,
+    agent: (next) => (inputs.push(next.input ?? ""), agent(next)),
+    prOpen: (runId) => (++opens === 1 ? (calls.push(`pr ${runId}`), ok("FAIL", [lintFailed])) : deps.prOpen(runId)),
+  });
+  assert.equal(out.status, "PASS");
+  assert.deepEqual(calls, ["pr a.b-skeleton-android-20261120T000000Z", "port skeleton android", "pr a.b-skeleton-android-20261120T000000Z"]);
+  assert.match(inputs[0], /^a\.b skeleton android\n\nRepair: .*\n- Kotlin lint: rn2native lint failed \(log: evidence\/ci\/x\/lint-kotlin\.log\)/s);
+  assert.equal((out.data.ran as Array<{ repair?: string }>)[1].repair, "checks");
+});
+
+test("checks about both platforms repair both; failures that aren't local checks repair nothing", () => {
+  const facts = { ...base(), checkpoints: [{ name: "skeleton", platforms: ["ios", "android"] as Array<"ios" | "android">, repair: false }, { name: "list", platforms: ["ios"] as Array<"ios" | "android">, repair: false }] };
+  const generated = [{ id: "check-failed", check: "generated", message: "Generated code: stale" }];
+  assert.deepEqual(checkRepairs("a.b", facts, generated, ["ios", "android"]).map((n) => `${n.checkpoint} ${n.platform}`), ["list ios", "skeleton android"]);
+  assert.deepEqual(checkRepairs("a.b", facts, [{ id: "check-failed", check: "lint-swift", message: "m" }], ["ios", "android"]).map((n) => n.platform), ["ios"]);
+  assert.deepEqual(checkRepairs("a.b", facts, [{ id: "gh-failed", message: "m" }], ["ios", "android"]), []);
 });

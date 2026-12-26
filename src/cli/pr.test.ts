@@ -8,6 +8,7 @@ import { test } from "node:test";
 
 import { nextCheckpoint, renderSummary } from "./commit.ts";
 import type { Flow } from "./manifest.ts";
+import { manifestYaml } from "../parity/manifest.ts";
 import { acceptInManifest, acceptedOnMain, issueOf, prOpenRunId, renderBody, renderFollowUpBody } from "./pr.ts";
 
 const MANIFEST = `features:
@@ -32,6 +33,19 @@ test("accepting edits only the named entry's line and keeps the format", () => {
   assert.match(flow, /human: \{ ios: accepted, android: pending \}/);
   assert.equal(out.split("\n").length, MANIFEST.split("\n").length);
   assert.throws(() => acceptInManifest(MANIFEST, "id", "missing", "human", ["ios"]));
+});
+
+test("a status written as a block map, as `manifest draft --write` once did, is accepted in place too", () => {
+  const block = "features:\n  - feature: login.index\n    status:\n      ios: pending\n      android: pending\n  - feature: welcome.index\n    status:\n      ios: pending\n      android: pending\n";
+  const out = acceptInManifest(block, "feature", "login.index", "status", ["ios", "android"]);
+  assert.equal(out, block.replace("ios: pending\n      android: pending", "ios: accepted\n      android: accepted"));
+});
+
+test("manifest draft writes each status and human as the inline map accepting edits", () => {
+  const text = manifestYaml({ features: [{ feature: "a.b", status: { ios: "pending", android: "pending" } }], flows: [{ id: "f", human: { ios: "pending", android: "pending" } }] });
+  assert.match(text, /    status: \{ ios: pending, android: pending \}\n/);
+  assert.match(text, /    human: \{ ios: pending, android: pending \}\n/);
+  assert.match(acceptInManifest(text, "feature", "a.b", "status", ["ios"]), /status: \{ ios: accepted, android: pending \}/);
 });
 
 test("the next checkpoint is the plan's first one not committed on the platform", () => {

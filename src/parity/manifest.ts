@@ -17,7 +17,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { parse, stringify } from "yaml";
+import { Document, isMap, isScalar, parse, visit } from "yaml";
 
 import { rnAppPath } from "../app.ts";
 import { ROOT } from "../home.ts";
@@ -419,6 +419,20 @@ const check = (complete: boolean): number => {
 
 const featureId = (screen: Screen): string => screen.id;
 
+/**
+ * Manifest YAML as rn2native writes it: each `status` and `human` an inline map
+ * (`status: { ios: pending, android: pending }`), the form `rn2native pr open` sets in place.
+ */
+export const manifestYaml = (value: unknown): string => {
+  const doc = new Document(value);
+  visit(doc, {
+    Pair(_, pair) {
+      if (isScalar(pair.key) && (pair.key.value === "status" || pair.key.value === "human") && isMap(pair.value)) pair.value.flow = true;
+    },
+  });
+  return doc.toString({ lineWidth: 0 });
+};
+
 const draft = (areas: string[], write = false): number => {
   const screens = loadScreens();
   const flowInputs = loadFlows(screens);
@@ -469,7 +483,7 @@ const draft = (areas: string[], write = false): number => {
     });
   }
   if (!write) {
-    process.stdout.write(stringify({ features, flows }, { lineWidth: 0 }));
+    process.stdout.write(manifestYaml({ features, flows }));
     return 0;
   }
   // A project's first manifest: the drafted entries under the reference they were drafted from.
@@ -480,7 +494,7 @@ const draft = (areas: string[], write = false): number => {
   const pinned = execFileSync("git", ["ls-files", "--stage", "--", "reference/rn"], { cwd: ROOT, encoding: "utf8" }).split(/\s+/)[1] ?? "";
   const first: Manifest = { schema: SCHEMA, reference: `reference/rn@${pinned}`, features, flows, retired: [], deferred: [] };
   mkdirSync(join(ROOT, "docs"), { recursive: true });
-  writeFileSync(join(ROOT, MANIFEST), stringify(first, { lineWidth: 0 }));
+  writeFileSync(join(ROOT, MANIFEST), manifestYaml(first));
   console.log(`${MANIFEST}: wrote ${features.length} features and ${flows.length} flows to curate`);
   return 0;
 };
