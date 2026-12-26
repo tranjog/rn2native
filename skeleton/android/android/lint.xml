@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Android Lint: every warning is an error (android/build.gradle.kts). Each rule turned off
+     here says why it doesn't apply; anything else gets fixed, or suppressed at its line with a reason. -->
+<lint>
+    <!-- "A newer version exists": the answer changes whenever something is published, not when our
+         code does, so it would fail unchanged branches. Updates are their own PRs. -->
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <issue id="OldTargetApi" severity="ignore" />
+    <!-- Libraries' own lint jars built against older lint APIs; lint skips them anyway. -->
+    <issue id="ObsoleteLintCustomCheck" severity="ignore" />
+    <!-- Strings are kept verbatim (shared/strings): their hyphens and "..." are the copy as written. -->
+    <issue id="TypographyDashes" severity="ignore" />
+    <issue id="TypographyEllipsis" severity="ignore" />
+    <!-- The same goes for spelling: the generated strings are the RN app's copy, which a port doesn't edit. -->
+    <issue id="Typos">
+        <ignore path="**/res/values/*_strings.xml" />
+    </issue>
+    <!-- Style only, and the app doesn't depend on androidx.core-ktx. -->
+    <issue id="UseKtx" severity="ignore" />
+    <!-- Kotlin 2's Compose compiler skips with strong skipping, so List parameters don't stop skipping. -->
+    <issue id="ComposeUnstableCollections" severity="ignore" />
+</lint>

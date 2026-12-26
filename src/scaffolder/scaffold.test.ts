@@ -83,3 +83,19 @@ test("--routes is only for a feature the manifest doesn't have", () => {
   assert.match(JSON.parse(manifestFeature.stdout).failures[0].message, /--routes is for a feature the manifest doesn't have/);
   assert.equal(scaffold("template.check", "--platform", "ios", "--routes").status, 64);
 });
+
+test("a feature's screens are read as a one-line list or a block list; a project without a manifest has none", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const root = mkdtempSync(join(tmpdir(), "rn2native-routes-"));
+  assert.deepEqual(featureRoutes("login.index", root), [], "no manifest");
+  mkdirSync(join(root, "docs"));
+  mkdirSync(join(root, "shared/test-ids"), { recursive: true });
+  writeFileSync(join(root, "shared/test-ids/test-ids.json"), JSON.stringify({ screens: { Login: { routes: ["Login", "SignIn"] }, Home: { routes: ["Home"] } } }));
+  writeFileSync(
+    join(root, "docs/parity-manifest.yaml"),
+    "features:\n  - feature: login.index\n    screens:\n      - Login\n    risk: normal\n  - feature: home.index\n    screens: [Home]\n    risk: normal\n",
+  );
+  assert.deepEqual(featureRoutes("login.index", root), ["Login", "SignIn"]);
+  assert.deepEqual(featureRoutes("home.index", root), ["Home"]);
+});

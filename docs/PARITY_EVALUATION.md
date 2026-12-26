@@ -57,7 +57,7 @@ The curated file also has fields the examples above leave out:
 - Each manual flow has a `journey` and lists its steps in `checks`.
 - Each `retired` entry names one screen, flow, state or component (by its `reference/rn` path, optionally limited to one screen with `on`) with a reason.
 
-`rn2native manifest check` validates the file against `shared/test-ids`, `shared/e2e/FLOWS.md` and the flow headers. The pre-push hook (`.githooks/pre-push`, enabled by `libexec/install-git-hooks`) runs it through `rn2native ci`, when the manifest or its inputs change; it needs the private `reference/rn` submodule. It reports screens and flows not yet in the manifest as gaps, which fail only with `--complete`. `rn2native manifest draft <area>` prints starting entries for an area. The manifest is curated one area (slice) at a time.
+`rn2native manifest check` validates the file against `shared/test-ids`, `shared/e2e/FLOWS.md` and the flow headers. The pre-push hook (`.githooks/pre-push`, enabled by `libexec/install-git-hooks`) runs it through `rn2native ci`, when the manifest or its inputs change; it needs the private `reference/rn` submodule. It reports screens and flows not yet in the manifest as gaps, which fail only with `--complete`. `rn2native manifest draft <area>` prints starting entries for an area; `rn2native manifest draft --write` writes a project's first manifest, one feature per screen the RN navigation declares, each with the session (signed in or out) its navigator puts it in. The manifest is curated one area (slice) at a time.
 
 Release gate: `accepted states on both platforms / total non-retired states` and `accepted flows on both platforms / total non-retired flows` must both be 100%.
 

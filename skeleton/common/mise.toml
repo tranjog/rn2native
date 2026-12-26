@@ -1,0 +1,5 @@
+[tools]
+node = "24"
+ktlint = "2.0.0"
+swiftlint = "0.65.1"
+periphery = "3.8.0"

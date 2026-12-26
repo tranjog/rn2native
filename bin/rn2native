@@ -12,6 +12,8 @@
 # Prints one rn2native-result/1 object. Exit 0 PASS, 1 FAIL, 2 INVALID, 3 INFRA, 4 BLOCKED, 64 usage.
 set -euo pipefail
 tool="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"
+# For the project builds rn2native runs, which call it back (the Gradle and Xcode asset syncs).
+export RN2NATIVE="$tool/bin/rn2native"
 
 case "${1:-}" in
   gen | lint | manifest | sync-reference | user-token) helper="$1"; shift; exec "$tool/libexec/$helper" "$@" ;;

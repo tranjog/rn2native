@@ -21,6 +21,7 @@ import { gate } from "./gate.ts";
 import { logCommand } from "./handoff.ts";
 import { harness } from "./harness.ts";
 import { init } from "./init.ts";
+import { newProject } from "./new.ts";
 import { plan } from "./plan.ts";
 import { escalate, pr } from "./pr.ts";
 import { reference } from "./reference.ts";
@@ -37,6 +38,7 @@ type Handler = (args: string[]) => Result;
 const COMMANDS: Record<string, Handler> = {
   doctor: () => doctor(),
   init: (args) => init(args),
+  new: (args) => newProject(args),
   config: configCommand,
   storage,
   agent: (args) => {

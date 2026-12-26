@@ -1,0 +1,10 @@
+# SwiftLint's analyzer rules, run by `rn2native lint swift --slow` against a clean build's
+# compiler log. Protected like .swiftlint.yml: agents must not relax it.
+analyzer_rules:
+  - unused_import
+  - unused_declaration
+excluded:
+  - ios/build
+  - ios/Generated
+  - ios/Modules/Sources/Core/Generated
+  - ios/Modules/Sources/DesignSystem/Generated

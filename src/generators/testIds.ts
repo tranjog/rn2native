@@ -63,7 +63,7 @@ export const findTestIds = (file: SourceFile, found: Found) => {
   });
 };
 
-type Route = { name: string; component: string | null; file: string; test_id: string | null };
+type Route = { name: string; component: string | null; file: string; test_id: string | null; session?: string | null };
 
 export const testIdsJson = (found: Found, routes: Route[]) => {
   const ids: Record<string, Record<string, string>> = {};
@@ -82,11 +82,13 @@ export const testIdsJson = (found: Found, routes: Route[]) => {
     listItems[key] = { contentId, pattern: `${prefix}<contentId>` };
   }
   // A screen per route component; a component several routes show is one screen with each route.
-  const screens: Record<string, { file: string; id?: string; routes: string[] }> = {};
+  const screens: Record<string, { file: string; id?: string; routes: string[]; session?: string }> = {};
   for (const route of routes) {
     const name = route.component ? route.component.replace(/Screen$/, "") || route.component : route.name;
     const screen = (screens[name] ??= { file: route.file, routes: [] });
     if (route.test_id && !screen.id) screen.id = route.test_id;
+    // The session the screen shows in (signed-in, signed-out), when the navigation says.
+    if (route.session && !screen.session) screen.session = route.session;
     screen.routes = [...new Set([...screen.routes, route.name])].sort();
   }
   return { format: "rn2native-test-ids/1", ids, listItems, screens };

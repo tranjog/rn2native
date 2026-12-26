@@ -1,0 +1,40 @@
+# Architecture rules for iOS feature modules (docs/architecture-ios.md), run by rn2native lint on
+# ios/Modules/Sources/Features. swift-format owns style, so only these custom rules run.
+# Protected: agents must not relax it.
+only_rules:
+  - custom_rules
+
+custom_rules:
+  ios_arch_002_state_read_only:
+    name: IOS-ARCH-002
+    regex: '^\s*(?:public\s+|internal\s+)?var\s+state\s*:'
+    message: "IOS-ARCH-002: `state` is read-only outside the model; declare it `public private(set) var state`."
+    excluded_match_kinds: [comment, doccomment]
+    severity: error
+  ios_arch_004_injected_dependencies:
+    name: IOS-ARCH-004
+    regex: '\bDate\(\)|\bDate\.now\b|\bURLSession\b|\bUserDefaults\b|\bFileManager\.default\b|\bKeychain\w*\b|\bAsyncImage\b'
+    message: "IOS-ARCH-004: reach the clock, network, storage and SDKs through the model's Dependencies, not directly; remote images through the DesignSystem."
+    excluded_match_kinds: [comment, doccomment]
+    severity: error
+  ios_arch_006_copy_from_strings:
+    name: IOS-ARCH-006
+    # Also a copy-like literal (a capital or a space, as the strings export takes copy to be) passed
+    # as a copy field (`heading: "…"`), where models build screen state; a lowercase name such as a
+    # tab's "about" isn't copy.
+    regex: '\b(?:Text|Button|Label|Toggle|TextField|SecureField|Link)\(\s*(?:verbatim:\s*)?"|\.(?:navigationTitle|accessibilityLabel|accessibilityHint|alert)\(\s*"|\b(?:heading|title|text|label|message|subtitle|buttonText|badge|placeholder|caption|body):\s*"[^"]*[A-Z ]'
+    message: "IOS-ARCH-006: user-facing copy comes from __Prefix__Strings.<Group>.<key>, never a string literal."
+    excluded_match_kinds: [comment, doccomment]
+    severity: error
+  ios_arch_007_design_tokens:
+    name: IOS-ARCH-007
+    regex: '\bColor\(\s*(?:red:|hue:|white:|\.sRGB|\.displayP3|")|\bUIColor\(|\.system\(size:|\bFont\.system\(|\.custom\(\s*"'
+    message: "IOS-ARCH-007: colors and fonts come from __Prefix__Color and __Prefix__FontName, never literals."
+    excluded_match_kinds: [comment, doccomment]
+    severity: error
+  ios_arch_008_test_ids:
+    name: IOS-ARCH-008
+    regex: '\.accessibilityIdentifier\(\s*"'
+    message: "IOS-ARCH-008: test IDs come from TestID.<Group>.<key>, never a string literal."
+    excluded_match_kinds: [comment, doccomment]
+    severity: error
