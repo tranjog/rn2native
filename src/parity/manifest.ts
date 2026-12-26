@@ -35,50 +35,83 @@ const FLOW_ID = /^[a-z0-9-]+$/;
 // `none` means nothing is seeded. Whether the user is signed in is the state's `session`.
 const NO_FIXTURE = "none";
 const SESSIONS = ["signed-in", "signed-out"];
-// The account's access level (shared/fixtures/access). Omitted: the Maestro test account's.
-const ACCESS = ["activeSubscriber", "fullAccessWithoutSubscription", "shopifySubscriber", "manualOnly", "noPurchase"];
-// Or a map of the viewer's access fields, as `--access <json>` seeds them (CheckAuthAndAccess's
-// selection; the probes' ParityMocks accept the same): `userAccessLevel` and per-manual or
-// per-protocol purchase flags, for a state such as a subscriber who also bought ROM Strong.
-const ACCESS_FLAGS = [
-  "liftersManualAccess", "everydayAthleteAccess", "romStrongAccess", "runnersAccess",
-  "protocolAnkleAccess", "protocolHipAccess", "protocolShoulderAccess", "protocolSnatchAccess", "protocolTrunkAccess",
-];
+// A state's `access`: the account's access level, or a map of access fields (a level field and
+// per-product flags) as `--access <json>` seeds them. What the levels and flags are is the
+// project's: config `parity.access` { levels, level_field, flags }. Without it any level, and any
+// map of a string level and boolean flags, is accepted.
+type AccessSettings = { levels?: string[]; level_field?: string; flags?: string[] };
+
+const projectConfig = (): Record<string, any> => (exists(".rn2native/config.json") ? JSON.parse(read(".rn2native/config.json")) : {});
 
 /** Why a state's `access` is invalid, or undefined when it's a level or a valid map of access fields. */
-const accessError = (access: unknown): string | undefined => {
-  if (typeof access === "string") return ACCESS.includes(access) ? undefined : `access must be one of ${ACCESS.join(", ")}, or a map of access fields`;
+export const accessError = (access: unknown, settings: AccessSettings = {}): string | undefined => {
+  const { levels, flags } = settings;
+  const levelField = settings.level_field ?? "accessLevel";
+  const level = (value: unknown) => typeof value === "string" && (!levels || levels.includes(value));
+  if (typeof access === "string") return level(access) ? undefined : `access must be one of ${levels!.join(", ")}, or a map of access fields`;
   if (!access || typeof access !== "object" || Array.isArray(access)) return "access must be an access level or a map of access fields";
   const fields = Object.entries(access);
   if (!fields.length) return "access is an empty map";
   for (const [key, value] of fields) {
-    if (key === "userAccessLevel") {
-      if (typeof value !== "string" || !ACCESS.includes(value)) return `access.userAccessLevel must be one of ${ACCESS.join(", ")}`;
-    } else if (!ACCESS_FLAGS.includes(key)) return `access.${key} isn't an access field (userAccessLevel, ${ACCESS_FLAGS.join(", ")})`;
+    if (key === levelField) {
+      if (!level(value)) return `access.${levelField} must be ${levels ? `one of ${levels.join(", ")}` : "a string"}`;
+    } else if (flags && !flags.includes(key)) return `access.${key} isn't an access field (${[levelField, ...flags].join(", ")})`;
     else if (typeof value !== "boolean") return `access.${key} must be true or false`;
   }
   return undefined;
 };
 
-// Screen directory → manifest area. Order matches the planned slices.
-const AREAS: Record<string, string> = {
-  "auth-screens": "auth",
-  "today-screens": "today",
-  "mobility-screens": "mobility",
-  "exercise-screens": "exercise",
-  "protocol-screens": "protocol",
-  "assessment-screens": "assess",
-  "menu-screens": "menu",
-  "purchase-screens": "purchase",
+// Screens' areas. A screen's area comes from its folder: the group folder under the screens
+// folder (`screens/cart-screens/cart-detail/` → cart), else the first word of its own folder or
+// file (`screens/Checkout.tsx` → checkout). Config `parity.areas` maps path prefixes to areas where
+// that guesses wrong: { "app/screens/assessment-screens/": "assess" }.
+const CONTAINERS = /^(screens|features|modules|pages|views|scenes|containers|routes|app)$/i;
+
+const kebab = (text: string) =>
+  text
+    .replace(/\.[jt]sx?$/, "")
+    .replace(/[()[\]]/g, "")
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .replace(/[_\s]+/g, "-")
+    .toLowerCase();
+const stem = (text: string) => kebab(text).replace(/-?screens?$/, "") || kebab(text);
+
+/**
+ * A screen's area, its source in the RN app (its own folder, or its file when it has none) and its
+ * name within the area: `screens/cart-screens/cart-detail/x.tsx` → cart.detail,
+ * `features/checkout/screens/PaymentScreen.tsx` → checkout.payment, `screens/Cart/CartScreen.tsx`
+ * → cart.index, `app/(shop)/basket.tsx` → shop.basket.
+ */
+export const placeScreen = (file: string, overrides: Record<string, string> = {}): { area: string; dir: string; name: string } => {
+  const parts = file.split("/");
+  const base = parts.pop()!;
+  const containers = parts.flatMap((part, i) => (CONTAINERS.test(part) ? [i] : []));
+  const container = containers.at(-1) ?? -1;
+  const after = parts.slice(container + 1);
+  // A feature folder holding its own screens folder: features/<area>/screens/…
+  const feature = containers.length >= 2 && containers.at(-1)! - containers.at(-2)! >= 2 ? parts[containers.at(-2)! + 1] : null;
+  const routeGroup = after.length && /^\(.+\)$/.test(after.at(-1)!) ? after.at(-1)! : null;
+  const fileIsScreen = !after.length || routeGroup !== null;
+  const own = fileIsScreen ? base : after.at(-1)!;
+  const dir = fileIsScreen ? file : `${parts.join("/")}/`;
+  const group = feature ?? routeGroup ?? (after.length >= 2 ? after[0] : null);
+  const override = Object.entries(overrides)
+    .filter(([prefix]) => file.startsWith(prefix))
+    .sort(([a], [b]) => b.length - a.length)[0]?.[1];
+  const area = override ?? (group ? stem(group) : stem(own).split("-")[0]);
+  let name = stem(own);
+  for (const prefix of [`${group ? stem(group) : area}-`, `${area}-`]) if (name.startsWith(prefix) && name.length > prefix.length) name = name.slice(prefix.length);
+  if (name === area || name === (group && stem(group))) name = "index";
+  return { area, dir, name };
 };
-const NAME_PREFIXES = ["assessment-", "menu-", "protocol-", "purchase-", "exercise-"];
-// Slices a deferred item can wait for: the screen areas, `app` (features with no screen, such as
-// the importer and session service), `harness` (parity tooling and test accounts) and `review`
-// (the retirement review).
-const SLICES = [...Object.values(AREAS), "app", "harness", "review"];
+
+// Slices a deferred item can wait for: the screen areas, the areas features are named in, `app`
+// (features with no screen), `harness` (parity tooling and test accounts) and `review` (the
+// retirement review).
+const BUILT_IN_SLICES = ["app", "harness", "review"];
 const DEFERRED_ID = /^[a-z0-9-]+$/;
 
-type Screen = { name: string; file: string; area: string; dir: string };
+type Screen = { name: string; file: string; area: string; dir: string; id: string };
 type FlowInput = { id: string; source: string; fixture: string; guards: string[]; screens: string[] };
 
 type State = { id: string; session?: string; access?: string | Record<string, unknown>; fixture?: string; entry?: string; note?: string; hold?: string[]; empty?: string[]; fail?: string[] };
@@ -128,11 +161,10 @@ const loadScreens = (): Map<string, Screen> => {
     screens: Record<string, { file: string }>;
   };
   const screens = new Map<string, Screen>();
+  const overrides = (projectConfig().parity?.areas ?? {}) as Record<string, string>;
   for (const [name, { file }] of Object.entries(json.screens)) {
-    const [, group, dir] = file.match(/^app\/screens\/([^/]+)\/([^/]+)\//) ?? [];
-    const area = AREAS[group];
-    if (!area) throw new Error(`No area for screen ${name} (${file}); add its directory to AREAS`);
-    screens.set(name, { name, file, area, dir: `reference/rn/app/screens/${group}/${dir}/` });
+    const place = placeScreen(file, overrides);
+    screens.set(name, { name, file, area: place.area, dir: `reference/rn/${place.dir}`, id: `${place.area}.${place.name}` });
   }
   return screens;
 };
@@ -259,7 +291,7 @@ const check = (complete: boolean): number => {
       if (stateIds.has(s.id)) error(where, `duplicate state ${s.id}`);
       stateIds.add(s.id);
       if (!SESSIONS.includes(s.session ?? "")) error(where, `state ${s.id}: session must be one of ${SESSIONS.join(", ")}`);
-      const invalidAccess = s.access === undefined ? undefined : accessError(s.access);
+      const invalidAccess = s.access === undefined ? undefined : accessError(s.access, projectConfig().parity?.access);
       if (invalidAccess) error(where, `state ${s.id}: ${invalidAccess}`);
       if (s.access !== undefined && s.session !== "signed-in") error(where, `state ${s.id}: access needs session signed-in`);
       if (!s.fixture || !fixtures.has(s.fixture)) {
@@ -343,6 +375,7 @@ const check = (complete: boolean): number => {
   }
 
   // Deferred: work a later slice must pick up.
+  const SLICES = [...new Set([...[...screens.values()].map((s) => s.area), ...manifest.features.map((f) => f.feature.split(".")[0]), ...BUILT_IN_SLICES])];
   const deferredIds = new Set<string>();
   for (const d of manifest.deferred) {
     const where = `deferred ${d.id}`;
@@ -380,21 +413,16 @@ const check = (complete: boolean): number => {
 
 // --- Draft --------------------------------------------------------------------------------
 
-const featureId = (screen: Screen): string => {
-  let name = basename(screen.dir);
-  for (const prefix of [...NAME_PREFIXES, `${screen.area}-`]) {
-    if (name.startsWith(prefix)) name = name.slice(prefix.length);
-  }
-  return `${screen.area}.${name}`;
-};
+const featureId = (screen: Screen): string => screen.id;
 
 const draft = (areas: string[]): number => {
   const screens = loadScreens();
   const flowInputs = loadFlows(screens);
   const manifest = loadManifest();
-  const unknown = areas.filter((a) => !Object.values(AREAS).includes(a));
+  const known = [...new Set([...screens.values()].map((s) => s.area))].sort();
+  const unknown = areas.filter((a) => !known.includes(a));
   if (unknown.length) {
-    console.error(`Unknown area: ${unknown.join(", ")}. Areas: ${Object.values(AREAS).join(", ")}`);
+    console.error(`Unknown area: ${unknown.join(", ")}. Areas: ${known.join(", ")}`);
     return 64;
   }
   const wanted = (area: string) => !areas.length || areas.includes(area);
@@ -442,8 +470,10 @@ const draft = (areas: string[]): number => {
 
 // --- Main ---------------------------------------------------------------------------------
 
-const [command, ...args] = process.argv.slice(2);
-if (command === "check") process.exit(check(args.includes("--complete")));
-if (command === "draft") process.exit(draft(args));
-console.error("Usage: rn2native manifest check [--complete] | draft [<area> ...]");
-process.exit(64);
+if (import.meta.main) {
+  const [command, ...args] = process.argv.slice(2);
+  if (command === "check") process.exit(check(args.includes("--complete")));
+  if (command === "draft") process.exit(draft(args));
+  console.error("Usage: rn2native manifest check [--complete] | draft [<area> ...]");
+  process.exit(64);
+}

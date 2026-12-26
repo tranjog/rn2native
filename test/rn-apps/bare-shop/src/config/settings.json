@@ -1,0 +1,6 @@
+{
+  "api_url": "https://api.example.dev",
+  "support_email": "help@example.dev",
+  "sentry_dsn": "https://public@example.dev/1",
+  "maps_api_key": "not-a-real-key"
+}

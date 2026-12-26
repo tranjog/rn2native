@@ -51,7 +51,14 @@ export const proposedConfig = (analysis: Analysis, projectRoot: string): Json =>
   const keys = (analysis.stack.code?.session_keys ?? []).filter((k) => k.store === "kv");
   if (keys.length) proposal.parity = { fixtures: { keep_from_device: Object.fromEntries(keys.map((k) => [k.key, `<redacted-${k.key}>`])) } };
   const dirs = sourceDirs(new RnTree(join(projectRoot, analysis.rn_root)));
-  if (dirs.length) proposal.rn_sources = { source_dirs: dirs };
+  const sources: Json = {};
+  if (dirs.length) sources.source_dirs = dirs;
+  const content = analysis.content;
+  if (content?.theme) sources.theme = content.theme.value;
+  if (content?.assets) sources.assets = content.assets.value;
+  if (content?.strings_exclude) sources.strings = { exclude: content.strings_exclude.value };
+  if (content?.config) sources.config = content.config.value;
+  if (Object.keys(sources).length) proposal.rn_sources = sources;
   return proposal;
 };
 

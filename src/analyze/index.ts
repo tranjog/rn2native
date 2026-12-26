@@ -7,11 +7,12 @@ import { relative, resolve } from "node:path";
 import { detectStorage, type StorageSettings } from "../storage/index.ts";
 import { type IdentityFacts, detectIdentity } from "./identity.ts";
 import { type Library, inventory, roles } from "./libraries.ts";
+import { type ContentFacts, detectContent } from "./content.ts";
 import { type NavigationFacts, detectNavigation } from "./navigation.ts";
 import { appSources, constants } from "./ast.ts";
 import { type StackFacts, detectStack } from "./stack.ts";
 import { type ProjectFacts, detectProject } from "./project.ts";
-import { type Fact, type PackageJson, type Question, RnTree } from "./tree.ts";
+import { type Fact, type PackageJson, type Question, RnTree, allDependencies } from "./tree.ts";
 
 export type Analysis = {
   schema: "rn2native-analysis/1";
@@ -20,6 +21,8 @@ export type Analysis = {
   project: ProjectFacts | null;
   identity: IdentityFacts;
   navigation: NavigationFacts | null;
+  /** What the content generators read: the theme, assets, the files without copy, the JSON config, i18n. */
+  content: ContentFacts | null;
   libraries: Library[];
   /** Dependencies with native code that rn2native's library table doesn't know. */
   unmapped: string[];
@@ -54,6 +57,7 @@ export const analyze = (rnPath: string, from = process.cwd()): Analysis => {
     project,
     identity: {},
     navigation: null,
+    content: null,
     libraries: [],
     unmapped: [],
     stack: { navigation: [], state: [], code: null, data: [], auth: [], storage: { value: null, from: [], others: [] } },
@@ -86,11 +90,21 @@ export const analyze = (rnPath: string, from = process.cwd()): Analysis => {
   const secure = code.session_keys.filter((k) => k.store === "secure");
   if (secure.length) notes.push(`session values in secure storage (${secure.map((k) => k.key).join(", ")}) can't be read or seeded: fixtures start signed out unless the app also keeps the session in its key-value store`);
   const data = roles(libraries, "data");
+  const testIds = new Set((screens.facts?.routes ?? []).map((route) => route.test_id).filter((id): id is string => Boolean(id)));
+  const content = detectContent(app, dirs, files, allDependencies(pkg), testIds);
+  if (!content.theme) notes.push("no theme found (an object of colors): set rn_sources.theme by hand, or the design tokens stay empty");
+  if (content.i18n)
+    notes.push(
+      `the app's copy is in ${content.i18n.value.library} locale files (${content.i18n.value.files.length ? content.i18n.value.files.slice(0, 3).join(", ") : "none found"}): rn2native's strings come from copy written in the code, so the locale files need carrying over by hand for now`,
+    );
+  if (content.config?.value.injected.length)
+    notes.push(`${content.config.value.file} holds secrets (${content.config.value.injected.join(", ")}): listed as injected, so only their names reach shared/config. Check the split`);
 
   return {
     ...base,
     identity: identity.facts,
     navigation: screens.facts,
+    content,
     libraries,
     unmapped,
     stack: {
