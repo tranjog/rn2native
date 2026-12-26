@@ -13,22 +13,22 @@ Modelled on Shopify's Helix gates and Tardis checkpoints [plan §3.1], adapted t
 5. **Same state before comparison.** Never compare screenshots unless the probe proves both apps are in the same semantic state.
 6. **Evaluate the evaluator.** Track how often the harness catches seeded defects, and how often it raises false alarms.
 7. **The owner merges every PR.** Agents run unattended on their own feature branches and open PRs. They never merge. Merging accepts the checkpoints and flows the PR lists.
-8. **Add gates on evidence.** The Phase 1 pilot runs the **minimum gate set**: `integrity`, `behavior`, `journey` (state, trace and persisted-state diffs), `review` (the architecture and parity reviewers, `reviewer` role only) and the owner's review. Parts marked *after pilot, on evidence* are added only when an escape (a parity bug the gates missed) or the pilot's reviews show they're needed (#12). The harness must not become the project. The pilot (`today.index`, #98) is done; the post-pilot work is tracked in #101.
+8. **Add gates on evidence.** The Phase 1 pilot runs the **minimum gate set**: `integrity`, `behavior`, `journey` (state, trace and persisted-state diffs), `review` (the architecture and parity reviewers, `reviewer` role only) and the owner's review. Parts marked *after pilot, on evidence* are added only when an escape (a parity bug the gates missed) or the pilot's reviews show they're needed (#12). The harness must not become the project. The pilot (`timeline.index`, #98) is done; the post-pilot work is tracked in #101.
 
 ## 2. The parity manifest (source of truth)
 
 `docs/parity-manifest.yaml`, generated in Phase 0 from the navigators and screens, then curated by hand:
 
 ```yaml
-- feature: exercise.single
-  rn_sources: [reference/rn/app/screens/exercise-screens/exercise-single/, reference/rn/app/components/exercise-timer/, reference/rn/app/utils/exercise-timer.ts]
+- feature: task.single
+  rn_sources: [reference/rn/app/screens/task-screens/task-single/, reference/rn/app/components/task-timer/, reference/rn/app/utils/task-timer.ts]
   states:                           # every reachable state worth proving
-    - id: exercise.single.playing
-      fixture: accounts/subscriber + content/default
-      entry: shared/e2e/subflows/open-first-library-exercise.yaml
-    - id: exercise.single.paused
-    - id: exercise.single.landscape
-    - id: exercise.single.offline-error
+    - id: task.single.playing
+      fixture: accounts/signed-in + content/default
+      entry: shared/e2e/subflows/open-first-task.yaml
+    - id: task.single.paused
+    - id: task.single.landscape
+    - id: task.single.offline-error
   checkpoints: [skeleton, video-playback, timer+beep, pause/resume, orientation, persist-completion]
   bug_parity: []                    # decision IDs from the feature's plan: bugs fixed or deliberately kept
   status: { ios: pending, android: pending }   # pending | in-progress | accepted | retired
@@ -38,11 +38,11 @@ Flows are listed in the same file. A flow can span features, so it names the che
 
 ```yaml
 flows:
-  - id: movement-library-exercise
+  - id: task-library-open
     kind: maestro                   # maestro | manual
-    source: shared/e2e/flows/movement-library-exercise.yaml
-    requires: [exercise.single/skeleton, exercise.single/timer+beep]
-    guards: [ios/Features/Exercise/, android/feature/exercise/]
+    source: shared/e2e/flows/task-library-open.yaml
+    requires: [task.single/skeleton, task.single/timer+beep]
+    guards: [ios/Features/Task/, android/feature/task/]
     checks: [timer beep is audible, video starts without a visible stall]   # what automation can't judge
     human: { ios: pending, android: pending }   # pending | accepted
 ```
@@ -65,11 +65,11 @@ Release gate: `accepted states on both platforms / total non-retired states` and
 
 ### 3.1 Shared journeys (Maestro)
 
-- **Built in RN (#56):** 17 ID-only flows in `.maestro/` plus `FLOWS.md` (journey → flow → screens asserted, state-changing or not, what isn't covered). Each flow names its fixture (`# fixture: subscriber`) and the paths it guards (`# guards: …`). They're copied to `shared/e2e/` at the freeze and owned there, and must keep passing against RN as well as native.
+- **Built in RN (#56):** 17 ID-only flows in `.maestro/` plus `FLOWS.md` (journey → flow → screens asserted, state-changing or not, what isn't covered). Each flow names its fixture (`# fixture: signed-in`) and the paths it guards (`# guards: …`). They're copied to `shared/e2e/` at the freeze and owned there, and must keep passing against RN as well as native.
 - `takeScreenshot` points are added per checkpoint by `parity-test-writer`. Flows assert arrival on every screen they visit, by its root test ID (the project's `screen_test_id` pattern), which gives the natural checkpoint boundaries.
 - ID contract in `shared/test-ids/test-ids.json` (`rn2native-test-ids/1`: `ids`, `listItems` patterns `<base>_<contentId>`, `screens` → root ID + routes), exported by the RN repo's `bin/export-test-ids` and generated into a Swift enum and a Kotlin object (committed, freshness-checked in CI). RN `testID` maps to `.accessibilityIdentifier` on iOS and to Compose `testTag` with `testTagsAsResourceId = true` on Android.
 - One run = `{app: rn|native} × {os: ios|android} × flow`. Each run uses its own `--driver-host-port` and output dir; the RN repo's README already documents this.
-- **Runner (built, #3):** `rn2native parity run|null-test <flow> --device <os>:<id> --out <dir>` splits a flow into checkpoint segments, seeds the run's fixture, runs each segment with rn2native's Maestro runner and reads the probe after each; `rn2native parity compare <a> <b>` compares two runs. Every run starts from a seeded fixture: the flow's own, or `subscriber` for flows that name none, which otherwise start wherever the previous flow left the device. The app's clock starts at 2026-11-07T08:00Z (`--clock` to change). `--access` / `--backup empty` seed the response mocks, and a flow's `# hold: Op, …` header seeds a hold mock: those operations are traced but never sent or answered, so a short-lived state stays on screen (#42). An `# empty: Op, …` header seeds an empty mock: those operations are sent, but their top-level lists reach the app empty, so an empty state shows whatever the server holds for the clock's date. A `# fail: Op, …` header seeds a fail mock: those operations are never sent and are answered with a GraphQL error, so an error state shows while the test account's session stays valid. Maestro driver failures, segments hung for 20 minutes, and a step failed under another app's system dialog ("Pixel Launcher isn't responding") are INFRA, not FAIL. Keep the RN recordings as reference material for `rn-explorer` and for engineers.
+- **Runner (built, #3):** `rn2native parity run|null-test <flow> --device <os>:<id> --out <dir>` splits a flow into checkpoint segments, seeds the run's fixture, runs each segment with rn2native's Maestro runner and reads the probe after each; `rn2native parity compare <a> <b>` compares two runs. Every run starts from a seeded fixture: the flow's own, or the baseline fixture (config `parity.fixtures.baseline`, by default `signed-in`) for flows that name none, which otherwise start wherever the previous flow left the device. The app's clock starts at 2026-11-07T08:00Z (`--clock` to change). `--access` / `--backup empty` seed the response mocks, and a flow's `# hold: Op, …` header seeds a hold mock: those operations are traced but never sent or answered, so a short-lived state stays on screen (#42). An `# empty: Op, …` header seeds an empty mock: those operations are sent, but their top-level lists reach the app empty, so an empty state shows whatever the server holds for the clock's date. A `# fail: Op, …` header seeds a fail mock: those operations are never sent and are answered with a GraphQL error, so an error state shows while the test account's session stays valid. Maestro driver failures, segments hung for 20 minutes, and a step failed under another app's system dialog ("Pixel Launcher isn't responding") are INFRA, not FAIL. Keep the RN recordings as reference material for `rn-explorer` and for engineers.
 - **Reference builds:** RN references come from `E2E=1` **release** builds: on iOS `--mode Release`, on Android the `e2e` build type (release with debug signing, RN #59). The #56 results come from debug builds, where LogBox toasts swallow taps. Build from a full RN clone at `rn-reference-freeze`; `reference/rn` has no Pods or `node_modules`.
 - **Reference captures:** `evidence/rn-reference/<os>/<flow>/{a,b}/` (git-ignored), from `rn2native parity null-test`. Each run holds `<NN>-<Screen>/{state.json,trace.jsonl,trace-full.jsonl}`, `run.json` and `persisted.json`. Run one Maestro driver at a time: `bin/e2e` sets no `--driver-host-port`, so two runs clash. Signing out on one device seems to end the test account's session on the other, so the auth flows run last.
 - **Seeding:** by writing MMKV files, not launch arguments (§3.2).
@@ -147,7 +147,7 @@ The harness runs pi with `--no-skills --no-extensions --no-mcp`, so a run loads 
 Deterministic order; the first failure stops the run and returns structured feedback to the implementer. The pilot ran steps 1–3 and 5–7 (principle 8). Step 4's visual review now runs report-only: it notes its verdicts and never stops the run. Its a11y tree diff is after the pilot, on evidence.
 
 1. **Integrity:** plan hash approved, tests locked, lint/format/static analysis clean (SwiftLint, detekt, ktlint), build OK.
-2. **Behavior:** headless feature-model tests + shared fixture tables (access rules, streaks, awards, grading, import). No simulator. The agent iterates here most.
+2. **Behavior:** headless feature-model tests + shared fixture tables (access rules, dates and counts by day, import). No simulator. The agent iterates here most.
 3. **Journey:** Maestro checkpoint flow on the native app; state, trace and persisted-state diffs against the **cached RN reference capture** of the same flow and fixture.
 4. **Visual + a11y:** matched-state precheck → visual reviewer → a11y tree diff. The visual reviewer is built and report-only while `.rn2native/visual.json` says `blocking: false` (TOOLING_CONTRACT §5): it reviews every capture point the journey ran and notes what it finds in the summary and the PR body. *After pilot, on evidence:* the a11y tree diff, and skipping the reviewer for a change that touches no UI paths.
 5. **Code review:** `arch-reviewer` and `parity-reviewer` in parallel, both on the `reviewer` role, or `reviewer-high-risk` for a `risk: high` feature (the rest of the routing, audits and drift sweeps come after the pilot, on evidence). Every finding is fixed, answered or explicitly rejected by the engineer with a reason. The porter answers a finding that the reference, the plan or native's design already settles with a citation (`rn2native finding answer`); the next review drops it or restates it, and a restated finding is escalated (`review-dispute`). The owner settles a dispute, or any finding the reviewer is wrong about, with `rn2native finding reject`: later reviews are told not to raise it. Answered findings are listed in the checkpoint summary and the PR body for the owner. Reviews converge: the first review of a run reads the whole checkpoint, and each later one reads only the changes since the review before, checks that review's findings, and raises new ones only on changed lines. Only blocker and major findings fail the gate; minor ones, and a later review's findings outside the changes, are noted in the summary and the PR body. Parity is judged against the checkpoint's plan lines and the RN code they cite. If anything changed, rerun the affected gates.
@@ -187,7 +187,7 @@ Before trusting the harness, and then monthly:
 5. ~~State schema + RN projection, trace normalizer, checkpoint segmentation in the runner; cached captures from an RN `E2E=1` release build; the RN-vs-RN null test passes; mutation seeding for state, trace and persisted state.~~ Done (#3, PR #13).
 6. ~~`rn2native` with what the pilot needs (#6): role runner, `integrity`, `behavior`, `journey` and `review` gates (`reviewer` role only), host-side `rn2native feature render`, PR creation with one PR per feature, evidence summaries.~~ Done; `rn2native run` chains the pipeline (#45).
 7. ~~Native probes (Phase 1 shells) using the same contract (state, trace, clock, mocks, persisted state, importer re-run on seed).~~ Done.
-8. ~~Phase 1 pilot (`INITIAL_MIGRATION_PLAN.md` §6) with the minimum gate set.~~ Done: `today.index` (#98).
+8. ~~Phase 1 pilot (`INITIAL_MIGRATION_PLAN.md` §6) with the minimum gate set.~~ Done: `timeline.index` (#98).
 9. *After pilot, on evidence* (#101):
    - Visual reviewer and its JSON contract: built report-only (#158, #159). **Next:** its calibration by mutation seeding on RN screenshots (`rn2native harness mutate --gate visual`), which decides when it blocks.
    - Not built: a11y tree diff; the rest of the review routing to `reviewer-high-risk` and the audits; drift sweeps; the rest of §6.

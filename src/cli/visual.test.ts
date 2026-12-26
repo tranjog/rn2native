@@ -63,8 +63,8 @@ test("routes compare as the journey projects them: RN's navigation tree and nati
     writeFileSync(join(d, "state.json"), JSON.stringify(state));
     return d;
   };
-  const rn = dir({ route: { current: "todayIndex", path: ["bottomStack", "todayStack", "todayIndex"], tree: [] } });
-  const native = dir({ schema: "rn2native-parity-state/1", route: "todayIndex" });
+  const rn = dir({ route: { current: "timelineIndex", path: ["bottomStack", "todayStack", "timelineIndex"], tree: [] } });
+  const native = dir({ schema: "rn2native-parity-state/1", route: "timelineIndex" });
   assert.deepEqual(route(rn), route(native));
   assert.notDeepEqual(route(rn), route(dir({ schema: "rn2native-parity-state/1", route: "menuIndex" })));
 });

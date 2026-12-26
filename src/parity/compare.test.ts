@@ -88,7 +88,7 @@ test("tolerance: a number within its margin compares equal (parity-ignore.json)"
 const trace = (...lines: object[]) => lines.map((line) => JSON.stringify(line)).join("\n") + "\n";
 const op = (operationName: string, route: string, variables: object = {}, errors: unknown = null) => ({
   operationName,
-  operationType: ["BackupProgress", "AccessLevel"].includes(operationName) ? "mutation" : "query",
+  operationType: ["BackupProgress", "SyncAccess"].includes(operationName) ? "mutation" : "query",
   route,
   variables,
   data: { anything: Math.random() },
@@ -103,11 +103,11 @@ const backup = (ids: number[]) =>
 test("trace normalization strips timestamps, response data and backup record ids", () => {
   const rules = { traceVariables: {}, traceJsonVariables: { BackupProgress: { progressBackup: { unordered_lists: ["manualProgress"], drop_keys: ["id"] } } } };
   const a = normalizeTrace(trace(
-    op("Flows", "todayIndex", { startDate: ">=2026-11-06", sentAt: "2026-11-07T08:00:02.770Z" }),
+    op("Flows", "timelineIndex", { startDate: ">=2026-11-06", sentAt: "2026-11-07T08:00:02.770Z" }),
     op("BackupProgress", "manualDayCelebration", { progressBackup: backup([1756492883, 1759072370]) }),
   ), [], rules);
   const b = normalizeTrace(trace(
-    op("Flows", "todayIndex", { startDate: ">=2026-11-06", sentAt: "2026-11-07T09:12:00Z" }),
+    op("Flows", "timelineIndex", { startDate: ">=2026-11-06", sentAt: "2026-11-07T09:12:00Z" }),
     op("BackupProgress", "manualDayCelebration", { progressBackup: backup([1800000001, 1800000002]) }),
   ), [], rules);
   assert.deepEqual(compareTrace(a, b), []);
@@ -152,35 +152,35 @@ test("an HTTP request is an operation: named by its endpoint, else by method and
 });
 
 test("trace diffs catch counts, order, routes, variables and errors", () => {
-  const reference = normalizeTrace(trace(op("CheckAuthAndAccess", "todayIndex"), op("Flows", "todayIndex", { startDate: ">=2026-11-06" })));
-  const sentTwice = normalizeTrace(trace(op("CheckAuthAndAccess", "todayIndex"), op("Flows", "todayIndex", { startDate: ">=2026-11-06" }), op("Flows", "todayIndex", { startDate: ">=2026-11-06" })));
+  const reference = normalizeTrace(trace(op("AccountAccess", "timelineIndex"), op("Flows", "timelineIndex", { startDate: ">=2026-11-06" })));
+  const sentTwice = normalizeTrace(trace(op("AccountAccess", "timelineIndex"), op("Flows", "timelineIndex", { startDate: ">=2026-11-06" }), op("Flows", "timelineIndex", { startDate: ">=2026-11-06" })));
   assert.deepEqual(compareTrace(reference, sentTwice).map((f) => f.message), ["Flows sent 2 times, expected 1"]);
 
   // Queries one screen sends together arrive in either order.
-  const raced = normalizeTrace(trace(op("Flows", "todayIndex", { startDate: ">=2026-11-06" }), op("CheckAuthAndAccess", "todayIndex")));
+  const raced = normalizeTrace(trace(op("Flows", "timelineIndex", { startDate: ">=2026-11-06" }), op("AccountAccess", "timelineIndex")));
   assert.deepEqual(compareTrace(reference, raced), []);
   // A mutation or another route still fixes the order.
-  const saved = normalizeTrace(trace(op("CheckAuthAndAccess", "todayIndex"), op("BackupProgress", "todayIndex")));
-  const savedFirst = normalizeTrace(trace(op("BackupProgress", "todayIndex"), op("CheckAuthAndAccess", "todayIndex")));
+  const saved = normalizeTrace(trace(op("AccountAccess", "timelineIndex"), op("BackupProgress", "timelineIndex")));
+  const savedFirst = normalizeTrace(trace(op("BackupProgress", "timelineIndex"), op("AccountAccess", "timelineIndex")));
   assert.match(compareTrace(saved, savedFirst)[0].message, /order differs/);
   // A mutation answered during a run of queries is a follow-up to one of them: the access check's
-  // AccessLevel update lands before or after the Flow response, in any of the three places.
-  const synced = normalizeTrace(trace(op("CheckAuthAndAccess", "bottomStack"), op("AccessLevel", "todayIndex"), op("Flow", "bottomStack")));
-  const syncedLater = normalizeTrace(trace(op("Flow", "bottomStack"), op("CheckAuthAndAccess", "bottomStack"), op("AccessLevel", "todayIndex")));
-  const syncedLast = normalizeTrace(trace(op("CheckAuthAndAccess", "bottomStack"), op("Flow", "bottomStack"), op("AccessLevel", "todayIndex")));
+  // SyncAccess update lands before or after the Feed response, in any of the three places.
+  const synced = normalizeTrace(trace(op("AccountAccess", "bottomStack"), op("SyncAccess", "timelineIndex"), op("Feed", "bottomStack")));
+  const syncedLater = normalizeTrace(trace(op("Feed", "bottomStack"), op("AccountAccess", "bottomStack"), op("SyncAccess", "timelineIndex")));
+  const syncedLast = normalizeTrace(trace(op("AccountAccess", "bottomStack"), op("Feed", "bottomStack"), op("SyncAccess", "timelineIndex")));
   assert.deepEqual(compareTrace(synced, syncedLater), []);
   assert.deepEqual(compareTrace(synced, syncedLast), []);
   // It still follows its own query: the mutation answered before the access check is a different trace.
-  const updatedFirst = normalizeTrace(trace(op("AccessLevel", "todayIndex"), op("CheckAuthAndAccess", "bottomStack"), op("Flow", "bottomStack")));
+  const updatedFirst = normalizeTrace(trace(op("SyncAccess", "timelineIndex"), op("AccountAccess", "bottomStack"), op("Feed", "bottomStack")));
   assert.match(compareTrace(synced, updatedFirst)[0].message, /order differs/);
-  const routed = normalizeTrace(trace(op("CheckAuthAndAccess", "login"), op("Flows", "todayIndex")));
-  const routedSwapped = normalizeTrace(trace(op("Flows", "todayIndex"), op("CheckAuthAndAccess", "login")));
+  const routed = normalizeTrace(trace(op("AccountAccess", "login"), op("Flows", "timelineIndex")));
+  const routedSwapped = normalizeTrace(trace(op("Flows", "timelineIndex"), op("AccountAccess", "login")));
   assert.match(compareTrace(routed, routedSwapped)[0].message, /order differs/);
 
-  const elsewhere = normalizeTrace(trace(op("CheckAuthAndAccess", "menuIndex"), op("Flows", "todayIndex", { startDate: ">=2026-11-07" }, [{ message: "boom" }])));
+  const elsewhere = normalizeTrace(trace(op("AccountAccess", "menuIndex"), op("Flows", "timelineIndex", { startDate: ">=2026-11-07" }, [{ message: "boom" }])));
   assert.deepEqual(compareTrace(reference, elsewhere).map((f) => f.path), ["[0].route", "[1].errors", "[1].variables"]);
 
-  const mocked = normalizeTrace(trace({ ...op("CheckAuthAndAccess", "todayIndex"), mocked: true }, op("Flows", "todayIndex", { startDate: ">=2026-11-06" })));
+  const mocked = normalizeTrace(trace({ ...op("AccountAccess", "timelineIndex"), mocked: true }, op("Flows", "timelineIndex", { startDate: ">=2026-11-06" })));
   assert.deepEqual(compareTrace(reference, mocked).map((f) => f.path), ["[0].mocked"], "a mocked response only matches a mocked one");
 });
 
@@ -188,7 +188,7 @@ test("the CLI prints rn2native-result/1 and exits by status", () => {
   const dir = mkdtempSync(join(tmpdir(), "parity-compare-"));
   const changed = appState();
   changed.session.plan = "free";
-  const lines = trace(op("CheckAuthAndAccess", "todayIndex"));
+  const lines = trace(op("AccountAccess", "timelineIndex"));
   const rn = capture(dir, "rn", appState(), lines);
   const same = capture(dir, "same", appState(), lines);
   const other = capture(dir, "other", changed, lines);
@@ -202,14 +202,14 @@ test("the CLI prints rn2native-result/1 and exits by status", () => {
 test("subset traces: what native sent must be among RN's requests, in order", () => {
   const op = (operationName: string, route: string, variables: object = {}) =>
     ({ operationName, operationType: "query", route, variables, errors: false, mocked: false }) as const;
-  const rn = [op("CheckAuthAndAccess", "bottomStack"), op("Flow", "bottomStack", { endDate: "<=2026-11-15" }), op("Flow", "todayIndex")];
-  // The today.index skeleton: RN's second Flow comes from access sync, a later checkpoint.
+  const rn = [op("AccountAccess", "bottomStack"), op("Feed", "bottomStack", { endDate: "<=2026-11-15" }), op("Feed", "timelineIndex")];
+  // The timeline.index skeleton: RN's second Flow comes from access sync, a later checkpoint.
   assert.deepEqual(compareTrace(rn, rn.slice(0, 2), "subset"), []);
-  assert.deepEqual(compareTrace(rn, rn.slice(0, 2)).map((f) => f.message), ["Flow sent 1 times, expected 2"]);
+  assert.deepEqual(compareTrace(rn, rn.slice(0, 2)).map((f) => f.message), ["Feed sent 1 times, expected 2"]);
   // A request RN didn't send, or sent with other variables, still fails.
-  const extra = compareTrace(rn, [...rn.slice(0, 2), op("Assessments", "todayIndex")], "subset");
-  assert.deepEqual(extra.map((f) => f.message), ["[2] Assessments on todayIndex: RN sent no such request"]);
-  const changed = compareTrace(rn, [op("CheckAuthAndAccess", "bottomStack"), op("Flow", "bottomStack", { endDate: "<=2026-11-16" })], "subset");
+  const extra = compareTrace(rn, [...rn.slice(0, 2), op("Assessments", "timelineIndex")], "subset");
+  assert.deepEqual(extra.map((f) => f.message), ["[2] Assessments on timelineIndex: RN sent no such request"]);
+  const changed = compareTrace(rn, [op("AccountAccess", "bottomStack"), op("Feed", "bottomStack", { endDate: "<=2026-11-16" })], "subset");
   assert.equal(changed.length, 1);
   assert.match(changed[0].message, /different route, variables or order/);
   // Each RN request matches at most once.
@@ -217,7 +217,7 @@ test("subset traces: what native sent must be among RN's requests, in order", ()
 });
 
 test("a one-item list variable equals its plain value (GraphQL list coercion)", () => {
-  const line = (variables: object) => `${JSON.stringify({ operationName: "Flow", operationType: "query", route: "bottomStack", variables })}\n`;
+  const line = (variables: object) => `${JSON.stringify({ operationName: "Feed", operationType: "query", route: "bottomStack", variables })}\n`;
   const rn = normalizeTrace(line({ startDate: ">=2026-11-06", endDate: "<=2026-11-15" }));
   assert.deepEqual(compareTrace(rn, normalizeTrace(line({ startDate: [">=2026-11-06"], endDate: ["<=2026-11-15"] }))), []);
   // Longer lists and lists of objects keep their shape.
@@ -227,12 +227,12 @@ test("a one-item list variable equals its plain value (GraphQL list coercion)", 
 
 test("operations a fix decision dedupes are compared as sent once", () => {
   const op = (operationName: string, route = "r"): TraceOp => ({ operationName, operationType: "query", route, variables: {}, errors: false, mocked: false });
-  const rn = [op("Viewer", "initialise"), op("Flow"), op("CheckAuthAndAccess"), op("Viewer", "todayIndex"), op("CheckAuthAndAccess")];
-  const native = [op("Viewer", "initialise"), op("Flow"), op("CheckAuthAndAccess")];
-  assert.deepEqual(compareTrace(rn, native).map((f) => f.message).sort(), ["CheckAuthAndAccess sent 1 times, expected 2", "Viewer sent 1 times, expected 2"]);
-  assert.deepEqual(compareTrace(rn, native, "exact", ["Viewer", "CheckAuthAndAccess"]), []);
+  const rn = [op("Viewer", "intro"), op("Feed"), op("AccountAccess"), op("Viewer", "timelineIndex"), op("AccountAccess")];
+  const native = [op("Viewer", "intro"), op("Feed"), op("AccountAccess")];
+  assert.deepEqual(compareTrace(rn, native).map((f) => f.message).sort(), ["AccountAccess sent 1 times, expected 2", "Viewer sent 1 times, expected 2"]);
+  assert.deepEqual(compareTrace(rn, native, "exact", ["Viewer", "AccountAccess"]), []);
   // Only the named operations: a missing Flow still fails.
-  assert.equal(compareTrace(rn, native.slice(0, 1).concat(native.slice(2)), "exact", ["Viewer", "CheckAuthAndAccess"])[0]?.message, "Flow sent 0 times, expected 1");
+  assert.equal(compareTrace(rn, native.slice(0, 1).concat(native.slice(2)), "exact", ["Viewer", "AccountAccess"])[0]?.message, "Feed sent 0 times, expected 1");
 });
 
 test("state paths a fix decision differs on are left out of the state diff, and only those", () => {

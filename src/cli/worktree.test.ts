@@ -50,10 +50,10 @@ test("a feature name without its area resolves to the one feature that has it", 
     reference: "x",
     flows: [],
     retired: [],
-    features: ["protocol.day", "protocol.day-celebration", "orders.order-celebration", "menu.index", "assess.index"].map(feature),
+    features: ["plan.day", "plan.day-celebration", "orders.order-celebration", "menu.index", "profile.index"].map(feature),
   };
-  assert.equal(featureName(manifest, "day-celebration"), "protocol.day-celebration", "one <area>.day-celebration");
-  assert.equal(featureName(manifest, "protocol.day-celebration"), "protocol.day-celebration", "a full name is kept");
+  assert.equal(featureName(manifest, "day-celebration"), "plan.day-celebration", "one <area>.day-celebration");
+  assert.equal(featureName(manifest, "plan.day-celebration"), "plan.day-celebration", "a full name is kept");
   assert.equal(featureName(manifest, "index"), "index", "two areas have index: left for the command to refuse");
   assert.equal(featureName(manifest, "nothing"), "nothing", "no match: left as typed");
 });

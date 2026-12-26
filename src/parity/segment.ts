@@ -46,20 +46,20 @@ const absolutePaths = (value: any, base: string): any => {
 };
 
 /**
- * The operations a flow holds (`# hold: Flow, CheckAuthAndAccess`): seeded as a hold mock, so the
+ * The operations a flow holds (`# hold: Feed, AccountAccess`): seeded as a hold mock, so the
  * app never gets an answer to them and the screen waiting for them stays in its loading state.
  */
 export const flowHolds = (text: string): string[] => headerOperations(text, "hold");
 
 /**
- * The operations a flow empties (`# empty: Flow`): seeded as an empty mock, so every list at the top
+ * The operations a flow empties (`# empty: Feed`): seeded as an empty mock, so every list at the top
  * of their responses reaches the app empty and the screen shows its empty state, whatever the server
  * holds for the clock's date.
  */
 export const flowEmpties = (text: string): string[] => headerOperations(text, "empty");
 
 /**
- * The operations a flow fails (`# fail: CheckAuthAndAccess, RefreshToken`): seeded as a fail mock, so
+ * The operations a flow fails (`# fail: AccountAccess, RefreshToken`): seeded as a fail mock, so
  * they are never sent and the app gets a GraphQL error for them, and takes its error path.
  */
 export const flowFails = (text: string): string[] => headerOperations(text, "fail");

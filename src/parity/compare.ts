@@ -207,9 +207,9 @@ const label = (op: TraceOp) => `${op.operationName ?? "<anonymous>"} on ${op.rou
 
 /**
  * Queries a screen sends together race: the trace records responses, which arrive in either
- * order (CheckAuthAndAccess and Flow after sign-in). Within a run of consecutive queries from
+ * order (an account query and a feed query after sign-in). Within a run of consecutive queries from
  * one route, sort them. A mutation answered during such a run is a follow-up to one of its
- * queries (CheckAuthAndAccess → AccessLevel on Today), whose response may land before or after
+ * queries (an account query, then a mutation syncing what it found), whose response may land before or after
  * the run's other queries: it goes after the run's queries, mutations in their own order. A
  * mutation answered before any query of a run, and a route change, still fix the order.
  */
@@ -251,11 +251,11 @@ const sameOp = (a: TraceOp, b: TraceOp) =>
 /**
  * `subset`: every request the candidate sent matches one the reference sent, in order (route,
  * variables and all), but the reference may have sent more. For a feature's checkpoints before its
- * last: RN's screen also sends what later checkpoints port (Today's second Flow query once access
- * sync marks a test user), which the last checkpoint's exact comparison then requires.
+ * last: RN's screen also sends what later checkpoints port (a second feed query once a
+ * sync finishes), which the last checkpoint's exact comparison then requires.
  * A request the flow mocks (`# hold:`, `# empty:`, `# fail:`; `mocked` in the trace) is the
- * checkpoint's own, though: the candidate must send it too (`trace-missing`). auth.login's iOS
- * sign-in request passed without sending Authenticate (2026-11-22).
+ * checkpoint's own, though: the candidate must send it too (`trace-missing`), or a sign-in
+ * checkpoint would pass without signing in.
  */
 const compareTraceSubset = (reference: TraceOp[], candidate: TraceOp[]): Failure[] => {
   const out: Failure[] = [];

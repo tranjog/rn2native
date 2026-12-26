@@ -61,17 +61,17 @@ test("cleanup before a feature: Maestro output goes but what a running Maestro m
     const at = (now - ageMinutes * 60_000) / 1000;
     utimesSync(dir, at, at);
   }
-  const out = cleanBeforeFeature("assess.guide", { maestro, ciWorktree: null, ciHead: () => null, inHistory: () => false, removeCi: () => assert.fail("no CI worktree to remove"), now: () => now });
+  const out = cleanBeforeFeature("profile.guide", { maestro, ciWorktree: null, ciHead: () => null, inHistory: () => false, removeCi: () => assert.fail("no CI worktree to remove"), now: () => now });
   assert.deepEqual(out, { maestro: 2, ci: "absent" });
   assert.deepEqual(readdirSync(maestro), ["fresh"]);
 });
 
 test("cleanup before a feature: the CI worktree stays only while it holds a build of this feature's branch", () => {
-  const history: Record<string, string[]> = { "feature/assess.guide": ["main1", "guide1"], "origin/main": ["main1"] };
+  const history: Record<string, string[]> = { "feature/profile.guide": ["main1", "guide1"], "origin/main": ["main1"] };
   const inHistory = (commit: string, ref: string) => (history[ref] ?? []).includes(commit);
   const clean = (head: string | null) => {
     let removed = false;
-    const out = cleanBeforeFeature("assess.guide", { maestro: "/nonexistent", ciWorktree: "/ci", ciHead: () => head, inHistory, removeCi: () => (removed = true) });
+    const out = cleanBeforeFeature("profile.guide", { maestro: "/nonexistent", ciWorktree: "/ci", ciHead: () => head, inHistory, removeCi: () => (removed = true) });
     return { ci: out.ci, removed };
   };
   // Built from this feature's own commit (a resumed run): kept.
@@ -81,10 +81,10 @@ test("cleanup before a feature: the CI worktree stays only while it holds a buil
   assert.deepEqual(clean("intro1"), { ci: "removed", removed: true });
   // Unreadable HEAD: removed.
   assert.deepEqual(clean(null), { ci: "removed", removed: true });
-  assert.equal(ciUsefulFor("assess.photo-add", "guide1", inHistory), false);
+  assert.equal(ciUsefulFor("profile.photo-add", "guide1", inHistory), false);
 });
 
 test("cleanup before a feature: the CI worktree stays while an rn2native ci is using it", () => {
-  const out = cleanBeforeFeature("assess.guide", { maestro: "/nonexistent", ciWorktree: "/ci", ciHead: () => "intro1", inHistory: () => false, removeCi: () => false });
+  const out = cleanBeforeFeature("profile.guide", { maestro: "/nonexistent", ciWorktree: "/ci", ciHead: () => "intro1", inHistory: () => false, removeCi: () => false });
   assert.equal(out.ci, "busy");
 });

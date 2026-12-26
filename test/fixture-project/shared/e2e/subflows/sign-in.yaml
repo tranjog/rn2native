@@ -2,7 +2,7 @@
 appId: ${APP_ID}
 ---
 - tapOn:
-    id: Initialise_SignInLink
+    id: Intro_SignInLink
 - extendedWaitUntil:
     visible:
       id: Login_Screen

@@ -42,8 +42,8 @@ test("an MMKV probe is its own instance: reset rewrites it with only the control
   const sandbox = memory("ios");
   const probe = { kind: "store", store: "rn2native-probe" } as const;
   writeStore(sandbox, locate(MMKV, "ios", "rn2native-probe"), strings({ "state.json": "{}", "network-trace.jsonl": "{}\n" }), false);
-  resetProbe(sandbox, probe, { clock: "2026-11-07T08:00:00Z", mocks: { hold: ["Flow"] } }, () => MMKV);
-  assert.deepEqual(readProbe(sandbox, probe, () => MMKV), { "config.clock": "2026-11-07T08:00:00Z", "config.mocks": '{"hold":["Flow"]}' });
+  resetProbe(sandbox, probe, { clock: "2026-11-07T08:00:00Z", mocks: { hold: ["Feed"] } }, () => MMKV);
+  assert.deepEqual(readProbe(sandbox, probe, () => MMKV), { "config.clock": "2026-11-07T08:00:00Z", "config.mocks": '{"hold":["Feed"]}' });
 });
 
 test("an AsyncStorage probe is the prefixed keys of the default store; the app's own keys stay", () => {

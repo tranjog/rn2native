@@ -53,7 +53,7 @@ export const completedFlows = (manifest: Manifest, feature: string, platform: st
 
 /**
  * Screens other features own (manifest `screens`) that aren't `accepted` on `platform`. A flow that
- * leaves the feature for one of them (open-flow's tap to FlowIntro) captures RN after that screen's
+ * leaves the feature for one of them (open-flow's tap to Onboarding) captures RN after that screen's
  * mount work, which native can't do until its feature is ported.
  */
 export const unportedScreens = (manifest: Manifest, feature: string, platform: string): string[] => {

@@ -50,8 +50,8 @@ test("logs and debug output lose the test account and token-like strings", () =>
 });
 
 test("an assertion is the app's failure; a dead driver is INFRA", () => {
-  const xml = `<testcase id="launch"><failure>Assertion is false: id: TabBar_Today is visible &amp; &quot;x&quot;</failure></testcase>`;
-  assert.deepEqual(maestroFailures(xml), ['Assertion is false: id: TabBar_Today is visible & "x"']);
+  const xml = `<testcase id="launch"><failure>Assertion is false: id: TabBar_Timeline is visible &amp; &quot;x&quot;</failure></testcase>`;
+  assert.deepEqual(maestroFailures(xml), ['Assertion is false: id: TabBar_Timeline is visible & "x"']);
   // Healthy runs log failed driver status checks while the driver starts.
   assert.equal(classifyFailure(["Assertion is false: id: X is visible"], "Failed to connect to /127.0.0.1:58009"), "FAIL");
   assert.equal(classifyFailure(["Element not found: Id matching regex: X"], ""), "FAIL");
@@ -65,7 +65,7 @@ test("an assertion is the app's failure; a dead driver is INFRA", () => {
 });
 
 test("flows, launch and build paths", () => {
-  assert.equal(flowFixture("# fixture: subscriber\nappId: x\n---\n- launchApp\n"), "subscriber");
+  assert.equal(flowFixture("# fixture: signed-in\nappId: x\n---\n- launchApp\n"), "signed-in");
   assert.equal(flowFixture("appId: x\n---\n# fixture: later\n"), null);
   assert.match(launchFlow("com.example.myapp", ["Home_Screen", "notes.screen", "it's"]), /id: 'Home_Screen\|notes\\.screen\|it''s'\n {4}timeout: 120000/);
   assert.equal(nativeArtifact("ios", "e2e"), "ios/build/rn2native/e2e/Build/Products/Debug-iphonesimulator/MyApp.app");

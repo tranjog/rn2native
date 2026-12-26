@@ -23,7 +23,7 @@ test("relock follows the test names: a removed test stops being required, a new 
 
 test("relock refuses an rn2native agent run worker", () => {
   assert.throws(
-    () => testsRelock(["today.index", "skeleton", "android", "--reason", "r"], false),
+    () => testsRelock(["timeline.index", "skeleton", "android", "--reason", "r"], false),
     (e: { failure?: { id: string } }) => e.failure?.id === "worker-refused",
   );
 });

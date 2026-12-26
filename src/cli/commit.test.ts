@@ -12,13 +12,13 @@ import { reviewBase } from "./review.ts";
 import { withoutRepoVars } from "./util.ts";
 
 test("a repair commit has its own subject and trailer", () => {
-  assert.deepEqual(commitMessage("today.index", "daily-flow-card", "ios", false), {
-    subject: "checkpoint: today.index daily-flow-card ios",
-    trailer: "Port-Checkpoint: today.index/daily-flow-card/ios",
+  assert.deepEqual(commitMessage("timeline.index", "daily-flow-card", "ios", false), {
+    subject: "checkpoint: timeline.index daily-flow-card ios",
+    trailer: "Port-Checkpoint: timeline.index/daily-flow-card/ios",
   });
-  assert.deepEqual(commitMessage("today.index", "daily-flow-card", "ios", true), {
-    subject: "checkpoint repair: today.index daily-flow-card ios",
-    trailer: "Port-Checkpoint-Repair: today.index/daily-flow-card/ios",
+  assert.deepEqual(commitMessage("timeline.index", "daily-flow-card", "ios", true), {
+    subject: "checkpoint repair: timeline.index daily-flow-card ios",
+    trailer: "Port-Checkpoint-Repair: timeline.index/daily-flow-card/ios",
   });
 });
 

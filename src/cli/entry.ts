@@ -1,6 +1,6 @@
 // Entry paths (#115): the screens a feature's states are reached through, and the features that
 // own them. A state is reached through its manifest `entry` flow (and the subflows it runs), or,
-// with none, from the launch its session starts on: Initialise signed out, Today signed in. A
+// with none, from the launch its session starts on: config `launch`'s screen for each session. A
 // checkpoint flow that has to cross another feature's screen can't pass the journey until that
 // feature is ported, so `rn2native run` stops before the plan instead of after two port attempts.
 
@@ -55,7 +55,7 @@ export const screenOf = (id: string, screens: string[], pattern = screenTestIdPa
   return [...screens].sort((a, b) => b.length - a.length).find((screen) => lower.startsWith(screen.toLowerCase()) && !/[a-z0-9]/.test(id[screen.length] ?? "_")) ?? null;
 };
 
-/** Whether a flow's screen, which may be a template (`AssessmentGrading${GRADE}`), can be `screen`. */
+/** Whether a flow's screen, which may be a template (`ReportChart${GRADE}`), can be `screen`. */
 export const canBe = (flowScreen: string, screen: string): boolean =>
   new RegExp(`^${flowScreen.split(/\$\{[^}]*\}/).map((part) => part.replace(/[.*+?^()|[\]\\{}$]/g, "\\$&")).join(".*")}$`).test(screen);
 

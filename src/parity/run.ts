@@ -11,12 +11,12 @@
 // persisted.json (storage after the journey: a native probe's own persisted.json, or RN's storage
 // dumped and sanitized).
 // trace.jsonl is the checkpoint's window: the network requests (GraphQL or HTTP) since the previous checkpoint.
-// Every run starts from a seeded fixture: the flow's own, or BASELINE_FIXTURE for flows that
+// Every run starts from a seeded fixture: the flow's own, or baselineFixture() for flows that
 // declare none. Those flows otherwise start wherever the previous flow left the device, which no
 // other run (RN or native) can reproduce. The flow files and the manifest are unchanged.
 //
 // The app's clock starts at DEFAULT_CLOCK (or --clock) on every launch, so dates the app derives
-// from "today" (streaks, the Today flow, query date ranges) are the same in every run.
+// from "today" (dates shown, query date ranges, anything counted by day) are the same in every run.
 // --access / --backup seed response mocks with the flow's fixture (manifest states with `access`,
 // or no server backup; see docs/parity-probe.md, which the app reads). A flow's `# hold: Op, …` header
 // seeds a hold mock with them: the app never gets an answer to those operations, so a short-lived
@@ -60,8 +60,15 @@ import { ROOT, tool } from "../home.ts";
 const FLOWS = join(ROOT, "shared/e2e/flows");
 // Lets the app finish its debounced store write (300 ms in the RN probe) before pulling.
 const SETTLE_MS = 1000;
-// shared/e2e/fixtures/<name>.json, seeded before flows without a `# fixture:` header.
-export const BASELINE_FIXTURE = "subscriber";
+/**
+ * The fixture seeded before flows without a `# fixture:` header: config parity.fixtures.baseline,
+ * by default `signed-in` (shared/e2e/fixtures/<name>.json).
+ */
+export const baselineFixture = (): string => {
+  const path = join(ROOT, ".rn2native/config.json");
+  const name = existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as { parity?: { fixtures?: { baseline?: string } } }).parity?.fixtures?.baseline : undefined;
+  return name ?? "signed-in";
+};
 
 /**
  * Where a flow's `# fixture: <name>` comes from: shared/e2e/fixtures/<name>.json in the checkout
@@ -154,9 +161,9 @@ export const signInArgs = (deviceId: string, mocks: string[], fixture?: string):
   ];
 };
 
-/** The file of the fixture a run seeds first (the flow's `# fixture:`, else BASELINE_FIXTURE), or undefined. */
+/** The file of the fixture a run seeds first (the flow's `# fixture:`, else the baseline fixture), or undefined. */
 export const runFixture = (flowText: string, flowPath: string): string | undefined => {
-  const name = flowText.match(/^#\s*fixture:\s*([a-z0-9-]+)\s*$/m)?.[1] ?? BASELINE_FIXTURE;
+  const name = flowText.match(/^#\s*fixture:\s*([a-z0-9-]+)\s*$/m)?.[1] ?? baselineFixture();
   const source = fixtureSource(name, flowPath, ROOT);
   return source.kind === "own" ? source.path : undefined;
 };
@@ -215,7 +222,7 @@ const runFlow = (
   const empties = flowEmpties(flowText);
   const fails = flowFails(flowText);
   if (segments[0] && !segments[0].yaml.startsWith("# fixture:")) {
-    segments[0] = { ...segments[0], yaml: `# fixture: ${BASELINE_FIXTURE}\n${segments[0].yaml}` };
+    segments[0] = { ...segments[0], yaml: `# fixture: ${baselineFixture()}\n${segments[0].yaml}` };
   }
   const work = mkdtempSync(join(tmpdir(), `parity-${flow}-`));
   mkdirSync(out, { recursive: true });
@@ -313,12 +320,12 @@ const runFlow = (
 export type CompareScope = "full" | "route-trace";
 
 /** Compares two run directories checkpoint by checkpoint. */
-/** The screen a capture's state is on (RN's route, e.g. "flowIntro"), or null. */
+/** The screen a capture's state is on (RN's route, e.g. "onboarding"), or null. */
 const routeOf = (state: { route?: { current?: unknown } }): string | null => (typeof state.route?.current === "string" ? state.route.current : null);
 
 /**
  * Compares a candidate run with its reference, checkpoint by checkpoint. `unported` names screens
- * (manifest `screens`, e.g. "FlowIntro") another feature owns and hasn't ported on the platform: a
+ * (manifest `screens`, e.g. "Onboarding") another feature owns and hasn't ported on the platform: a
  * capture RN made on one holds what that screen did on mount, which native can't do yet, so it is
  * compared as `route-trace` even in a `full` run, and persisted storage (saved at the run's end) is
  * skipped when the run ends on one.

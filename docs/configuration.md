@@ -46,7 +46,7 @@ Everything rn2native builds, installs, generates or scaffolds takes the app's na
 The Android packages hang off `android.namespace`:
 
 - the shared modules are `<namespace>.core`, `<namespace>.designsystem` and `<namespace>.testing`;
-- each feature module is `<namespace>.feature.<feature>`, for example `com.example.feature.todayindex`;
+- each feature module is `<namespace>.feature.<feature>`, for example `com.example.feature.timelineindex`;
 - generated code goes in `<namespace>.core.generated` and `<namespace>.designsystem.generated`.
 
 The feature templates use `__namespace__` and `__namespace_path__` placeholders for it.
@@ -137,7 +137,9 @@ decodes `value` into its own types, and any correction to RN's data is the app's
 
 `parity.probe.rn` and `parity.probe.native` say where each app's E2E build keeps its probe
 records: a store of the RN storage, or files in the sandbox. `parity.fixtures.keep_from_device`
-maps the session keys a fixture holds placeholders for to those placeholders. See
+maps the session keys a fixture holds placeholders for to those placeholders.
+`parity.fixtures.baseline` names the fixture a flow without a `# fixture:` header starts from
+(default `signed-in`, `shared/e2e/fixtures/signed-in.json`). See
 [parity-probe.md](parity-probe.md).
 
 The parity manifest (`docs/parity-manifest.yaml`) groups screens into areas, which name features
@@ -148,7 +150,7 @@ feature folder (`features/checkout/screens/…` → `checkout`), an Expo Router 
 
 | Key | Meaning |
 |---|---|
-| `parity.areas` | Path prefixes mapped to areas, where the folders name one badly: `{ "src/screens/assessment-screens/": "assess" }`. The longest matching prefix wins |
+| `parity.areas` | Path prefixes mapped to areas, where the folders name one badly: `{ "src/screens/account-screens/": "profile" }`. The longest matching prefix wins |
 | `parity.access` | What a manifest state's `access` may be: `levels` (the account's access levels), `level_field` (the access field holding the level, default `accessLevel`) and `flags` (per-product access fields, each true or false). Without it, any level and any map of a level and boolean flags is accepted |
 
 ## Agents and gates

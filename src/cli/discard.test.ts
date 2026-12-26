@@ -38,5 +38,5 @@ test("discard removes the worktree with its read-only export, the branch and the
 });
 
 test("discard is the owner's, at a terminal", () => {
-  assert.throws(() => planDiscard("today.index", false), /owner runs it at a terminal/);
+  assert.throws(() => planDiscard("timeline.index", false), /owner runs it at a terminal/);
 });

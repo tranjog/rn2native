@@ -12,7 +12,7 @@ export type Platform = "ios" | "android";
 export const FEATURE_ID = /^[a-z][a-z0-9]*(?:[.-][a-z][a-z0-9]*)+$/;
 
 export const featurePaths = (feature: string, platform: Platform) => {
-  if (!FEATURE_ID.test(feature)) throw new UsageError(`"${feature}" is not a feature id like today.index`);
+  if (!FEATURE_ID.test(feature)) throw new UsageError(`"${feature}" is not a feature id like timeline.index`);
   const n = names(feature);
   if (platform === "ios")
     return {

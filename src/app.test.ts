@@ -18,7 +18,7 @@ test("the app's identity comes from config, with the product and app package def
   );
   assert.deepEqual(appIds(app), { ios: "com.example.app", android: "com.example.app" });
   assert.equal(iosProduct(app), "Example");
-  assert.equal(androidPackage("feature.todayindex", app), "com.example.feature.todayindex");
+  assert.equal(androidPackage("feature.timelineindex", app), "com.example.feature.timelineindex");
   assert.equal(androidAppPackage(app), "com.example.app");
   assert.equal(packagePath("com.example.core"), "com/example/core");
 });

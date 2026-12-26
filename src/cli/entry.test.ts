@@ -21,7 +21,7 @@ test("a flow's path: subflows in place with their env, not conditional, optional
       "- runFlow:",
       "    when:",
       "      visible:",
-      "        id: Initialise_SignInLink",
+      "        id: Intro_SignInLink",
       "    file: subflows/missing.yaml",
       "- extendedWaitUntil:",
       "    visible:",
@@ -42,17 +42,17 @@ test("a flow's path: subflows in place with their env, not conditional, optional
 });
 
 test("a template screen can be any screen it matches", () => {
-  assert.ok(canBe("AssessmentGrading${GRADE}", "AssessmentGradingScale"));
-  assert.ok(!canBe("AssessmentGrading${GRADE}", "AssessmentGuide"));
+  assert.ok(canBe("ReportChart${GRADE}", "ReportChartScale"));
+  assert.ok(!canBe("ReportChart${GRADE}", "ReportGuide"));
   assert.ok(canBe("Login", "Login") && !canBe("Login", "LoginX"));
 });
 
 test("a state's path is what it crosses before the feature's own screens, or its session's launch", () => {
   const manifest = {
     features: [
-      { feature: "a.start", screens: ["Initialise"], states: [], status: { ios: "pending" } },
+      { feature: "a.start", screens: ["Intro"], states: [], status: { ios: "pending" } },
       { feature: "a.login", screens: ["Login"], states: [{ id: "a.login.empty", session: "signed-out", fixture: "none" }], status: { ios: "pending" } },
-      { feature: "t.today", screens: ["TodayIndex"], states: [{ id: "t.today.shown", session: "signed-in", fixture: "none" }], status: { ios: "accepted" } },
+      { feature: "t.today", screens: ["TimelineIndex"], states: [{ id: "t.today.shown", session: "signed-in", fixture: "none" }], status: { ios: "accepted" } },
     ],
     flows: [],
     retired: [],
@@ -63,10 +63,10 @@ test("a state's path is what it crosses before the feature's own screens, or its
 });
 
 test("the manifest: auth.login waits for the screens it is reached through (#114)", () => {
-  // auth.initialise as it was before it was accepted, so the case holds once it is.
+  // auth.intro as it was before it was accepted, so the case holds once it is.
   const manifest = loadManifest(FIXTURE);
-  manifest.features = manifest.features.map((f) => (f.feature === "auth.initialise" ? { ...f, status: { ios: "pending", android: "pending" } } : f));
+  manifest.features = manifest.features.map((f) => (f.feature === "auth.intro" ? { ...f, status: { ios: "pending", android: "pending" } } : f));
   const login = new Set(entryBlockers(FIXTURE, manifest, "auth.login", "ios").flatMap((b) => b.features));
-  assert.ok(login.has("auth.initialise"));
-  assert.deepEqual(entryBlockers(FIXTURE, manifest, "today.index", "ios"), []);
+  assert.ok(login.has("auth.intro"));
+  assert.deepEqual(entryBlockers(FIXTURE, manifest, "timeline.index", "ios"), []);
 });

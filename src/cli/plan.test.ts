@@ -8,39 +8,39 @@ import { checkPlan, coveredBy, parsePlan, writesFor, writesProblem } from "./pla
 import { UsageError } from "./result.ts";
 import { checkFlow, judgeOutcomes, outsideWrite } from "./tests.ts";
 
-const PLAN = `# today.index
+const PLAN = `# timeline.index
 
 ## skeleton
 - behavior: Shows a spinner while loading | reference/rn/app/a.tsx:10
-- state: today.index.loading
+- state: timeline.index.loading
 
 ## unlock card wording
-- edge: Manual owners see the manual wording | reference/rn/app/b.tsx:4
-- decision: today.index-bug-1 | fix | The placeholder card goes away | reference/rn/app/b.tsx:9
-- state: today.index.no-purchase
+- edge: Add-on owners see the add-on wording | reference/rn/app/b.tsx:4
+- decision: timeline.index-bug-1 | fix | The placeholder card goes away | reference/rn/app/b.tsx:9
+- state: timeline.index.free
 `;
-const states = ["today.index.loading", "today.index.no-purchase"];
+const states = ["timeline.index.loading", "timeline.index.free"];
 const always = () => true;
 const ids = (failures: Array<{ id: string; line?: number }>) => failures.map((f) => `${f.id}@${f.line ?? "-"}`);
 
 test("a §4 plan parses into checkpoints and passes", () => {
   const plan = parsePlan(PLAN.replace("## unlock card wording", "## unlock-card-wording"));
   assert.deepEqual(plan.checkpoints.map((cp) => [cp.name, cp.lines.length]), [["skeleton", 2], ["unlock-card-wording", 3]]);
-  assert.deepEqual(checkPlan(plan, "today.index", states, always), []);
+  assert.deepEqual(checkPlan(plan, "timeline.index", states, always), []);
 });
 
 test("plan check finds format, coverage, reference and decision errors with lines", () => {
-  const bad = `# today.index
+  const bad = `# timeline.index
 
 ## first-thing
 Some prose.
 - behavior: No reference | somewhere
-- state: today.index.loading
-- state: today.index.loading
-- state: today.index.unknown
+- state: timeline.index.loading
+- state: timeline.index.loading
+- state: timeline.index.unknown
 - decision: bug-1 | fix | x | reference/rn/app/a.tsx:1
 `;
-  const failures = checkPlan(parsePlan(bad), "today.index", states, (ref) => ref !== "reference/rn/app/a.tsx:1");
+  const failures = checkPlan(parsePlan(bad), "timeline.index", states, (ref) => ref !== "reference/rn/app/a.tsx:1");
   assert.deepEqual(ids(failures), [
     "plan-format@4",
     "plan-format@5",
@@ -52,28 +52,28 @@ Some prose.
     "plan-state@1",
   ]);
   assert.match(failures[2].message, /skeleton/);
-  assert.match(failures.at(-1)!.message, /today\.index\.no-purchase/);
-  assert.ok(checkPlan(parsePlan(PLAN), "today.index", states, always).some((f) => /2–6 lowercase words/.test(f.message)), "spaces aren't a checkpoint id");
+  assert.match(failures.at(-1)!.message, /timeline\.index\.free/);
+  assert.ok(checkPlan(parsePlan(PLAN), "timeline.index", states, always).some((f) => /2–6 lowercase words/.test(f.message)), "spaces aren't a checkpoint id");
   assert.ok(checkPlan(parsePlan(PLAN), "auth.login", states, always).some((f) => f.line === 1 && /# auth\.login/.test(f.message)));
 });
 
 test("a covered line names an earlier checkpoint", () => {
   const base = PLAN.replace("## unlock card wording", "## unlock-card-wording");
-  const covered = (line: string) => parsePlan(base.replace("- state: today.index.no-purchase", `${line}\n- state: today.index.no-purchase`));
+  const covered = (line: string) => parsePlan(base.replace("- state: timeline.index.free", `${line}\n- state: timeline.index.free`));
   const plan = covered("- covered: skeleton | The wording shipped with the skeleton");
-  assert.deepEqual(checkPlan(plan, "today.index", states, always), []);
+  assert.deepEqual(checkPlan(plan, "timeline.index", states, always), []);
   assert.equal(coveredBy(plan.checkpoints[1]), "skeleton");
   assert.equal(coveredBy(plan.checkpoints[0]), null);
   // Not itself, not a later or unknown checkpoint, and at most once.
-  assert.deepEqual(ids(checkPlan(covered("- covered: unlock-card-wording | itself"), "today.index", states, always)), ["plan-format@10"]);
-  assert.deepEqual(ids(checkPlan(covered("- covered: app-guide | later"), "today.index", states, always)), ["plan-format@10"]);
+  assert.deepEqual(ids(checkPlan(covered("- covered: unlock-card-wording | itself"), "timeline.index", states, always)), ["plan-format@10"]);
+  assert.deepEqual(ids(checkPlan(covered("- covered: app-guide | later"), "timeline.index", states, always)), ["plan-format@10"]);
   assert.deepEqual(
-    ids(checkPlan(covered("- covered: skeleton | one\n- covered: skeleton | two"), "today.index", states, always)),
+    ids(checkPlan(covered("- covered: skeleton | one\n- covered: skeleton | two"), "timeline.index", states, always)),
     ["plan-format@11"],
   );
   // A covered checkpoint still needs behavior or edge lines to test.
-  const bare = parsePlan(`# today.index\n\n## skeleton\n- behavior: Spinner | reference/rn/app/a.tsx:10\n- state: today.index.loading\n\n## owners-see-it\n- covered: skeleton | built\n- state: today.index.no-purchase\n`);
-  assert.ok(checkPlan(bare, "today.index", states, always).some((f) => /no behavior or edge lines/.test(f.message)));
+  const bare = parsePlan(`# timeline.index\n\n## skeleton\n- behavior: Spinner | reference/rn/app/a.tsx:10\n- state: timeline.index.loading\n\n## owners-see-it\n- covered: skeleton | built\n- state: timeline.index.free\n`);
+  assert.ok(checkPlan(bare, "timeline.index", states, always).some((f) => /no behavior or edge lines/.test(f.message)));
 });
 
 test("new tests must fail on the stub and earlier tests must keep passing", () => {
@@ -94,14 +94,14 @@ test("new tests must fail on the stub and earlier tests must keep passing", () =
 });
 
 test("changes outside the write paths are found", () => {
-  const allowed = ["ios/Modules/Tests/Features/TodayIndexTests/", "shared/fixtures/", "shared/e2e/fixtures/", "shared/e2e/checkpoints/today.index/skeleton.yaml"];
-  const changed = ["ios/Modules/Tests/Features/TodayIndexTests/A.swift", "shared/e2e/checkpoints/today.index/skeleton.yaml", "shared/e2e/fixtures/no-progress.json", "ios/Modules/Sources/Features/TodayIndex/X.swift", "shared/e2e/checkpoints/today.index/other.yaml"];
-  assert.deepEqual(outsideWrite(changed, allowed), ["ios/Modules/Sources/Features/TodayIndex/X.swift", "shared/e2e/checkpoints/today.index/other.yaml"]);
+  const allowed = ["ios/Modules/Tests/Features/TimelineIndexTests/", "shared/fixtures/", "shared/e2e/fixtures/", "shared/e2e/checkpoints/timeline.index/skeleton.yaml"];
+  const changed = ["ios/Modules/Tests/Features/TimelineIndexTests/A.swift", "shared/e2e/checkpoints/timeline.index/skeleton.yaml", "shared/e2e/fixtures/no-progress.json", "ios/Modules/Sources/Features/TimelineIndex/X.swift", "shared/e2e/checkpoints/timeline.index/other.yaml"];
+  assert.deepEqual(outsideWrite(changed, allowed), ["ios/Modules/Sources/Features/TimelineIndex/X.swift", "shared/e2e/checkpoints/timeline.index/other.yaml"]);
 });
 
 test("checkpoint flows select by test ID and capture every state", () => {
-  const flow = `appId: x\n---\n- tapOn:\n    id: today-card\n- tapOn: "Unlock mobility"\n- takeScreenshot: today.index.loading\n`;
-  assert.deepEqual(checkFlow(flow, "f.yaml", ["today.index.loading", "today.index.no-purchase"]).map((f) => [f.id, f.line ?? null]), [
+  const flow = `appId: x\n---\n- tapOn:\n    id: timeline-card\n- tapOn: "Unlock more"\n- takeScreenshot: timeline.index.loading\n`;
+  assert.deepEqual(checkFlow(flow, "f.yaml", ["timeline.index.loading", "timeline.index.free"]).map((f) => [f.id, f.line ?? null]), [
     ["flow-selector", 5],
     ["flow-capture", null],
   ]);
@@ -129,71 +129,71 @@ test("drive actions are a non-empty array of single-case objects", () => {
 });
 
 test("a short-lived capture point needs its flow to hold the state's operations", () => {
-  const held = { "today.index.loading": ["Flow"] };
-  const unheld = `appId: x\n---\n- takeScreenshot: today.index.loading\n`;
-  assert.deepEqual(checkFlow(unheld, "f.yaml", ["today.index.loading"], held).map((f) => f.id), ["flow-transient-unheld"]);
-  const holding = `# hold: Flow\nappId: x\n---\n- takeScreenshot: today.index.loading\n`;
-  assert.deepEqual(checkFlow(holding, "f.yaml", ["today.index.loading"], held), []);
+  const held = { "timeline.index.loading": ["Feed"] };
+  const unheld = `appId: x\n---\n- takeScreenshot: timeline.index.loading\n`;
+  assert.deepEqual(checkFlow(unheld, "f.yaml", ["timeline.index.loading"], held).map((f) => f.id), ["flow-transient-unheld"]);
+  const holding = `# hold: Feed\nappId: x\n---\n- takeScreenshot: timeline.index.loading\n`;
+  assert.deepEqual(checkFlow(holding, "f.yaml", ["timeline.index.loading"], held), []);
   // States that aren't short-lived need no hold.
-  assert.deepEqual(checkFlow(unheld, "f.yaml", ["today.index.loading"]), []);
+  assert.deepEqual(checkFlow(unheld, "f.yaml", ["timeline.index.loading"]), []);
 });
 
 test("an empty-state capture point needs its flow to empty the state's operations", () => {
-  const emptied = { "today.index.no-flow-today": ["Flow"] };
-  const live = `appId: x\n---\n- takeScreenshot: today.index.no-flow-today\n`;
-  assert.deepEqual(checkFlow(live, "f.yaml", ["today.index.no-flow-today"], {}, emptied).map((f) => f.id), ["flow-empty-unmocked"]);
-  const holding = `# hold: Flow\nappId: x\n---\n- takeScreenshot: today.index.no-flow-today\n`;
-  assert.deepEqual(checkFlow(holding, "f.yaml", ["today.index.no-flow-today"], {}, emptied).map((f) => f.id), ["flow-empty-unmocked"], "a hold isn't an empty");
-  const emptying = `# empty: Flow\nappId: x\n---\n- takeScreenshot: today.index.no-flow-today\n`;
-  assert.deepEqual(checkFlow(emptying, "f.yaml", ["today.index.no-flow-today"], {}, emptied), []);
+  const emptied = { "timeline.index.no-items-today": ["Feed"] };
+  const live = `appId: x\n---\n- takeScreenshot: timeline.index.no-items-today\n`;
+  assert.deepEqual(checkFlow(live, "f.yaml", ["timeline.index.no-items-today"], {}, emptied).map((f) => f.id), ["flow-empty-unmocked"]);
+  const holding = `# hold: Feed\nappId: x\n---\n- takeScreenshot: timeline.index.no-items-today\n`;
+  assert.deepEqual(checkFlow(holding, "f.yaml", ["timeline.index.no-items-today"], {}, emptied).map((f) => f.id), ["flow-empty-unmocked"], "a hold isn't an empty");
+  const emptying = `# empty: Feed\nappId: x\n---\n- takeScreenshot: timeline.index.no-items-today\n`;
+  assert.deepEqual(checkFlow(emptying, "f.yaml", ["timeline.index.no-items-today"], {}, emptied), []);
 });
 
 test("an error-state capture point needs its flow to fail the state's operations", () => {
-  const failed = { "today.index.session-expired": ["CheckAuthAndAccess", "RefreshToken"] };
-  const live = `appId: x\n---\n- takeScreenshot: today.index.session-expired\n`;
-  assert.deepEqual(checkFlow(live, "f.yaml", ["today.index.session-expired"], {}, {}, failed).map((f) => f.id), ["flow-fail-unmocked"]);
-  const half = `# fail: RefreshToken\nappId: x\n---\n- takeScreenshot: today.index.session-expired\n`;
-  assert.deepEqual(checkFlow(half, "f.yaml", ["today.index.session-expired"], {}, {}, failed).map((f) => f.message), [
-    'today.index.session-expired is an error state: fail CheckAuthAndAccess with a "# fail: CheckAuthAndAccess, RefreshToken" header',
+  const failed = { "timeline.index.session-expired": ["AccountAccess", "RefreshToken"] };
+  const live = `appId: x\n---\n- takeScreenshot: timeline.index.session-expired\n`;
+  assert.deepEqual(checkFlow(live, "f.yaml", ["timeline.index.session-expired"], {}, {}, failed).map((f) => f.id), ["flow-fail-unmocked"]);
+  const half = `# fail: RefreshToken\nappId: x\n---\n- takeScreenshot: timeline.index.session-expired\n`;
+  assert.deepEqual(checkFlow(half, "f.yaml", ["timeline.index.session-expired"], {}, {}, failed).map((f) => f.message), [
+    'timeline.index.session-expired is an error state: fail AccountAccess with a "# fail: AccountAccess, RefreshToken" header',
   ]);
-  const failing = `# fail: CheckAuthAndAccess, RefreshToken\nappId: x\n---\n- takeScreenshot: today.index.session-expired\n`;
-  assert.deepEqual(checkFlow(failing, "f.yaml", ["today.index.session-expired"], {}, {}, failed), []);
+  const failing = `# fail: AccountAccess, RefreshToken\nappId: x\n---\n- takeScreenshot: timeline.index.session-expired\n`;
+  assert.deepEqual(checkFlow(failing, "f.yaml", ["timeline.index.session-expired"], {}, {}, failed), []);
 });
 
 test("a writes line grants paths outside the module; plan check vets them", () => {
   const plan = parsePlan(
     [
-      "# auth.initialise",
+      "# auth.intro",
       "",
       "## skeleton",
       "- behavior: x | reference/rn/a.ts:1",
       "- writes: ios/App/MyAppApp.swift android/app/src/main/kotlin/com/example/myapp/MainActivity.kt | the feature owns the launch route",
-      "- writes: rn2native ios/Modules/Package.swift android/feature/today-index/x.kt ../etc ios/../tooling | bad",
+      "- writes: rn2native ios/Modules/Package.swift android/feature/timeline-index/x.kt ../etc ios/../tooling | bad",
     ].join("\n"),
   );
   assert.deepEqual(plan.errors, []);
   const cp = plan.checkpoints[0];
   assert.deepEqual(writesFor(cp, "ios"), ["ios/App/MyAppApp.swift", "ios/Modules/Package.swift", "ios/../tooling"]);
-  assert.deepEqual(writesFor(cp, "android"), ["android/app/src/main/kotlin/com/example/myapp/MainActivity.kt", "android/feature/today-index/x.kt"]);
-  const problems = checkPlan(plan, "auth.initialise", [], () => true).filter((f) => f.message.startsWith("writes:")).map((f) => f.message);
+  assert.deepEqual(writesFor(cp, "android"), ["android/app/src/main/kotlin/com/example/myapp/MainActivity.kt", "android/feature/timeline-index/x.kt"]);
+  const problems = checkPlan(plan, "auth.intro", [], () => true).filter((f) => f.message.startsWith("writes:")).map((f) => f.message);
   assert.deepEqual(problems, [
     'writes: "rn2native" isn\'t a path in ios/ or android/',
     'writes: "ios/Modules/Package.swift" is a protected path',
-    'writes: "android/feature/today-index/x.kt" belongs to another feature (only its main sources can be granted)',
+    'writes: "android/feature/timeline-index/x.kt" belongs to another feature (only its main sources can be granted)',
     'writes: "../etc" isn\'t a path in ios/ or android/',
     'writes: "ios/../tooling" isn\'t a path in ios/ or android/',
   ]);
-  assert.equal(writesProblem("ios/App/MyAppApp.swift", "auth.initialise"), null);
+  assert.equal(writesProblem("ios/App/MyAppApp.swift", "auth.intro"), null);
 });
 
 test("a writes line may grant another feature's main sources, never its tests, snapshots or build", () => {
-  assert.equal(writesProblem("ios/Modules/Sources/Features/TodayIndex/TodayIndexModel.swift", "today.flow-intro"), null);
-  assert.equal(writesProblem("android/feature/today-index/src/main/kotlin/a/TodayIndexViewModel.kt", "today.flow-intro"), null);
+  assert.equal(writesProblem("ios/Modules/Sources/Features/TimelineIndex/TimelineIndexModel.swift", "today.onboarding"), null);
+  assert.equal(writesProblem("android/feature/timeline-index/src/main/kotlin/a/TimelineIndexViewModel.kt", "today.onboarding"), null);
   const refused = "belongs to another feature (only its main sources can be granted)";
-  assert.equal(writesProblem("ios/Modules/Tests/Features/TodayIndexTests/A.swift", "today.flow-intro"), refused);
-  assert.equal(writesProblem("ios/Modules/Tests/Features/TodayIndexSnapshots/A.swift", "today.flow-intro"), refused);
-  assert.equal(writesProblem("android/feature/today-index/src/test/kotlin/a/ATest.kt", "today.flow-intro"), refused);
-  assert.equal(writesProblem("android/feature/today-index/build.gradle.kts", "today.flow-intro"), refused);
+  assert.equal(writesProblem("ios/Modules/Tests/Features/TimelineIndexTests/A.swift", "today.onboarding"), refused);
+  assert.equal(writesProblem("ios/Modules/Tests/Features/TimelineIndexSnapshots/A.swift", "today.onboarding"), refused);
+  assert.equal(writesProblem("android/feature/timeline-index/src/test/kotlin/a/ATest.kt", "today.onboarding"), refused);
+  assert.equal(writesProblem("android/feature/timeline-index/build.gradle.kts", "today.onboarding"), refused);
 });
 
 test("a dedupes line names a fix decision of the plan", () => {
@@ -205,11 +205,11 @@ test("a dedupes line names a fix decision of the plan", () => {
       "- behavior: x | reference/rn/a.ts:1",
       "- decision: f.x-bug-1 | fix | sent once | reference/rn/a.ts:1",
       "- decision: f.x-bug-2 | keep | k | reference/rn/a.ts:1",
-      `- dedupes: ${id} | Viewer, CheckAuthAndAccess`,
+      `- dedupes: ${id} | Viewer, AccountAccess`,
     ].join("\n");
   const plan = parsePlan(text("f.x-bug-1"));
   assert.deepEqual(plan.errors, []);
-  assert.deepEqual(plan.checkpoints[0].lines.at(-1), { kind: "dedupes", decision: "f.x-bug-1", operations: ["Viewer", "CheckAuthAndAccess"], line: 7 });
+  assert.deepEqual(plan.checkpoints[0].lines.at(-1), { kind: "dedupes", decision: "f.x-bug-1", operations: ["Viewer", "AccountAccess"], line: 7 });
   const dedupeErrors = (id: string) => checkPlan(parsePlan(text(id)), "f.x", [], () => true).filter((f) => f.message.startsWith("dedupes:"));
   assert.deepEqual(dedupeErrors("f.x-bug-1"), []);
   assert.equal(dedupeErrors("f.x-bug-2").length, 1);
