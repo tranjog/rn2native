@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -34,6 +34,19 @@ test("every skeleton path is named for the app: no placeholder is left", () => {
   assert.ok(paths.includes("ios/ShopDaily.xcodeproj/project.pbxproj"));
   assert.ok(paths.includes("ios/Modules/Sources/ShopTestSupport/Render.swift"));
   assert.deepEqual(paths.filter((path) => /__\w+__/.test(path)), []);
+  const android = skeletonPlan("android", values).map(([, destination]) => destination);
+  assert.ok(android.includes("android/data/build.gradle.kts"));
+  assert.ok(android.some((path) => /^android\/app\/src\/main\/kotlin\/.+\/shell\/FeatureRegistry\.kt$/.test(path)));
+  assert.deepEqual(android.filter((path) => /__\w+__/.test(path)), []);
+});
+
+test("every placeholder in the skeleton's files has a value", () => {
+  const values = skeletonValues(app, "Shop", "Login", ":data");
+  const unknown = (["common", "ios", "android"] as const)
+    .flatMap((platform) => skeletonPlan(platform, values))
+    .flatMap(([source]) => [...readFileSync(source, "latin1").matchAll(/__[A-Za-z_]+?__/g)].map(([name]) => `${source}: ${name}`))
+    .filter((entry) => !(entry.split(": ")[1] in values));
+  assert.deepEqual(unknown, []);
 });
 
 test("a new install opens on the signed-out launch screen, else the signed-in one", () => {

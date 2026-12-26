@@ -13,7 +13,9 @@ public enum Drive {
         send: (Action) async -> Void,
         state: () -> State
     ) async throws -> Int {
-        guard let json = environment["RN2NATIVE_DRIVE_ACTIONS"], let out = environment["RN2NATIVE_DRIVE_OUT"] else { return 0 }
+        guard let json = environment["RN2NATIVE_DRIVE_ACTIONS"], let out = environment["RN2NATIVE_DRIVE_OUT"] else {
+            return 0
+        }
         let actions = try JSONDecoder().decode([Action].self, from: Data(json.utf8))
         var states: [String] = []
         for action in actions {

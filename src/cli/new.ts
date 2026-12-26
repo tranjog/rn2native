@@ -9,7 +9,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 
-import { appIdentity, codePrefix, dataSettings, iosProduct, packagePath, androidAppPackage } from "../app.ts";
+import { appIdentity, codePrefix, dataSettings, iosProduct, packagePath, androidAppPackage, secretsSettings } from "../app.ts";
 import { ROOT, TOOL, configFile, tool } from "../home.ts";
 import { type Result, Stop, UsageError, result } from "./result.ts";
 import { type Run, parseArgs, run } from "./util.ts";
@@ -26,7 +26,7 @@ export const launchRoute = (path = configFile("config.json")): string => {
 };
 
 /** The skeleton's placeholders, from the app's identity. Longer keys first: one may contain another. */
-export const skeletonValues = (app = appIdentity(), prefix = codePrefix(app), launch = launchRoute(), dataModule = dataSettings().android_module) => {
+export const skeletonValues = (app = appIdentity(), prefix = codePrefix(app), launch = launchRoute(), dataModule = dataSettings().android_module, secrets = secretsSettings().prefix) => {
   const project = basename(app.ios.project, ".xcodeproj");
   if (dirname(app.ios.project) !== "ios" || !app.ios.project.endsWith(".xcodeproj"))
     throw new Stop("INVALID", { id: "ios-project", message: `app.ios.project "${app.ios.project}" must be ios/<Name>.xcodeproj` });
@@ -43,7 +43,11 @@ export const skeletonValues = (app = appIdentity(), prefix = codePrefix(app), la
     __data_module__: dataModule,
     __bundle_id__: app.ios.bundle_id,
     __launch_route__: launch,
+    // The display name in an Android string resource, and in the Xcode project file.
+    __AppNameXml__: app.name.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("'", "\\'").replaceAll('"', '\\"').replace(/^@/, "\\@").replace(/^\?/, "\\?"),
     __AppName__: app.name.replaceAll("\\", "\\\\").replaceAll('"', '\\"'),
+    __SECRETS__: secrets,
+    __secrets_gradle__: secrets.toLowerCase(),
     __Project__: project,
     __Scheme__: app.ios.scheme,
     __Prefix__: prefix,
@@ -59,7 +63,8 @@ const filesIn = (dir: string): string[] =>
   });
 
 /** The skeleton's files for `platform`: source → project-relative destination. */
-export const skeletonPlan = (platform: Platform, values: Record<string, string>): Array<[string, string]> => {
+/** The skeleton files for a platform, or for `common` (the tool pins every project has), with their destinations. */
+export const skeletonPlan = (platform: Platform | "common", values: Record<string, string>): Array<[string, string]> => {
   const dir = join(SKELETON, platform);
   return filesIn(dir)
     .filter((path) => basename(path) !== ".DS_Store")
@@ -76,7 +81,7 @@ export const newProject = (args: string[]): Result => {
   const values = skeletonValues();
   const written: string[] = [];
   const kept: string[] = [];
-  for (const platform of platforms)
+  for (const platform of ["common" as const, ...platforms])
     for (const [source, destination] of skeletonPlan(platform, values)) {
       const target = join(ROOT, destination);
       if (existsSync(target)) {
@@ -96,6 +101,8 @@ export const newProject = (args: string[]): Result => {
   // What the generators make from shared/: the copy, test IDs, tokens and config the skeleton's code uses.
   const gen = run(tool("gen"), platforms.map((p) => (p === "ios" ? "swift" : "kotlin")), { cwd: ROOT, timeoutMinutes: 10 });
   if (gen.status !== 0) return result("new", "FAIL", [{ id: "gen-failed", message: `rn2native gen failed: ${tail(gen)}` }], data);
+  // Kotlin's import order depends on the app's package names, so ktlint orders the new files' imports.
+  if (platforms.includes("android")) run(tool("lint"), ["kotlin", "--fix"], { cwd: ROOT, timeoutMinutes: 10 });
   return result("new", "PASS", [], {
     ...data,
     next: [

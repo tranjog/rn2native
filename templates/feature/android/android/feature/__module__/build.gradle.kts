@@ -7,7 +7,9 @@ plugins {
 // __feature__ in docs/parity-manifest.yaml. Depends on the core modules only (AND-ARCH-001).
 android {
     namespace = "__namespace__.feature.__package__"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
     defaultConfig { minSdk = 26 }
     buildFeatures { compose = true }
     testOptions { unitTests.isIncludeAndroidResources = true }

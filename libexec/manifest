@@ -2,7 +2,7 @@
 # Checks docs/parity-manifest.yaml and drafts entries for uncovered screens and flows.
 #
 #   rn2native manifest check [--complete]
-#   rn2native manifest draft [<area> ...]
+#   rn2native manifest draft [<area> ...] | --write
 set -euo pipefail
 
 tool="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"

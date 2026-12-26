@@ -132,7 +132,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# shared/assets into Generated/ (rn2native app build syncs before building, so this serves Xcode).\nexport PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\"\nif command -v rn2native >/dev/null; then rn2native gen assets ios \"$SRCROOT/Generated\"; else echo \"warning: rn2native isn't on PATH: shared assets not synced\"; fi\n";
+			shellScript = "# shared/assets into Generated/ (rn2native app build syncs before building, so this serves Xcode).\nexport PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\"\nrn2native=\"${RN2NATIVE:-$(command -v rn2native)}\"\nif [ -n \"$rn2native\" ]; then \"$rn2native\" gen assets ios \"$SRCROOT/Generated\"; else echo \"warning: rn2native isn't on PATH: shared assets not synced\"; fi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
