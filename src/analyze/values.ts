@@ -4,7 +4,7 @@
 // spreads, references to other constants (across files, by name), simple arithmetic, and
 // Platform.select, which keeps one platform's branch.
 
-import { type Node, type SourceFile, dotted, unwrap } from "./ast.ts";
+import { type Node, type SourceFile, dotted, unwrap, walk } from "./ast.ts";
 
 export type Value = string | number | boolean | null | Value[] | { [key: string]: Value };
 
@@ -14,15 +14,32 @@ export type Platform = "ios" | "android";
 /** Every top-level constant in `files`, by name: `const x = …`, `export default …` as `<file>#default`. */
 export const declarations = (files: SourceFile[]): Map<string, { node: Node; file: string }> => {
   const out = new Map<string, { node: Node; file: string }>();
-  for (const file of files)
+  for (const file of files) {
+    // A `let` or `var` assigned again later holds what the program sets at run time, not its first value.
+    const reassigned = new Set<string>();
+    walk(file.ast, (node) => {
+      if (node.type === "AssignmentExpression" && node.left?.type === "Identifier") reassigned.add(node.left.name);
+    });
     for (const statement of file.ast.program?.body ?? []) {
       const declaration = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
+      if (declaration?.type === "FunctionDeclaration" && declaration.id?.name && !out.has(declaration.id.name)) out.set(declaration.id.name, { node: declaration, file: file.path });
       if (declaration?.type === "VariableDeclaration")
         for (const declarator of declaration.declarations ?? [])
-          if (declarator.id?.type === "Identifier" && declarator.init && !out.has(declarator.id.name)) out.set(declarator.id.name, { node: declarator.init, file: file.path });
+          if (declarator.id?.type === "Identifier" && declarator.init && !out.has(declarator.id.name) && !(declaration.kind !== "const" && reassigned.has(declarator.id.name)))
+            out.set(declarator.id.name, { node: declarator.init, file: file.path });
       if (statement.type === "ExportDefaultDeclaration" && statement.declaration?.type !== "FunctionDeclaration")
         out.set(`${file.path}#default`, { node: statement.declaration, file: file.path });
+      // CommonJS: module.exports = { … }.
+      if (statement.type === "ExpressionStatement" && statement.expression?.type === "AssignmentExpression" && dotted(statement.expression.left) === "module.exports")
+        out.set(`${file.path}#default`, { node: statement.expression.right, file: file.path });
     }
+  }
+  // A default-exported object is also known by its file's name (colors.js → colors), when that's free.
+  for (const [key, entry] of [...out]) {
+    if (!key.endsWith("#default") || unwrap(entry.node)?.type !== "ObjectExpression") continue;
+    const base = entry.file.split("/").pop()!.replace(/\.[cm]?[jt]sx?$/, "");
+    if (/^[A-Za-z_$][\w$]*$/.test(base) && base !== "index" && !out.has(base)) out.set(base, entry);
+  }
   return out;
 };
 
@@ -34,17 +51,75 @@ export const exportsOf = (file: SourceFile): string[] => {
       for (const declarator of statement.declaration?.declarations ?? []) if (declarator.id?.type === "Identifier") names.push(declarator.id.name);
       for (const specifier of statement.specifiers ?? []) if (specifier.local?.name) names.push(specifier.local.name);
     }
-    if (statement.type === "ExportDefaultDeclaration")
-      names.push(statement.declaration?.type === "Identifier" ? statement.declaration.name : `${file.path}#default`);
+    const commonjs = statement.type === "ExpressionStatement" && statement.expression?.type === "AssignmentExpression" && dotted(statement.expression.left) === "module.exports";
+    if (statement.type === "ExportDefaultDeclaration" || commonjs) {
+      const value = commonjs ? statement.expression.right : statement.declaration;
+      const base = file.path.split("/").pop()!.replace(/\.[cm]?[jt]sx?$/, "");
+      if (value?.type === "Identifier") names.push(value.name);
+      else if (unwrap(value)?.type === "ObjectExpression" && /^[A-Za-z_$][\w$]*$/.test(base) && base !== "index") names.push(base);
+      else names.push(`${file.path}#default`);
+    }
   }
   return names;
 };
 
-/** An evaluator over `files`' constants. `value(name)` is the constant's value, or undefined when it can't be read. */
-export const evaluator = (files: SourceFile[], platform: Platform = "android") => {
+/** Keys of the production entry of a per-environment table (`{ development: …, production: … }`). */
+const PRODUCTION = /^(prod|production|release|live)$/i;
+
+/**
+ * An evaluator over `files`' constants. `value(name)` is the constant's value, or undefined when it
+ * can't be read. `bindings` give names a value (a config function's parameter). A per-environment
+ * table read with a key known only at run time gives its production entry: the native app ships as
+ * the production app's update.
+ */
+export const evaluator = (
+  files: SourceFile[],
+  platform: Platform = "android",
+  { bindings = {}, guessProperties = false }: { bindings?: Record<string, Value>; guessProperties?: boolean } = {},
+) => {
   const scope = declarations(files);
+  // Every object literal property, by name: what `Env.NAME` holds when Env itself can't be read.
+  const properties = new Map<string, Node[]>();
+  for (const file of files)
+    walk(file.ast, (node) => {
+      if (node.type !== "ObjectProperty" || node.computed) return;
+      const key = node.key?.name ?? node.key?.value;
+      if (typeof key === "string") properties.set(key, [...(properties.get(key) ?? []), node.value]);
+    });
   const cache = new Map<string, Value | undefined>();
   const resolving = new Set<string>();
+  // A config's own helper functions (getEnvConfig(env), buildConfig({...})), called with their
+  // arguments bound: their constants in order, then what they return last.
+  const frames: Array<Record<string, Value | undefined>> = [];
+  const call = (name: string, args: Node[]): Value | undefined => {
+    const found = scope.get(name);
+    const fn = unwrap(found?.node);
+    if (!fn || !["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"].includes(fn.type) || frames.length > 6) return undefined;
+    // A helper that loops (a deep merge) builds its result step by step: not followed.
+    let loops = false;
+    walk(fn.body, (node) => {
+      if (/^(For|ForIn|ForOf|While|DoWhile)Statement$/.test(node.type) || (node.type === "CallExpression" && /^(forEach|reduce|map)$/.test(node.callee?.property?.name ?? ""))) loops = true;
+    });
+    if (loops) return undefined;
+    const frame: Record<string, Value | undefined> = {};
+    (fn.params ?? []).forEach((param: Node, i: number) => {
+      if (param.type === "Identifier") frame[param.name] = evaluate(args[i]);
+    });
+    frames.push(frame);
+    try {
+      if (fn.body?.type !== "BlockStatement") return evaluate(fn.body);
+      let result: Value | undefined;
+      for (const statement of fn.body.body ?? []) {
+        if (statement.type === "VariableDeclaration")
+          for (const d of statement.declarations ?? []) if (d.id?.type === "Identifier") frame[d.id.name] = evaluate(d.init);
+        if (statement.type === "ReturnStatement") result = evaluate(statement.argument);
+      }
+      return result;
+    } finally {
+      frames.pop();
+    }
+  };
+  const guessing = new Set<string>();
 
   const named = (name: string): Value | undefined => {
     if (cache.has(name)) return cache.get(name);
@@ -122,23 +197,78 @@ export const evaluator = (files: SourceFile[], platform: Platform = "android") =
         return items;
       }
       case "Identifier":
+        for (let i = frames.length - 1; i >= 0; i--) if (node.name in frames[i]) return frames[i][node.name];
+        if (node.name in bindings) return bindings[node.name];
         return node.name === "undefined" ? undefined : named(node.name);
+      case "LogicalExpression": {
+        // Reading the build's environment (`process.env.APP_ENV ?? "development"`): its default is the
+        // developer's, so for the shipped app's identity the value is unknown.
+        // In a config, a part that can't be read (an environment variable, a helper's result) may hold
+        // any value. A literal after it is a developer's default, so the whole is unknown; an expression
+        // after it (`nameOverride || envConfig.name`) is what the app has when nothing overrides it.
+        if (guessProperties) {
+          const left = /^process\.env\b/.test(dotted(unwrap(node.left)) ?? "") ? undefined : evaluate(node.left);
+          const right = unwrap(node.right);
+          const literal = ["StringLiteral", "NumericLiteral", "BooleanLiteral", "NullLiteral"].includes(right?.type) || (right?.type === "TemplateLiteral" && !right.expressions?.length);
+          if (left === undefined) return literal ? undefined : evaluate(node.right);
+          if (node.operator === "??") return left ?? evaluate(node.right);
+          if (node.operator === "||") return left || evaluate(node.right);
+          if (node.operator === "&&") return left ? evaluate(node.right) : left;
+          return undefined;
+        }
+        const left = evaluate(node.left);
+        if (node.operator === "??") return left ?? evaluate(node.right);
+        if (node.operator === "||") return left || evaluate(node.right);
+        return undefined;
+      }
       case "MemberExpression":
       case "OptionalMemberExpression": {
         const object = evaluate(node.object);
         const key = node.computed ? evaluate(node.property) : node.property?.name;
-        return member(object, key as string);
+        if (key === undefined && node.computed && object && typeof object === "object" && !Array.isArray(object)) {
+          const production = Object.keys(object).find((k) => PRODUCTION.test(k));
+          return production ? (object as Record<string, Value>)[production] : undefined;
+        }
+        const found = member(object, key as string);
+        if (!guessProperties || found !== undefined || object !== undefined || node.computed || typeof key !== "string") return found;
+        // An object that can't be read (a validated env, a function's result): the property where
+        // an object literal defines it, when that gives one value.
+        if (guessing.has(key)) return undefined;
+        guessing.add(key);
+        const values = [...new Set((properties.get(key) ?? []).map((value) => JSON.stringify(evaluate(value) ?? null)))].filter((v) => v !== "null");
+        guessing.delete(key);
+        return values.length === 1 ? JSON.parse(values[0]) : undefined;
       }
-      case "ConditionalExpression":
-        return undefined;
+      case "ConditionalExpression": {
+        const test = evaluate(node.test);
+        if (test !== undefined) return evaluate(test ? node.consequent : node.alternate);
+        if (!guessProperties) return undefined;
+        // A test that can't be read (local overrides present?): the branch that can be, when only one can.
+        const [yes, no] = [evaluate(node.consequent), evaluate(node.alternate)];
+        return yes === undefined ? no : no === undefined ? yes : undefined;
+      }
       case "CallExpression": {
         const callee = dotted(node.callee);
+        if (node.callee?.type === "MemberExpression" && node.callee.property?.name === "toString" && !node.arguments?.length) {
+          const inner = evaluate(node.callee.object);
+          return typeof inner === "string" || typeof inner === "number" ? String(inner) : undefined;
+        }
+        const method = node.callee?.type === "MemberExpression" ? node.callee.property?.name : undefined;
+        if (method && ["trim", "toLowerCase", "toUpperCase"].includes(method) && !node.arguments?.length) {
+          const inner = evaluate(node.callee.object);
+          return typeof inner === "string" ? (method === "trim" ? inner.trim() : method === "toLowerCase" ? inner.toLowerCase() : inner.toUpperCase()) : undefined;
+        }
+        if (callee === "String" || callee === "Number") {
+          const inner = evaluate(node.arguments?.[0]);
+          return inner === undefined || inner === null || typeof inner === "object" ? undefined : callee === "String" ? String(inner) : Number(inner);
+        }
         if (callee === "Platform.select") {
           const branches = evaluate(node.arguments[0]);
           return member(branches, platform) ?? member(branches, "native") ?? member(branches, "default");
         }
         // StyleSheet.create({...}), createTheme({...}), makeStyles: the object is the value.
         if (callee && /^(StyleSheet\.create|create[A-Z]?\w*Theme|createTokens|extendTheme|createBox|makeTheme)$/.test(callee)) return evaluate(node.arguments[0]);
+        if (guessProperties && node.callee?.type === "Identifier") return call(node.callee.name, node.arguments ?? []);
         return undefined;
       }
       default:

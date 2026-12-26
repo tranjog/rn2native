@@ -3,6 +3,9 @@
 // these ids.
 
 import { type Fact, type Question, RnTree } from "./tree.ts";
+import { dirname, join } from "node:path";
+import { dotted, load, type Node, type SourceFile, walk } from "./ast.ts";
+import { type Value, declarations, evaluator } from "./values.ts";
 
 export type IdentityFacts = {
   name?: Fact<string>;
@@ -35,13 +38,37 @@ export const resolveSetting = (value: string, settings: Record<string, string>):
     return modifier === "rfc1034identifier" ? raw.replace(/[^A-Za-z0-9.-]/g, "-") : raw;
   });
 
+/**
+ * The configurations the store app is built with: Release, or where a project has several
+ * (ReleaseProduction, ReleaseAdHoc, ReleaseDevelopment) the production one, else all of them.
+ */
+export const releaseConfigurations = (pbxproj: string): BuildConfiguration[] => {
+  const all = buildConfigurations(pbxproj);
+  const exact = all.filter((config) => config.name === "Release");
+  if (exact.length) return exact;
+  const release = all.filter((config) => /^release/i.test(config.name));
+  const production = release.filter((config) => /^release[ _-]?(prod|production|store|appstore|live)$/i.test(config.name));
+  return production.length ? production : release;
+};
+
+const EXTENSION = /Tests?|Extension|Widget|Notification|Intents|Clip|LiveActivity|ShareView/i;
+
+/** The app target's Release configurations: test, extension and widget targets left out. */
+const appConfigurations = (pbxproj: string): BuildConfiguration[] =>
+  releaseConfigurations(pbxproj)
+    .filter((config) => config.settings.PRODUCT_BUNDLE_IDENTIFIER)
+    .filter((config) => !EXTENSION.test(`${config.settings.INFOPLIST_FILE ?? ""} ${config.settings.PRODUCT_NAME ?? ""} ${config.settings.PRODUCT_BUNDLE_IDENTIFIER}`));
+
 /** The app target's Release bundle ids: test, extension and widget targets left out. */
 export const appBundleIds = (pbxproj: string): string[] => {
-  const ids = buildConfigurations(pbxproj)
-    .filter((config) => config.name === "Release" && config.settings.PRODUCT_BUNDLE_IDENTIFIER)
-    .filter((config) => !/Tests?|Extension|Widget|Notification|Intents|Clip/i.test(`${config.settings.INFOPLIST_FILE ?? ""} ${config.settings.PRODUCT_NAME ?? ""}`))
-    .map((config) => resolveSetting(config.settings.PRODUCT_BUNDLE_IDENTIFIER, config.settings));
-  return [...new Set(ids)];
+  const ids = appConfigurations(pbxproj)
+    .map((config) => resolveSetting(config.settings.PRODUCT_BUNDLE_IDENTIFIER, config.settings))
+    .filter((id) => id && id !== '""');
+  const unique = [...new Set(ids)];
+  // App extensions (a share extension, a widget) carry the app's id as a prefix: the app is the one id every other extends.
+  const shortest = [...unique].sort((a, b) => a.length - b.length)[0];
+  if (unique.length > 1 && !shortest.includes("$") && unique.every((id) => id === shortest || id.startsWith(`${shortest}.`))) return [shortest];
+  return unique;
 };
 
 /** `key "value"`, `key = "value"` or `key("value")` in a Gradle file, Groovy or Kotlin. */
@@ -56,16 +83,65 @@ export const gradleBuildTypes = (gradle: string): string[] => {
 };
 
 /** Expo's app config: app.json's `expo` (or its top level). app.config.js/ts are read as text for literal values only. */
+/** The app's Expo config: app.json (with or without its `expo` key), then app.config.* over it, read statically. */
 const expoConfig = (tree: RnTree): { config: Record<string, any>; from: string } | null => {
-  const json = tree.json("app.json");
-  if (json?.expo) return { config: json.expo, from: "app.json" };
-  for (const file of ["app.config.ts", "app.config.js"]) {
-    const text = tree.read(file);
-    if (text === null) continue;
-    const literal = (key: string) => text.match(new RegExp(`\\b${key}\\s*:\\s*["']([^"']+)["']`))?.[1];
-    return { config: { name: literal("name"), ios: { bundleIdentifier: literal("bundleIdentifier") }, android: { package: literal("package") }, version: literal("version") }, from: file };
+  const json = tree.json<Record<string, any>>("app.json");
+  const fromJson = json?.expo ?? (json && (json.slug || json.ios || json.android) ? json : null);
+  for (const file of ["app.config.ts", "app.config.js", "app.config.mjs", "app.config.cjs"]) {
+    const source = load(tree, file);
+    if (!source) continue;
+    const dynamic = dynamicConfig(tree, source, fromJson ?? {});
+    if (dynamic) return { config: { ...(fromJson ?? {}), ...dynamic, ios: { ...fromJson?.ios, ...dynamic.ios }, android: { ...fromJson?.android, ...dynamic.android } }, from: fromJson ? `app.json, ${file}` : file };
   }
-  return null;
+  return fromJson ? { config: fromJson, from: "app.json" } : null;
+};
+
+/** What app.config.* exports: an object, or a function of `{ config }` returning one. */
+const dynamicConfig = (tree: RnTree, source: SourceFile, base: Record<string, any>): Record<string, any> | null => {
+  let exported: Node | undefined;
+  for (const statement of source.ast.program?.body ?? []) {
+    if (statement.type === "ExportDefaultDeclaration") exported = statement.declaration;
+    if (statement.type === "ExpressionStatement" && statement.expression?.type === "AssignmentExpression" && dotted(statement.expression.left) === "module.exports") exported = statement.expression.right;
+  }
+  if (exported?.type === "Identifier") exported = declarations([source]).get(exported.name)?.node;
+  let body: Node | undefined = exported;
+  let bindings: Record<string, Value> = {};
+  if (exported && ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"].includes(exported.type)) {
+    const param = exported.params?.[0];
+    // ({ config }) => …, or (context) => … reading context.config.
+    if (param?.type === "ObjectPattern") for (const prop of param.properties ?? []) if (prop.key?.name === "config") bindings[prop.value?.name ?? "config"] = base as Value;
+    if (param?.type === "Identifier") bindings[param.name] = { config: base } as Value;
+    body = exported.body?.type === "BlockStatement" ? exported.body.body.find((s: Node) => s.type === "ReturnStatement")?.argument : exported.body;
+  }
+  if (!body) return null;
+  // The config file, the function's own constants, and the local modules it imports (an env module).
+  const own = exported?.body?.type === "BlockStatement" ? [{ ...source, ast: { program: { body: exported.body.body } } }] : [];
+  const files = [...own, source, ...localImports(tree, source)];
+  const value = evaluator(files, "android", { bindings, guessProperties: true }).evaluate(body) as Record<string, any> | undefined;
+  // Expo accepts the config with or without an `expo` key.
+  const config = value && typeof value === "object" && !Array.isArray(value) ? (value.expo && typeof value.expo === "object" ? value.expo : value) : null;
+  return config;
+};
+
+/** The local files a config imports or requires (`require('./appVariantConfig.cjs')`), and theirs, a few deep. */
+const localImports = (tree: RnTree, source: SourceFile, seen = new Set<string>([source.path])): SourceFile[] => {
+  const specifiers: string[] = [];
+  walk(source.ast, (node) => {
+    const value = node.type === "ImportDeclaration" ? node.source?.value : node.type === "CallExpression" && node.callee?.name === "require" && node.arguments?.[0]?.type === "StringLiteral" ? node.arguments[0].value : null;
+    if (typeof value === "string" && value.startsWith(".")) specifiers.push(value);
+  });
+  return specifiers.flatMap((specifier) => {
+      const base = join(dirname(source.path), specifier);
+      for (const candidate of [base, ...[".ts", ".js", ".mjs", ".cjs", "/index.ts", "/index.js"].map((ext) => `${base}${ext}`)]) {
+        if (seen.has(candidate)) return [];
+        const file = /\.[cm]?[jt]s$/.test(candidate) ? load(tree, candidate) : null;
+        if (file) {
+          seen.add(candidate);
+          return [file, ...(seen.size < 12 ? localImports(tree, file, seen) : [])];
+        }
+      }
+      return [];
+    });
 };
 
 export const detectIdentity = (tree: RnTree): { facts: IdentityFacts; questions: Question[] } => {
@@ -88,7 +164,16 @@ export const detectIdentity = (tree: RnTree): { facts: IdentityFacts; questions:
   if (typeof expoBundle === "string") facts.bundle_id = { value: expoBundle, from: [expo!.from] };
   else if (ids.length === 1 && !ids[0].includes("$")) facts.bundle_id = { value: ids[0], from: [pbx!] };
   else if (ids.length) questions.push({ id: "bundle-id", key: "app.ios.bundle_id", message: `the app's Release bundle id isn't one plain value (${ids.join(", ")}): which one does the App Store app have?` });
-  const version = buildConfigurations(pbx ? (tree.read(pbx) ?? "") : "").find((config) => config.name === "Release" && config.settings.MARKETING_VERSION)?.settings.MARKETING_VERSION;
+  const version = releaseConfigurations(pbx ? (tree.read(pbx) ?? "") : "").find((config) => config.settings.MARKETING_VERSION)?.settings.MARKETING_VERSION;
+  // A bare app's name: the app target's CFBundleDisplayName (or bundle name), resolved from its build settings.
+  if (!facts.name && pbx && ids.length === 1) {
+    const config = appConfigurations(tree.read(pbx) ?? "").find((c) => resolveSetting(c.settings.PRODUCT_BUNDLE_IDENTIFIER, c.settings) === ids[0]);
+    const plistPath = config?.settings.INFOPLIST_FILE ? `ios/${resolveSetting(config.settings.INFOPLIST_FILE, { ...config.settings, SRCROOT: "" }).replace(/^\/+/, "")}` : null;
+    const plist = plistPath ? (tree.read(plistPath) ?? "") : "";
+    const raw = plist.match(/<key>CFBundleDisplayName<\/key>\s*<string>([^<]*)<\/string>/)?.[1] ?? plist.match(/<key>CFBundleName<\/key>\s*<string>([^<]*)<\/string>/)?.[1] ?? config?.settings.PRODUCT_NAME;
+    const resolved = config && raw ? resolveSetting(raw, config.settings) : undefined;
+    if (resolved && !resolved.includes("$")) facts.name = { value: resolved, from: [plistPath ?? pbx] };
+  }
 
   // Android: app/build.gradle(.kts).
   const gradleFile = ["android/app/build.gradle.kts", "android/app/build.gradle"].find((file) => tree.exists(file));

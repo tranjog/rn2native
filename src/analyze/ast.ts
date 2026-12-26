@@ -53,8 +53,23 @@ export const unwrap = (node: Node | undefined): Node | undefined => {
  */
 export const constants = (files: SourceFile[]): Map<string, string> => {
   const out = new Map<string, string>();
+  // Each file's top-level string constants, for shorthand properties: export default { SERVER } with const SERVER = "server".
+  const strings = new Map<string, Map<string, string>>();
+  for (const file of files) {
+    const own = new Map<string, string>();
+    for (const statement of file.ast.program?.body ?? []) {
+      const declaration = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
+      for (const d of declaration?.type === "VariableDeclaration" ? declaration.declarations : []) {
+        const init = unwrap(d.init);
+        if (d.id?.type === "Identifier" && init?.type === "StringLiteral") own.set(d.id.name, init.value);
+      }
+    }
+    strings.set(file.path, own);
+  }
+  let current: SourceFile | null = null;
   const object = (prefix: string, node: Node | undefined, depth = 0) => {
     const value = unwrap(node);
+    if (value?.type === "Identifier" && current && strings.get(current.path)?.has(value.name)) out.set(prefix, strings.get(current.path)!.get(value.name)!);
     if (value?.type === "StringLiteral") out.set(prefix, value.value);
     else if (value?.type === "TemplateLiteral" && value.expressions.length === 0) out.set(prefix, value.quasis[0]?.value.cooked ?? "");
     else if (value?.type === "ObjectExpression" && depth < 4)
@@ -63,7 +78,22 @@ export const constants = (files: SourceFile[]): Map<string, string> => {
         if (prop.type === "ObjectProperty" && key !== undefined && !prop.computed) object(`${prefix}.${key}`, prop.value, depth + 1);
       }
   };
+  // A default-exported object, under the names files import it as (import Screens from "./screens").
+  const defaultNames = new Map<string, string[]>();
   for (const file of files)
+    for (const statement of file.ast.program?.body ?? [])
+      if (statement.type === "ImportDeclaration")
+        for (const specifier of statement.specifiers ?? [])
+          if (specifier.type === "ImportDefaultSpecifier") {
+            const base = String(statement.source?.value ?? "").split("/").pop() ?? "";
+            defaultNames.set(base, [...(defaultNames.get(base) ?? []), specifier.local.name]);
+          }
+  for (const file of files) {
+    current = file;
+    const base = file.path.split("/").pop()!.replace(/\.[jt]sx?$/, "");
+    for (const statement of file.ast.program?.body ?? [])
+      if (statement.type === "ExportDefaultDeclaration" && unwrap(statement.declaration)?.type === "ObjectExpression")
+        for (const name of new Set(defaultNames.get(base) ?? [])) object(name, statement.declaration);
     walk(file.ast, (node) => {
       if (node.type === "VariableDeclarator" && node.id?.type === "Identifier") object(node.id.name, node.init);
       if (node.type === "TSEnumDeclaration")
@@ -72,6 +102,7 @@ export const constants = (files: SourceFile[]): Map<string, string> => {
           if (key && member.initializer?.type === "StringLiteral") out.set(`${node.id.name}.${key}`, member.initializer.value);
         }
     });
+  }
   return out;
 };
 
@@ -121,6 +152,6 @@ export const load = (tree: RnTree, path: string): SourceFile | null => {
 /** The app's JS and TS sources, parsed: its source folders and its root entry files; tests and type declarations left out. */
 export const appSources = (tree: RnTree, sourceDirs: string[]): SourceFile[] => {
   const paths = sourceDirs.flatMap((dir) => tree.files(dir, (path) => SOURCE.test(path) && !/\.(test|spec)\.|__tests__|__mocks__|\.d\.ts$/.test(path)));
-  for (const entry of ["App.tsx", "App.ts", "App.jsx", "App.js", "index.js", "index.ts"]) if (tree.read(entry) !== null) paths.push(entry);
+  for (const entry of ["App.tsx", "App.ts", "App.jsx", "App.js", "index.js", "index.ts", "index.tsx", "index.jsx"]) if (tree.read(entry) !== null) paths.push(entry);
   return [...new Set(paths)].map((path) => load(tree, path)).filter((file): file is SourceFile => file !== null);
 };

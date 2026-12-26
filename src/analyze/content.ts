@@ -58,27 +58,31 @@ const familyOf = (value: Value): string | null =>
 export const detectTheme = (files: SourceFile[]): Fact<ThemeSettings> | null => {
   const ev = evaluator(files);
   const all = candidates(files, ev);
+  // A theme's folder (theme/, styles/, design/, tokens/) or a theme's name (colors, palette): other
+  // objects of colors (a feature's card styles) aren't the app's theme.
+  const themeDir = (c: Candidate) => dirname(c.file).split("/").some((part) => /^(theme|themes|styles?|design|tokens|alf|colou?rs)$/i.test(part));
+  const colorName = (c: Candidate) => /^(colou?rs?|palette)$/i.test(last(c.name));
   const colors = best(all, (c) => {
     const values = leaves(c.value);
     const colored = values.filter(([, v]) => typeof v === "string" && COLOR.test(v)).length;
-    // Mostly colors, a few at least; a name like colors or palette breaks ties with a theme holding them.
-    if (colored < 4 || colored / values.length < 0.8) return 0;
-    return colored + (/colou?rs?$|palette/i.test(last(c.name)) ? 0.5 : 0);
+    // Mostly colors, a few at least.
+    if (colored < 4 || colored / values.length < 0.8 || !(themeDir(c) || colorName(c))) return 0;
+    return colored + (themeDir(c) ? 1000 : 0) + (colorName(c) ? 500 : 0);
   });
   if (!colors) return null;
   // The theme's parts live together: next to the colors first.
-  const near = (c: Candidate) => (dirname(c.file) === dirname(colors.file) ? 1000 : 0);
+  const near = (c: Candidate) => (dirname(c.file) === dirname(colors.file) ? 1000 : themeDir(c) ? 500 : 0);
   const fonts = best(all, (c) => {
-    if (!/font|typograph|text_?styles?/i.test(last(c.name))) return 0;
+    if (!/^(fonts?|typography|text_?styles?|font_?famil(y|ies)|type_?scale)$/i.test(last(c.name))) return 0;
     const entries = Object.values(c.value);
     const families = entries.map(familyOf).filter((family) => family && !COLOR.test(family) && !/^\d/.test(family)).length;
-    return families && families / entries.length >= 0.5 ? families + near(c) : 0;
+    return families && families / entries.length >= 0.5 && near(c) ? families + near(c) : 0;
   });
   const sizing = best(all, (c) => {
-    if (!/spac|siz|metric|radi|gap|inset|layout/i.test(last(c.name))) return 0;
+    if (!/^(spacing|space|sizes?|sizing|metrics|radii|radius|radiuses|gaps?|insets?|layout)$/i.test(last(c.name))) return 0;
     const values = leaves(c.value);
     const numbers = values.filter(([, v]) => typeof v === "number").length;
-    return numbers && numbers / values.length >= 0.8 ? numbers + near(c) + (/^(sizing|sizes|spacing|metrics)$/i.test(last(c.name)) ? 0.5 : 0) : 0;
+    return numbers && numbers / values.length >= 0.8 && near(c) ? numbers + near(c) + (/^(sizing|sizes|spacing|metrics)$/i.test(last(c.name)) ? 0.5 : 0) : 0;
   });
   const used = [colors, fonts, sizing].filter((c): c is Candidate => c !== null);
   const dirs = [...new Set(used.map((c) => dirname(c.file)))];
@@ -98,11 +102,14 @@ const commonDir = (dirs: string[]): string => {
 
 const ASSET = /\.(png|jpe?g|ttf|otf|mp3|mp4)$/i;
 const KIND_DIR = /^(images?|img|icons?|fonts?|sounds?|audio|videos?|media|lottie|illustrations)$/i;
-const SKIP_TOP = new Set(["ios", "android", "node_modules", "web", "public", "docs", "e2e", "__tests__", "fastlane", "patches", "scripts"]);
+const SKIP_TOP = new Set(["ios", "android", "node_modules", "web", "public", "docs", "e2e", "detox", "__tests__", "fastlane", "patches", "scripts"]);
+
+/** A folder that is a project of its own (a web service, another package): not the app. */
+export const ownProject = (tree: RnTree, dir: string) => ["package.json", "go.mod", "Cargo.toml", "pyproject.toml"].some((file) => tree.read(dir, file) !== null);
 
 /** The folders holding the app's images, fonts and sounds, and the path parts their keys drop. */
 export const detectAssets = (tree: RnTree): Fact<{ dirs: string[]; strip_prefixes: string[] }> | null => {
-  const tops = tree.list().filter((name) => !name.startsWith(".") && !SKIP_TOP.has(name));
+  const tops = tree.list().filter((name) => !name.startsWith(".") && !SKIP_TOP.has(name) && !ownProject(tree, name));
   const files = tops.flatMap((top) => tree.files(top, (path) => ASSET.test(path) && !/(^|\/)(__tests__|__mocks__|\.storybook)\//.test(path)));
   if (!files.length) return null;
   const dirs = [...new Set(files.map((file) => file.split("/")[0]))].sort();
@@ -127,14 +134,24 @@ export const detectAssets = (tree: RnTree): Fact<{ dirs: string[]; strip_prefixe
 
 const I18N = ["i18next", "react-i18next", "react-intl", "i18n-js", "@lingui/core", "@lingui/react", "react-native-localize", "expo-localization", "typesafe-i18n", "rosetta"];
 
-/** Locale files: JSON whose name is a language code, or under a locales/i18n/translations folder. */
+/**
+ * Locale files: JSON or gettext catalogs (Lingui's messages.po) under a locales/i18n/translations
+ * folder or named by a language code, and TypeScript locale modules in such a folder (i18n/en.ts).
+ */
 const localeFiles = (tree: RnTree, dirs: string[]): string[] =>
-  dirs.flatMap((dir) => tree.files(dir, (path) => /\.json$/.test(path) && (/(^|\/)(locales?|i18n|translations?|lang(uages)?)\//i.test(path) || /(^|\/)[a-z]{2}([-_][A-Z]{2})?\.json$/.test(path))));
+  dirs.flatMap((dir) =>
+    tree.files(dir, (path) => {
+      const inLocales = /(^|\/)(locales?|i18n|translations?|lang(uages)?|messages)\//i.test(path);
+      if (/\.(test|spec)\./.test(path)) return false;
+      if (/\.(json|po)$/.test(path)) return inLocales || /(^|\/)[a-z]{2}([-_][A-Z]{2})?\.(json|po)$/.test(path);
+      return inLocales && /(^|\/)[a-z]{2}([-_][A-Za-z]{2,4})?\.[jt]s$/.test(path);
+    }),
+  );
 
 export const detectI18n = (tree: RnTree, dirs: string[], dependencies: Record<string, string>): Fact<{ library: string; files: string[] }> | null => {
   const library = I18N.find((name) => dependencies[name] && !["react-native-localize", "expo-localization"].includes(name)) ?? null;
   if (!library) return null;
-  const files = localeFiles(tree, [...dirs, "locales", "i18n", "translations", "assets"].filter((dir) => tree.list().includes(dir)));
+  const files = localeFiles(tree, [...new Set([...dirs, "locales", "i18n", "translations", "assets"])].filter((dir) => tree.list().includes(dir) && !ownProject(tree, dir)));
   return { value: { library, files }, from: ["package.json", ...files.slice(0, 10)] };
 };
 
