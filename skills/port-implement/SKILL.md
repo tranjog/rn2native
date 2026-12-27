@@ -11,6 +11,7 @@ Input: `<feature> <checkpoint> <ios|android> [device]`
 5. Run `rn2native gate <feature> <checkpoint> <platform>`.
 6. Handle the result, then return to step 4 after any code change:
    - `FAIL` with gate `integrity` or `behavior`: return to step 4.
+   - `FAIL` with `test-timeout`: the feature's tests ran past their time limit. Run each suite on its own (`--filter`) to find the slow or hung one. If your change made a test of yours slow, fix it. If a locked test is the slow one, escalate `protected-change`, naming the test and why it's slow; don't work around it in the code.
    - `FAIL` with gate `journey`: repair from `failures[]`. A `state-diff` in `content`, `progress` or `selection` means the feature hasn't reported what RN's stores hold: report it through `environment.parity` (`ParityReport`) where RN's screen loads it.
    - `FAIL` with gate `review`: fix each `finding` in the code. If the reference, the plan or native's own design already settles a finding, don't write code for it: run `rn2native finding answer <run_id> <finding_id> --note "<one line, at most 300 characters>" --ref <path:line>`, citing the line that settles it, then rerun step 5. The next review reads the answer. A `disputed-finding` (the reviewer restated it after your answer): escalate `review-dispute`. A finding with `needs`: escalate `protected-change`. `data.review.noted` (minor findings, and later reviews' findings outside the changes) doesn't fail the gate; leave them for the owner.
    - `INVALID` with gate `review`: escalate `infra`.

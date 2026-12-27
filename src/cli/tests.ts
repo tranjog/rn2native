@@ -37,7 +37,7 @@ import { accountSecrets, findSecrets } from "./account.ts";
 import { HANDOFF_ENV } from "./handoff.ts";
 import { withRepoLock } from "./repolock.ts";
 import { type Failure, type Result, Stop, UsageError, result } from "./result.ts";
-import { parseArgs, platformArg, recordProgress, run, stamp, writeArtifact } from "./util.ts";
+import { CONFIG_DEFAULTS, config, parseArgs, platformArg, recordProgress, run, stamp, writeArtifact } from "./util.ts";
 import { failureKey, recordRun } from "./gate.ts";
 import { type ReviewState, reviewHash, reviewRound, reviewTests } from "./testreview.ts";
 import { featureRoot, resolveFeature } from "./worktree.ts";
@@ -266,6 +266,24 @@ export const checkFlow = (
 type TestRun = { compile: Failure[]; failures: Failure[]; outcomes: Outcome[]; log: string };
 
 /** Builds and runs the feature's behavior tests (not snapshots), returning each test's outcome. */
+/** Minutes a feature's tests may run (`test_timeout_minutes`): past it one is hung, or far too slow. */
+const testTimeout = () => config().test_timeout_minutes ?? CONFIG_DEFAULTS.test_timeout_minutes;
+
+/**
+ * The failure for tests stopped at the time limit, naming those that started and didn't finish when
+ * the output shows them (Swift Testing buffers its output when it isn't a terminal, so often it doesn't).
+ */
+export const timedOut = (what: string, output: string, log: string): Failure => {
+  const started = [...output.matchAll(/Test (\w+)\(\) started/g)].map(([, name]) => name);
+  const finished = new Set([...output.matchAll(/Test (\w+)\(\) (?:passed|failed)/g)].map(([, name]) => name));
+  const running = [...new Set(started.filter((name) => !finished.has(name)))];
+  return {
+    id: "test-timeout",
+    message: `${what} ran past ${testTimeout()} minutes and were stopped: a test is hung, or far too slow${running.length ? ` (still running: ${running.join(", ")})` : ""}. Run each suite on its own to find it; a locked test's own slowness is an escalation, not a change to the test`,
+    artifact: log,
+  };
+};
+
 export const runBehaviorTests = (scope: Scope, dir: string): TestRun => {
   const paths = featurePaths(scope.feature, scope.platform);
   // Logs are reported relative to the feature's root.
@@ -279,15 +297,21 @@ export const runBehaviorTests = (scope: Scope, dir: string): TestRun => {
     const compile = parseSwiftCompile(`${build.stdout}\n${build.stderr}`).map((f) => ({ ...f, artifact: buildLog }));
     if (compile.length || build.status !== 0)
       return { compile: compile.length ? compile : [{ id: "build-failed", message: "swift build failed", artifact: buildLog }], failures: [], outcomes: [], log: buildLog };
-    const test = run("swift", ["test", "--package-path", "ios/Modules", "--skip-build", "--filter", `${paths.names.__Name__}FeatureTests`], { cwd: scope.root });
+    const test = run("swift", ["test", "--package-path", "ios/Modules", "--skip-build", "--filter", `${paths.names.__Name__}FeatureTests`], { cwd: scope.root, timeoutMinutes: testTimeout() });
     const output = `${test.stdout}\n${test.stderr}`;
     const log = save("ios-test.log", output);
+    if (test.timedOut) return { compile: [timedOut(`${paths.names.__Name__}FeatureTests`, output, log)], failures: [], outcomes: [], log };
     return { compile: [], failures: [...parseSwiftTesting(output, join(scope.root, "ios/Modules/Tests")), ...parseXCTest(output)], outcomes: [...swiftTestingOutcomes(output), ...xctestOutcomes(output)], log };
   }
   const results = join(scope.root, `android/feature/${paths.names.__module__}/build/test-results/testDebugUnitTest`);
   rmSync(results, { recursive: true, force: true });
-  const outcome = run("./gradlew", ["--console=plain", "-q", `:feature:${paths.names.__module__}:testDebugUnitTest`, "--rerun"], { cwd: join(scope.root, "android") });
+  // Gradle compiles the tests in the same run: the build's time, then the tests'.
+  const outcome = run("./gradlew", ["--console=plain", "-q", `:feature:${paths.names.__module__}:testDebugUnitTest`, "--rerun"], {
+    cwd: join(scope.root, "android"),
+    timeoutMinutes: config().build_timeout_minutes + testTimeout(),
+  });
   const log = save("android.log", `${outcome.stdout}\n${outcome.stderr}`);
+  if (outcome.timedOut) return { compile: [timedOut(`:feature:${paths.names.__module__}:testDebugUnitTest`, `${outcome.stdout}\n${outcome.stderr}`, log)], failures: [], outcomes: [], log };
   const compile = parseKotlinCompile(`${outcome.stdout}\n${outcome.stderr}`).map((f) => ({ ...f, artifact: log }));
   if (compile.length) return { compile, failures: [], outcomes: [], log };
   const xml = existsSync(results)
