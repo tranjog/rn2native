@@ -167,4 +167,5 @@ feature folder (`features/checkout/screens/…` → `checkout`), an Expo Router 
 | `no_progress_cycles` | Repair cycles in a row without fewer failures before the gate reports no progress (default 2) |
 | `pr_wip_limit` | Other open feature PRs at which a new checkpoint stops `BLOCKED pr-wip-limit` (default 2) |
 | `build_timeout_minutes` | Limit for one build (default 30) |
+| `test_timeout_minutes` | Default 10. How long a feature's tests may run in a gate (`swift test`; on Android, added to `build_timeout_minutes`, since Gradle compiles them in the same run). Past it the gate fails with `test-timeout`: a test is hung or far too slow |
 | `min_free_disk_gb` | `doctor` warns below this much free disk (default 20) |

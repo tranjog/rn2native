@@ -8,7 +8,7 @@ import { fileHash } from "./lock.ts";
 import { type Manifest } from "./manifest.ts";
 import { FLOW_HASH, capturedCurrent, checkpointAccess } from "./reference.ts";
 import { type Result, Stop } from "./result.ts";
-import { judgeRnCapture, otherLanes, ownsShared, testWritePaths } from "./tests.ts";
+import { judgeRnCapture, otherLanes, ownsShared, testWritePaths, timedOut } from "./tests.ts";
 
 const capture = (status: Result["status"], failures: Result["failures"] = []): Result =>
   ({ schema: "rn2native-result/1", command: "reference capture", status, failures, failures_total: failures.length, artifacts: "/ev/x-failed-1", data: { reference: "/ev/x" } }) as Result;
@@ -81,4 +81,12 @@ test("a checkpoint's capture seeds the access level of the manifest state under 
   assert.throws(() => checkpointAccess(plan, manifest, "a.b", "both"), /different access \(free, addOnOnly\): pass --access/);
   // A map of access fields seeds as the JSON --access takes, its keys sorted.
   assert.equal(checkpointAccess(plan, manifest, "a.b", "owned"), '{"accessLevel":"addOnOnly","bonusPackAccess":true,"extraPackAccess":true}');
+});
+
+test("tests stopped at the time limit fail as test-timeout, naming those still running when the output shows them", () => {
+  const output = "◇ Test headingIsBold() started.\n✔ Test headingIsBold() passed after 1 seconds.\n◇ Test panelIsGreen() started.\n";
+  const failure = timedOut("WelcomeFeatureTests", output, "evidence/x/ios-test.log");
+  assert.equal(failure.id, "test-timeout");
+  assert.match(failure.message, /^WelcomeFeatureTests ran past 10 minutes and were stopped: .*\(still running: panelIsGreen\)/);
+  assert.doesNotMatch(timedOut("T", "", "log").message, /still running/);
 });
