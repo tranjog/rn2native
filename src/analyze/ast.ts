@@ -110,6 +110,7 @@ export const constants = (files: SourceFile[]): Map<string, string> => {
 export const dotted = (node: Node | undefined): string | null => {
   if (!node) return null;
   if (node.type === "Identifier") return node.name;
+  if (node.type === "ThisExpression") return "this";
   if ((node.type === "MemberExpression" || node.type === "OptionalMemberExpression") && !node.computed) {
     const object = dotted(node.object);
     return object && node.property?.type === "Identifier" ? `${object}.${node.property.name}` : null;
