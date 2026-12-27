@@ -415,6 +415,13 @@ export const gateHistory = (root: string, runId: string): GateRecord[] => {
 };
 
 /** Lower is better: a later gate first, then fewer failures (for no_progress). */
+/**
+ * What one gate failure is about, for telling progress from a stall: the gate, the failure's id, and
+ * what it names (the test, the rule, the file). A different test failing is a new failure.
+ */
+export const failureKey = (gate: string, failure: Failure & { test?: string; rule?: string; file?: string }) =>
+  [gate, failure.id, failure.test ?? failure.rule ?? "", failure.test ? "" : (failure.file ?? "")].join(":");
+
 export const progressScore = (gate: Gate, failuresTotal: number) => (GATES.length - GATES.indexOf(gate)) * 1000 + Math.min(failuresTotal, 999);
 
 // Built on use, not at load: tests.ts and gate.ts import each other through journey.ts.
@@ -480,7 +487,7 @@ export const gate = (args: string[]): Result => {
     if (outcome.status !== "PASS") break;
   }
   const passed = outcome.status === "PASS";
-  const noProgress = outcome.status === "FAIL" ? recordProgress(`gate-${feature}-${checkpoint}-${platform}`, progressScore(last, outcome.failures.length), false, outcome.failures.map((f) => `${last}:${f.id}`)) : false;
+  const noProgress = outcome.status === "FAIL" ? recordProgress(`gate-${feature}-${checkpoint}-${platform}`, progressScore(last, outcome.failures.length), false, outcome.failures.map((f) => failureKey(last, f))) : false;
   if (passed && through === "review") recordProgress(`gate-${feature}-${checkpoint}-${platform}`, 0, true);
   const record: GateRecord = {
     cycle,
