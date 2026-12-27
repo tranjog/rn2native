@@ -50,6 +50,8 @@ const assignedTo = (ancestors: Node[]): string | null => {
   for (let i = ancestors.length - 1; i >= 0; i--) {
     const node = ancestors[i];
     if (node.type === "VariableDeclarator") return node.id?.name ?? null;
+    // `this.api = create(…)` in a class, or `api = create(…)`.
+    if (node.type === "AssignmentExpression") return dotted(node.left) ?? null;
     if (["FunctionDeclaration", "ArrowFunctionExpression", "FunctionExpression", "Program"].includes(node.type)) return null;
   }
   return null;
@@ -74,7 +76,11 @@ export const pathOf = (node: Node | undefined, known: Map<string, string>): stri
     text = parts.join("").replace(/^\u0000/, "");
   } else text = stringOf(node, known);
   if (!text) return null;
-  const path = text.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
+  const absolute = text.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
+  // A path relative to the client's base URL (`api.json`, `users/:param`), as axios resolves it; a
+  // bare word (`items`) is more often a key than a path.
+  const relative = !absolute.startsWith("/") && /^[\w.-]+(\/[\w.:-]*)*$/.test(absolute) && /\/|\.\w+$/.test(absolute);
+  const path = relative ? `/${absolute}` : absolute;
   if (!path.startsWith("/") || path.length < 2) return null;
   // Name the params after the segment before them: /users/:param → /users/:id.
   return path.replace(/\/:param/g, "/:id").replace(/\/+$/, "");
@@ -160,6 +166,8 @@ export const detectStack = (files: SourceFile[], known: Map<string, string>, gra
     const imported = imports(file);
     const from = (name: string | null | undefined) => (name ? imported.get(name.split(".")[0])?.[0] : undefined);
     const axiosNames = new Set<string>([...imported].filter(([, [pkg]]) => pkg === "axios").map(([local]) => local));
+    // apisauce wraps axios: its `create` makes an instance whose `.axiosInstance` is axios's.
+    const apisauceNames = new Set<string>([...imported].filter(([, [pkg]]) => pkg === "apisauce").map(([local]) => local));
     const kvNames = new Set<string>([...[...imported].filter(([, [pkg]]) => /async-storage|react-native-mmkv/.test(pkg)).map(([local]) => local), ...kvInstances]);
 
     walk(file.ast, (node, ancestors) => {
@@ -204,7 +212,7 @@ export const detectStack = (files: SourceFile[], known: Map<string, string>, gra
       if (callee === "atom" && from(callee) === "recoil") facts.stores.push({ kind: "recoil", name: assignedTo(ancestors) ?? "atom", ...at(file, node) });
 
       // Clients.
-      if (method === "create" && axiosNames.has(object)) {
+      if ((method === "create" && (axiosNames.has(object) || apisauceNames.has(object))) || (callee === "create" && apisauceNames.has("create"))) {
         const base = objectProp(args[0], "baseURL");
         facts.clients.push({ kind: "axios", ...at(file, node), base_url: base ? (stringOf(base, known) ?? textOf(file, base)) : null });
         const variable = assignedTo(ancestors);

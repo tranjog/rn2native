@@ -9,6 +9,8 @@ import { mergeConfig, proposedConfig } from "./config.ts";
 import { appBundleIds, gradleBuildTypes, resolveSetting } from "./identity.ts";
 import { analyze, dataApi } from "./index.ts";
 import { inventory, looksNative } from "./libraries.ts";
+import { constants, parseSource } from "./ast.ts";
+import { detectStack } from "./stack.ts";
 import { init } from "../cli/init.ts";
 
 const APPS = join(import.meta.dirname, "../../test/rn-apps");
@@ -211,6 +213,8 @@ test("REST paths and endpoint names", async () => {
   assert.equal(pathOf(expr("`${API}/users/${id}/posts?limit=2`"), new Map()), "/users/:id/posts");
   assert.equal(pathOf(expr('"https://api.example.com/v2/items/"'), new Map()), "/v2/items");
   assert.equal(pathOf(expr('"items"'), new Map()), null);
+  assert.equal(pathOf(expr('"api.json?feed=1"'), new Map()), "/api.json", "relative to the base URL");
+  assert.equal(pathOf(expr("`users/${id}`"), new Map()), "/users/:id");
   assert.deepEqual(
     [["GET", "/v1/products"], ["GET", "/v1/products/:id"], ["POST", "/auth/login"], ["GET", "/users/:id/posts"], ["DELETE", "/categories/:id"], ["POST", "/token/refresh"]].map(([m, p]) => endpointName(m, p)),
     ["GetProducts", "GetProduct", "AuthLogin", "GetUserPosts", "DeleteCategory", "TokenRefresh"],
@@ -411,4 +415,24 @@ test("a session status compared with a string names the session", async () => {
   assert.equal(read("status !== 'signOut'"), "signed-in");
   assert.equal(read("authState === 'authenticated'"), "signed-in");
   assert.equal(read("theme === 'dark'"), null);
+});
+
+test("an apisauce client kept on a class (`this.api = create(…)`) is an axios client, and its calls are endpoints", () => {
+  const code = `import { create } from "apisauce"
+const API_URL = "https://api.example.dev"
+export class Api {
+  constructor() {
+    this.apisauce = create({ baseURL: API_URL, timeout: 10000 })
+  }
+  async getEpisodes() {
+    return this.apisauce.get("/v1/episodes")
+  }
+  async getFeed() {
+    return this.apisauce.get(\`api.json?rss_url=\${encodeURIComponent(FEED)}\`)
+  }
+}`;
+  const file = { path: "app/services/api/index.ts", code, ast: parseSource(code, "app/services/api/index.ts")! };
+  const facts = detectStack([file], constants([file]));
+  assert.deepEqual(strip(facts.clients), [{ kind: "axios", base_url: "https://api.example.dev" }]);
+  assert.deepEqual(facts.endpoints.map((e) => `${e.method} ${e.path}`), ["GET /v1/episodes", "GET /api.json"], "a path relative to the base URL counts");
 });

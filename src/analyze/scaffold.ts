@@ -411,8 +411,10 @@ export const rnProbe = (analysis: Analysis, endpoints: Array<{ name: string; met
     );
   if (clients.has("axios"))
     add(
-      "/** axios: attachAxios(api) for each instance the app makes. */",
-      "export const attachAxios = (instance: { interceptors: { request: { use: (f: (c: any) => any) => unknown }; response: { use: (ok: (r: any) => any, err: (e: any) => any) => unknown } } }) => {",
+      "/** axios: attachAxios(api) for each instance the app makes (an apisauce instance too: its axiosInstance is attached). */",
+      "type AxiosLike = { interceptors: { request: { use: (f: (c: any) => any) => unknown }; response: { use: (ok: (r: any) => any, err: (e: any) => any) => unknown } } };",
+      "export const attachAxios = (client: AxiosLike | { axiosInstance: AxiosLike }) => {",
+      "  const instance = \"axiosInstance\" in client ? client.axiosInstance : client;",
       "  instance.interceptors.request.use((config) => {",
       "    const name = endpointName(config.method ?? \"get\", `${config.baseURL ?? \"\"}${config.url ?? \"\"}`);",
       "    const m = mocks();",
