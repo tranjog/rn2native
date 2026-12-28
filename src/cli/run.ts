@@ -51,6 +51,8 @@ import { type Failure, type Result, type Status, Stop, UsageError, result } from
 import { type Facts, type Next, type StepName, nextAction, readState } from "./status.ts";
 import { ROOT, parseArgs, platformArg, run as runProcess } from "./util.ts";
 import { featureRoot, worktreePath } from "./worktree.ts";
+import { holdMessage, pendingShared } from "./shared-hold.ts";
+import { planPath } from "./lock.ts";
 import { deferredLock, testsLock } from "./tests.ts";
 import type { Platform } from "./paths.ts";
 import { tool } from "../home.ts";
@@ -481,6 +483,13 @@ export const runCommand = (args: string[]): Result => {
       blockedMessage(feature, entry.blocked).map((message) => ({ id: "entry-unported", message })),
       { feature, reason: "entry path crosses unported screens", entry },
     );
+  // A feature not yet planned waits for another feature's unmerged shared code (shared-hold.ts).
+  // A lane or an --ahead plan belongs to a run that already passed this.
+  if (!flags.has("lane") && !flags.has("ahead") && !existsSync(join(featureRoot(feature), planPath(feature)))) {
+    const pending = pendingShared(ROOT, feature);
+    if (pending.length)
+      return result("run", "BLOCKED", holdMessage(feature, pending).map((message) => ({ id: "shared-pending", message })), { feature, reason: "another feature's shared code isn't on main", pending });
+  }
   // Main may hold what the run's gates read from the feature's checkout (#158's .rn2native/visual.json):
   // merge it in first, while no step runs. A failed sync is reported and the run goes on as before.
   // A lane leaves that to the parallel run that started it, which synced before the lanes split.
