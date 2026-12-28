@@ -30,6 +30,12 @@ does (REST, GraphQL, a vendor SDK) and returns the storage the RN app's own sign
 rn2native merges it over the device's RN storage. On its next launch the native app imports that
 session as it imports an RN user's on upgrade, and an RN build reads it as its own.
 
+An app that signs in on the device, with no server (a demo or offline app whose login stores a token
+it makes up), gets a `local` sign-in from `init`: the hook stores the same keys, with a placeholder
+token and the account's e-mail, and calls nothing. `init` takes a sign-in as local when a token key
+is written, directly or through a storage hook's setter, in a function with no `await`, `.then`,
+`fetch` or HTTP call, and the app has no server sign-in.
+
 Input:
 
 ```json

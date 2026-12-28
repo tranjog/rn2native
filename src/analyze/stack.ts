@@ -10,7 +10,7 @@ export type Client = { kind: "axios" | "apollo" | "urql" | "graphql-request" | "
 export type Endpoint = { method: string; path: string; file: string; line: number; body?: string[] };
 export type Operation = { name: string; type: "query" | "mutation" | "subscription"; variables: string[]; file: string; document: string };
 export type SignIn = {
-  kind: "graphql" | "rest" | "firebase" | "supabase" | "amplify" | "auth0" | "oauth";
+  kind: "graphql" | "rest" | "firebase" | "supabase" | "amplify" | "auth0" | "oauth" | "local";
   /** The GraphQL operation, or the REST endpoint (`POST /auth/login`). */
   call: string | null;
   variables: string[];
@@ -90,6 +90,30 @@ const HTTP_METHODS = new Set(["get", "post", "put", "patch", "delete", "head"]);
 const SIGN_IN_NAME = /^(log_?in|sign_?in|authenticate|auth|create_?session|token_?auth|obtain_?token)/i;
 const SIGN_IN_PATH = /\/(log-?in|sign-?in|signin|login|auth(?:enticate)?|sessions?|token|oauth\/token)(\/|$)/i;
 const SESSION_KEY = /token|jwt|session|refresh|auth|cookie|credential|api_?key|secret|bearer|e-?mail/i;
+/** A session key that holds the token itself (not the refresh token or the e-mail). */
+const TOKEN_KEY = (key: string) => !/refresh|e-?mail/i.test(key) && /token|jwt|session|auth|bearer|credential/i.test(key);
+/** react-native-mmkv's hooks: `const [value, setValue] = useMMKVString(key)`; the setter writes the key. */
+const MMKV_HOOK = /^useMMKV(String|Object|Boolean|Number|Buffer)$/;
+const FUNCTION = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "ObjectMethod", "ClassMethod"]);
+
+/**
+ * Whether the function around a write (the last in `ancestors`) talks to no server: not async, and no
+ * `await`, `.then`, `fetch` or HTTP-method call in it. A token written there is made up on the device,
+ * as a demo or offline app's sign-in does.
+ */
+const offline = (ancestors: Node[]): boolean => {
+  const fn = [...ancestors].reverse().find((a) => FUNCTION.has(a.type));
+  if (!fn || fn.async) return false;
+  let network = false;
+  walk(fn.body, (inner) => {
+    if (inner.type === "AwaitExpression") network = true;
+    if (inner.type !== "CallExpression") return;
+    const name = dotted(inner.callee) ?? inner.callee?.property?.name ?? "";
+    const method = name.split(".").pop() ?? "";
+    if (name === "fetch" || method === "then" || (HTTP_METHODS.has(method) && name.includes("."))) network = true;
+  });
+  return !network;
+};
 
 const OPERATION = /\b(query|mutation|subscription)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(\(([^)]*)\))?/g;
 
@@ -129,6 +153,24 @@ export const detectStack = (files: SourceFile[], known: Map<string, string>, gra
         if (variable) kvInstances.add(variable);
       }
     });
+
+  // react-native-mmkv's hooks hold a key each; their setters may be called from other files (through a context).
+  const hookSetters = new Map<string, string>();
+  for (const file of files) {
+    const imported = imports(file);
+    walk(file.ast, (node, ancestors) => {
+      if (node.type !== "CallExpression") return;
+      const callee = dotted(node.callee) ?? "";
+      if (!MMKV_HOOK.test(callee) || imported.get(callee)?.[0] !== "react-native-mmkv") return;
+      const key = stringOf(node.arguments?.[0], known);
+      if (!key || !SESSION_KEY.test(key)) return;
+      facts.session_keys.push({ key, store: "kv", ...at(file, node) });
+      const parent = ancestors.at(-1);
+      const setter = parent?.type === "VariableDeclarator" && parent.id?.type === "ArrayPattern" ? parent.id.elements?.[1] : null;
+      if (setter?.type === "Identifier") hookSetters.set(setter.name, key);
+    });
+  }
+  const localSignIns: SignIn[] = [];
 
   for (const file of files)
     walk(file.ast, (node) => {
@@ -195,6 +237,11 @@ export const detectStack = (files: SourceFile[], known: Map<string, string>, gra
       const object = callee.split(".").slice(0, -1).join(".");
       const args = node.arguments ?? [];
 
+      // A token set on the device, with no server: the app signs in locally (a demo, or offline).
+      const hookKey = hookSetters.get(callee);
+      if (hookKey && TOKEN_KEY(hookKey) && args.length && offline(ancestors))
+        localSignIns.push({ kind: "local", call: callee, variables: [], ...at(file, node), seedable: true });
+
       // Stores.
       if (["configureStore", "createStore"].includes(callee) && /redux/.test(from(callee) ?? "redux"))
         facts.stores.push({ kind: "redux", name: assignedTo(ancestors) ?? "store", ...at(file, node) });
@@ -248,6 +295,7 @@ export const detectStack = (files: SourceFile[], known: Map<string, string>, gra
       if (kvWrite || secureWrite) {
         const key = method === "setGenericPassword" ? "keychain" : stringOf(args[0], known);
         if (key && SESSION_KEY.test(key)) facts.session_keys.push({ key, store: secureWrite ? "secure" : "kv", ...at(file, node) });
+        if (key && kvWrite && TOKEN_KEY(key) && offline(ancestors)) localSignIns.push({ kind: "local", call: callee, variables: [], ...at(file, node), seedable: true });
       }
     });
   }
@@ -259,7 +307,8 @@ export const detectStack = (files: SourceFile[], known: Map<string, string>, gra
   for (const endpoint of facts.endpoints)
     if (endpoint.method === "POST" && SIGN_IN_PATH.test(endpoint.path)) signIns.push({ kind: "rest", call: `POST ${endpoint.path}`, variables: endpoint.body ?? [], file: endpoint.file, line: endpoint.line, seedable: true });
 
-  facts.sign_in = signIns[0] ?? null;
+  // A sign-in that talks to a server wins: a local write may only be a cache of what it returned.
+  facts.sign_in = signIns[0] ?? localSignIns[0] ?? null;
   const unique = <T>(items: T[], key: (item: T) => string) => [...new Map(items.map((item) => [key(item), item])).values()];
   facts.endpoints = unique(facts.endpoints, (e) => `${e.method} ${e.path}`);
   facts.operations = unique(facts.operations, (o) => o.name);

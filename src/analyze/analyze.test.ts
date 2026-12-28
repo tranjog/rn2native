@@ -328,6 +328,23 @@ test("no sign-in hook for an auth SDK rn2native can't seed; the state hooks and 
   void project;
 });
 
+test("a sign-in with no server: the token a login screen makes up, through an MMKV hook's setter in a context", () => {
+  const code = analyze(join(APPS, "demo-auth"), APPS).stack.code!;
+  assert.deepEqual(code.session_keys.map((k) => [k.key, k.store]), [["Session.token", "kv"], ["Session.email", "kv"]], "not the theme");
+  assert.deepEqual([code.sign_in?.kind, code.sign_in?.call, code.sign_in?.seedable], ["local", "setSessionToken", true]);
+  assert.match(code.sign_in!.file, /Login\.tsx$/);
+  // The sign-in hook stores what the app's login stores.
+  const { project } = initInto("demo-auth");
+  const out = JSON.parse(execFileSync(join(project, ".rn2native/hooks/sign-in"), { input: JSON.stringify({ account: { MAESTRO_TEST_EMAIL: "test@example.com", MAESTRO_TEST_PASSWORD: "pw" } }), encoding: "utf8" }));
+  assert.deepEqual(out.seed.stores, { "mmkv.default": { "Session.token": { type: "string", value: "rn2native-test-session" }, "Session.email": { type: "string", value: "test@example.com" } } });
+  assert.deepEqual(out.secrets, []);
+});
+
+test("a token stored after a server answers isn't a local sign-in", () => {
+  const code = analyze(join(APPS, "bare-shop"), APPS).stack.code!;
+  assert.equal(code.sign_in?.kind, "rest", "the write follows an await");
+});
+
 test("the state hooks drop what changes from run to run", () => {
   const { project } = initInto("bare-shop");
   const run = (hook: string, input: unknown) => JSON.parse(execFileSync(join(project, ".rn2native/hooks", hook), { input: JSON.stringify(input), encoding: "utf8" }));
