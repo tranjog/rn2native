@@ -310,7 +310,7 @@ export const sync = (args: string[]): Result => {
 const platformOf = (path: string) => (Object.keys(REGISTRY) as Platform[]).find((platform) => REGISTRY[platform] === path);
 
 /** Whether `rn2native feature sync` settles a conflict in `path`: the registries and Package.swift the scaffold writes. */
-const isScaffoldFile = (path: string) => path === PACKAGE_SWIFT || platformOf(path) !== undefined;
+export const isScaffoldFile = (path: string) => path === PACKAGE_SWIFT || platformOf(path) !== undefined;
 
 const conflictedPaths = (root: string) => run("git", ["diff", "--name-only", "--diff-filter=U"], { cwd: root }).stdout.split("\n").filter(Boolean);
 
