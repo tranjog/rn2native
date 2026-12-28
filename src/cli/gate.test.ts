@@ -264,6 +264,9 @@ test("a later review reads only the changes: snapshots diff, and new findings ou
   ]);
   // A full review notes only minor findings.
   assert.deepEqual(triage([f({}), f({ severity: "minor" })], null).failing, [0]);
+  const partial = f({ severity: "minor", problem: "Decision shop.cart-bug-2 says prices round half up, but only the subtotal does" });
+  assert.deepEqual(triage([partial], null).failing, [0], "a minor finding about an approved decision still fails the gate");
+  assert.deepEqual(triage([f({ severity: "minor", problem: "the bug icon is 2pt too small" })], null).failing, []);
 
   // The next review finds the latest record of its kind.
   mkdirSync(join(repo, "runs/r/gate-2/review/arch"), { recursive: true });

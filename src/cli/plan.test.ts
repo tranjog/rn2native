@@ -113,6 +113,26 @@ test("checkpoint flows select by test ID and capture every state", () => {
   ]);
 });
 
+test("a flow never taps a screen point; a tap by text or label needs a `# by text:` comment, which covers one command", () => {
+  const points = `appId: x\n---\n- tapOn:\n    point: "20%,84%"\n- takeScreenshot: s\n`;
+  assert.deepEqual(checkFlow(points, "f.yaml", ["s"]).map((f) => [f.id, f.line ?? null]), [["flow-point-tap", 4]]);
+  const byText = [
+    "appId: x",
+    "---",
+    "# by text: RN gives the favorite button no testID, only its accessibility label",
+    "- tapOn:",
+    "    text: \"Add to favorites\"",
+    "    retryTapIfNoChange: false",
+    "- assertVisible:",
+    "    text: \"Remove from favorites\"",
+    "- takeScreenshot: s",
+    "",
+  ].join("\n");
+  assert.deepEqual(checkFlow(byText, "f.yaml", ["s"]).map((f) => [f.id, f.line ?? null]), [["flow-selector", 8]], "the comment covers the tap, not the assertion after it");
+  const commentedPoint = `appId: x\n---\n# by text: nothing names it\n- tapOn:\n    point: "50%,50%"\n- takeScreenshot: s\n`;
+  assert.deepEqual(checkFlow(commentedPoint, "f.yaml", ["s"]).map((f) => f.id), ["flow-point-tap"], "the comment allows text, never a point");
+});
+
 test("per-test outcomes come from Swift Testing, XCTest and JUnit output", () => {
   const swift = "✔ Test appears() passed after 0.001 seconds.\n✘ Test loads() failed after 0.002 seconds with 1 issue.";
   assert.deepEqual(swiftTestingOutcomes(swift), [{ name: "appears", passed: true }, { name: "loads", passed: false }]);

@@ -299,15 +299,19 @@ export const inChanges = (locations: string[], ranges: Map<string, Array<[number
   });
 
 /**
- * Which findings fail the gate. Minor findings are noted. In `changes` mode a new finding (one that
+ * Which findings fail the gate. Minor findings are noted, unless they cite a bug decision. In `changes` mode a new finding (one that
  * restates neither a previous finding nor an answer) located outside the changed lines is noted too:
  * the review before already read that code.
  */
+/** Whether a finding names a bug decision (`<feature>-bug-<n>`): the owner approved what it describes. */
+export const citesDecision = (f: Finding) => /\b[\w.-]+-bug-\d+\b/.test(`${f.rule ?? ""} ${f.problem}`);
+
 export const triage = (findings: Finding[], changes: Map<string, Array<[number, number]>> | null): { failing: number[]; noted: Array<{ index: number; reason: string }> } => {
   const failing: number[] = [];
   const noted: Array<{ index: number; reason: string }> = [];
   findings.forEach((f, index) => {
-    if (f.severity === "minor") noted.push({ index, reason: "minor" });
+    // An owner-approved decision built only in part is a defect whatever its severity.
+    if (f.severity === "minor" && !citesDecision(f)) noted.push({ index, reason: "minor" });
     else if (changes && !f.previous && !f.answer && !inChanges(f.locations, changes)) noted.push({ index, reason: "outside-changes" });
     else failing.push(index);
   });

@@ -208,15 +208,38 @@ export const checkFlow = (
     failures.push({ id: "flow-command", message: `${name} isn't a Maestro command (src/parity/maestro-commands.ts lists them)`, file, line });
   // A wait (`extendedWaitUntil`) may match text: some state shows only in an element's label, as
   // when RN's iOS build merges a card into one accessibility element and its badge's test ID is
-  // never exposed. Taps, scrolls and assertions still select by test ID.
+  // never exposed. Taps, scrolls and assertions select by test ID, or, when the RN element has none,
+  // by its text or accessibility label under a `# by text: <why>` comment. Never by a screen point:
+  // a point lands on a different element on each screen size.
   let waitIndent: number | null = null;
+  // The command a `# by text:` comment covers: the indent of its `-`, while its lines last.
+  let byText: number | null = null;
+  let pending = false;
   text.split("\n").forEach((line, index) => {
     const indent = line.search(/\S/);
     if (indent >= 0 && waitIndent !== null && indent <= waitIndent) waitIndent = null;
     if (/^\s*-\s*extendedWaitUntil:\s*$/.test(line)) waitIndent = indent;
-    const textSelector = /^\s*(-\s*)?text:\s/.test(line) && waitIndent === null;
-    if (textSelector || /^\s*-\s*(tapOn|assertVisible|assertNotVisible|scrollUntilVisible|longPressOn|doubleTapOn):\s*["']?[^\s{]/.test(line))
-      failures.push({ id: "flow-selector", message: "select by test ID (id:), not by text (only an extendedWaitUntil may wait on text)", file, line: index + 1 });
+    if (/^\s*#\s*by text:\s*\S/.test(line)) pending = true;
+    else if (/^\s*-\s/.test(line)) {
+      if (pending) [byText, pending] = [indent, false];
+      else if (byText !== null && indent <= byText) byText = null;
+    }
+    const allowed = waitIndent !== null || byText !== null;
+    const textSelector = /^\s*(-\s*)?text:\s/.test(line) && !allowed;
+    if (textSelector || (!allowed && /^\s*-\s*(tapOn|assertVisible|assertNotVisible|scrollUntilVisible|longPressOn|doubleTapOn):\s*["']?[^\s{]/.test(line)))
+      failures.push({
+        id: "flow-selector",
+        message: "select by test ID (id:); when the RN element has none, by its text or label under a `# by text: <why>` comment (an extendedWaitUntil may always wait on text)",
+        file,
+        line: index + 1,
+      });
+    if (/^\s*(-\s*)?point:\s/.test(line))
+      failures.push({
+        id: "flow-point-tap",
+        message: "a screen point lands on a different element on each screen size: select the element by test ID, or by its text or label under a `# by text: <why>` comment",
+        file,
+        line: index + 1,
+      });
   });
   for (const point of capturePoints)
     if (!new RegExp(`takeScreenshot:\\s*["']?${point.replace(/\./g, "\\.")}["']?\\s*$`, "m").test(text))
