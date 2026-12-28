@@ -129,6 +129,8 @@ test("a flow never taps a screen point; a tap by text or label needs a `# by tex
     "",
   ].join("\n");
   assert.deepEqual(checkFlow(byText, "f.yaml", ["s"]).map((f) => [f.id, f.line ?? null]), [["flow-selector", 8]], "the comment covers the tap, not the assertion after it");
+  const inCard = `appId: x\n---\n- tapOn:\n    text: "RNR 380.*"\n    point: "15%,80%"\n- tapOn:\n    below:\n      text: "Episodes"\n    index: 0\n    point: "92%,50%"\n- takeScreenshot: s\n`;
+  assert.deepEqual(checkFlow(inCard, "f.yaml", ["s"]).map((f) => [f.id, f.line ?? null]), [["flow-selector", 4], ["flow-selector", 8]], "a point under a selector is relative to the element: only the uncommented text selectors are flagged");
   const commentedPoint = `appId: x\n---\n# by text: nothing names it\n- tapOn:\n    point: "50%,50%"\n- takeScreenshot: s\n`;
   assert.deepEqual(checkFlow(commentedPoint, "f.yaml", ["s"]).map((f) => f.id), ["flow-point-tap"], "the comment allows text, never a point");
 });

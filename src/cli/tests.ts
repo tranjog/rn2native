@@ -193,6 +193,17 @@ const changedFiles = (root: string) =>
 /** Starts signed out through the app's own sign-out, keeping the app's data and the runner's mocks. */
 export const SIGN_OUT_SUBFLOW = "shared/e2e/subflows/start-signed-out.yaml";
 
+const SELECTOR = /^\s*(id|text|below|above|leftOf|rightOf|containsChild|childOf|containsDescendants):/;
+
+/** Whether the command holding the `point:` at `index` also selects an element: its sibling keys. */
+export const selectsElement = (lines: string[], index: number): boolean => {
+  const indent = lines[index].search(/\S/);
+  const sibling = (line: string) => line.search(/\S/) === indent && SELECTOR.test(line);
+  for (let i = index - 1; i >= 0 && (lines[i].search(/\S/) >= indent || !lines[i].trim()); i--) if (sibling(lines[i])) return true;
+  for (let i = index + 1; i < lines.length && (lines[i].search(/\S/) >= indent || !lines[i].trim()); i++) if (sibling(lines[i])) return true;
+  return false;
+};
+
 export const checkFlow = (
   text: string,
   file: string,
@@ -215,7 +226,8 @@ export const checkFlow = (
   // The command a `# by text:` comment covers: the indent of its `-`, while its lines last.
   let byText: number | null = null;
   let pending = false;
-  text.split("\n").forEach((line, index) => {
+  const lines = text.split("\n");
+  lines.forEach((line, index) => {
     const indent = line.search(/\S/);
     if (indent >= 0 && waitIndent !== null && indent <= waitIndent) waitIndent = null;
     if (/^\s*-\s*extendedWaitUntil:\s*$/.test(line)) waitIndent = indent;
@@ -233,10 +245,12 @@ export const checkFlow = (
         file,
         line: index + 1,
       });
-    if (/^\s*(-\s*)?point:\s/.test(line))
+    // A point is screen-relative unless the command also has a selector, which makes it relative
+    // to that element (a spot inside a card): only a bare `point:` depends on the screen's size.
+    if (/^\s*(-\s*)?point:\s/.test(line) && !selectsElement(lines, index))
       failures.push({
         id: "flow-point-tap",
-        message: "a screen point lands on a different element on each screen size: select the element by test ID, or by its text or label under a `# by text: <why>` comment",
+        message: "a screen point lands on a different element on each screen size: select the element by test ID, or by its text or label under a `# by text: <why>` comment (a point under a selector is relative to that element and fine)",
         file,
         line: index + 1,
       });
