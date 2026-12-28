@@ -35,3 +35,6 @@ Layers: `View → model → use case → repository → local, network or SDK ad
 
 **IOS-ARCH-010.** Work a screen does when it first appears (RN's `useEffect(..., [])`) runs once per screen: the model's `onAppear` starts it only the first time (`state.appeared`). Work repeated each time the screen comes back into focus (`useFocusEffect`, a `focus` listener) gets its own action.
 *Why:* SwiftUI calls `onAppear` again each time the screen shows, such as when popping back to it, while RN keeps the screen mounted and doesn't rerun the effect. *Review.*
+
+**IOS-ARCH-011.** Screens are SwiftUI, with no UIKit (`UIViewRepresentable`) and no storyboards in a feature. When SwiftUI can't do something the RN app does (text laid out exactly as RN lays it out, a platform view such as a map), wrap it once as a component in `DesignSystem` and use that.
+*Why:* One UI framework per platform keeps features alike on both, and keeps the interop in one place, reviewed once. *Lint:* SwiftLint (`ios_arch_011_swiftui_only`).

@@ -38,3 +38,9 @@ custom_rules:
     message: "IOS-ARCH-008: test IDs come from TestID.<Group>.<key>, never a string literal."
     excluded_match_kinds: [comment, doccomment]
     severity: error
+  ios_arch_011_swiftui_only:
+    name: IOS-ARCH-011
+    regex: '\b(?:UIViewRepresentable|UIViewControllerRepresentable|UIHostingController|UIView|UIViewController|UILabel|UIButton|UIImageView|UITextField|UITextView|UIScrollView|UITableView|UICollectionView|UIStackView)\b'
+    message: "IOS-ARCH-011: screens are SwiftUI; a UIKit view goes in the DesignSystem, wrapped as a SwiftUI component."
+    excluded_match_kinds: [comment, doccomment]
+    severity: error

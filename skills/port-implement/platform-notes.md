@@ -19,7 +19,7 @@ two-line heading 2 to 4 points too tall.
 
 **SwiftUI.** `lineSpacing` can't shrink lines below the font's own height, and `Text` adds the
 font's leading. RN's text is UIKit's text laid out with exact line heights: a `UILabel` (through
-`UIViewRepresentable`) with an `NSParagraphStyle` whose `minimumLineHeight` and `maximumLineHeight`
+`UIViewRepresentable`, as a `DesignSystem` component: IOS-ARCH-011 keeps UIKit out of features) with an `NSParagraphStyle` whose `minimumLineHeight` and `maximumLineHeight`
 are both `lineHeight` matches it, cutting what the font has over the line from its top.
 
 SwiftUI also moves a word down to avoid leaving one alone on the last line, so a title can break

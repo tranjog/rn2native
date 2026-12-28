@@ -129,6 +129,11 @@ class ArchitectureTest {
         val FORBIDDEN =
             listOf(
                 Forbidden(
+                    "AND-ARCH-011",
+                    Regex("""\bAndroidView\b|\bAndroidViewBinding\b|\bAndroidFragment\b|\bLayoutInflater\b|\bsetContentView\b|import android\.widget\."""),
+                    "screens are Compose; an Android View goes in the design system, wrapped as a composable",
+                ),
+                Forbidden(
                     "AND-ARCH-004",
                     Regex(
                         """System\.currentTimeMillis|Clock\.System|\bDate\(\)|Instant\.now\(|SharedPreferences|java\.net\.URL|\bcoil3?\.|\bAsyncImage\b""",
