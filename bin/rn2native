@@ -12,6 +12,8 @@
 # Prints one rn2native-result/1 object. Exit 0 PASS, 1 FAIL, 2 INVALID, 3 INFRA, 4 BLOCKED, 64 usage.
 set -euo pipefail
 tool="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"
+# The compiled .js beside a source when there is one (the npm package: scripts/compile.ts), else the .ts.
+source_of() { if [[ -f "${1%.ts}.js" ]]; then echo "${1%.ts}.js"; else echo "$1"; fi; }
 # For the project builds rn2native runs, which call it back (the Gradle and Xcode asset syncs).
 export RN2NATIVE="$tool/bin/rn2native"
 
@@ -20,8 +22,9 @@ case "${1:-}" in
   parity) shift; exec "$tool/libexec/parity-run" "$@" ;;
 esac
 
-[[ -d "$tool/node_modules" ]] || { echo "rn2native: dependencies missing: npm ci --prefix $tool" >&2; exit 3; }
+# A clone keeps its dependencies in its own node_modules; an npm install puts them beside the package.
+[[ -d "$tool/node_modules/yaml" || -d "$tool/../yaml" ]] || { echo "rn2native: dependencies missing: npm ci --prefix $tool" >&2; exit 3; }
 # Node pinned in the project's mise.toml when mise is set up, else whatever node is on PATH.
 node=(node)
 if command -v mise >/dev/null 2>&1 && mise which node >/dev/null 2>&1; then node=(mise exec -- node); fi
-exec "${node[@]}" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$tool/src/cli/main.ts" "$@"
+exec "${node[@]}" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$(source_of "$tool/src/cli/main.ts")" "$@"

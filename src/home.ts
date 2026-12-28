@@ -11,6 +11,15 @@ import { dirname, join, resolve } from "node:path";
 
 export const TOOL = resolve(import.meta.dirname, "..");
 
+/**
+ * A script of rn2native's to run with node, by its path in the repository (`src/cli/watchdog.ts`): the
+ * compiled .js beside it when there is one, as in the npm package (scripts/compile.ts), else the .ts.
+ */
+export const script = (path: string): string => {
+  const js = join(TOOL, path.replace(/\.ts$/, ".js"));
+  return existsSync(js) ? js : join(TOOL, path);
+};
+
 /** The project's rn2native configuration directory. */
 export const CONFIG_DIR = ".rn2native";
 

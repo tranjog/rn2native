@@ -8,10 +8,12 @@
 set -euo pipefail
 
 tool="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"
+# The compiled .js beside a source when there is one (the npm package: scripts/compile.ts), else the .ts.
+source_of() { if [[ -f "${1%.ts}.js" ]]; then echo "${1%.ts}.js"; else echo "$1"; fi; }
 node=(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON)
 
 if [[ "${1:-}" == "assets" ]]; then
   shift
-  exec "${node[@]}" "$tool/src/generators/platform/asset-sync.ts" "$@"
+  exec "${node[@]}" "$(source_of "$tool/src/generators/platform/asset-sync.ts")" "$@"
 fi
-exec "${node[@]}" "$tool/src/generators/platform/index.ts" "$@"
+exec "${node[@]}" "$(source_of "$tool/src/generators/platform/index.ts")" "$@"

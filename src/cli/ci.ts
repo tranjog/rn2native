@@ -21,7 +21,7 @@ import { join, matchesGlob } from "node:path";
 import { type Failure, type Result, Stop, UsageError, result } from "./result.ts";
 import { type Run, branchBase, parseArgs, run, stamp, writeArtifact } from "./util.ts";
 import { mainRoot } from "./worktree.ts";
-import { TOOL, configFile, tool } from "../home.ts";
+import { configFile, script, tool } from "../home.ts";
 
 export type Tier = "push" | "pr";
 export const TIERS: Tier[] = ["push", "pr"];
@@ -172,7 +172,7 @@ const runCheck = (id: string, tier: Tier, root: string, worktree: () => string):
       // .rn2native/strings.overrides.json), so a hand edit there fails here.
       if (!existsSync(join(root, rnAppPath(rnAppDir(join(root, ".rn2native/config.json"))), "package.json"))) return { ok: false, reason: "reference/rn is empty: git submodule update --init", log: "" };
       return runSteps([
-        { cmd: node, args: ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", join(TOOL, "src/generators/index.ts"), "--check", "strings"], cwd: root },
+        { cmd: node, args: ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", script("src/generators/index.ts"), "--check", "strings"], cwd: root },
         { cmd: tool("gen"), args: ["--check", "swift", "kotlin"], cwd: root },
       ]);
     case "manifest":

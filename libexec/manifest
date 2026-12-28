@@ -6,4 +6,6 @@
 set -euo pipefail
 
 tool="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"
-exec node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$tool/src/parity/manifest.ts" "$@"
+# The compiled .js beside a source when there is one (the npm package: scripts/compile.ts), else the .ts.
+source_of() { if [[ -f "${1%.ts}.js" ]]; then echo "${1%.ts}.js"; else echo "$1"; fi; }
+exec node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$(source_of "$tool/src/parity/manifest.ts")" "$@"

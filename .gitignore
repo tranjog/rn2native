@@ -7,3 +7,5 @@ apollo-ios/.build/
 .env.*
 test/fixture-project/evidence/
 test/fixture-project/.worktrees/
+# The npm package's compiled sources (scripts/compile.ts), present only while packing.
+src/**/*.js

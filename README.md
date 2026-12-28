@@ -17,10 +17,15 @@ the design system wraps UIKit or an Android View once, and features use that.
 ## Install
 
 ```sh
+npx rn2native doctor            # or: npm install -g rn2native
+```
+
+To work on rn2native itself, run it from a clone instead:
+
+```sh
 git clone git@github.com:tranjog/rn2native.git
 npm ci --prefix rn2native
 export PATH="$PWD/rn2native/bin:$PATH"   # or: (cd rn2native && npm link)
-rn2native doctor
 ```
 
 Requires Node 24+. Device and build commands also need Xcode, the Android SDK and Maestro
