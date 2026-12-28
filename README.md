@@ -12,7 +12,8 @@ the design system wraps UIKit or an Android View once, and features use that.
 
 > **Status:** `rn2native init` reads React Native apps of many shapes (see
 > [Tried on open-source apps](#tried-on-open-source-apps)). Full ports, through every checkpoint,
-> have been run on one production app so far.
+> have been run on one production app and on three screens of an open-source app
+> ([Ported end to end](#ported-end-to-end)).
 
 ## Install
 
@@ -65,6 +66,34 @@ rn2native run <feature>             # plan, test, port and gate a feature with a
 rn2native gen | lint | manifest     # helpers: code generation, lint, the parity manifest
 ```
 
+`rn2native run` goes from a feature's plan to its pull request on its own: agents write the plan, the
+tests and the code, and rn2native gates each checkpoint against the RN app. It stops for the owner
+only where the owner decides: approving bug decisions (`rn2native decision approve`, from a terminal),
+an escalation no panel of agents can settle, and merging. [docs/concepts.md](docs/concepts.md)
+explains the steps, gates, decisions and panels.
+
+## Ported end to end
+
+Three screens of [Ignite](https://github.com/infinitered/ignite)'s boilerplate were ported with
+`rn2native run`, each to SwiftUI and Compose: Login (7 checkpoints), Welcome (6), and the podcast list
+(10). Each checkpoint passed every gate on both platforms, and `rn2native pr open` opened each
+feature's PR in a private trial repository.
+
+- **What the owner did:** approved six bug decisions (among them, the podcast feed's titles show
+  `&amp;` literally on RN, and the port decodes them), pushed two fixes the runs needed on the
+  project's `main` (a hook and a plan citation), and merged the PRs.
+- **What the panel settled:** the escalations a choice could settle, such as locked tests a port
+  showed to be wrong, each listed in the PR for the owner to confirm.
+- **A follow-up:** two problems found after the podcast list merged went in an issue, and
+  `rn2native pr feedback --issue` with `rn2native run` turned it into a follow-up PR.
+- **What it changed in rn2native:** each problem the trial hit became a fix, among them a local
+  sign-in hook for apps without a sign-in server, React Navigation's saved state left out of the
+  stored-data comparison, a hold on features that would duplicate another's shared code, and
+  [platform notes](skills/port-implement/platform-notes.md) for the port agents.
+
+The RN app itself needed one change, made in its E2E build only: the RN probe `init` writes, wired in
+where the `PROBE.md` beside it says ([docs/init.md](docs/init.md#hooks-and-the-rn-probe)).
+
 ## Tried on open-source apps
 
 `rn2native init --rn <app>` was run on six open-source apps of different shapes, on a shallow clone of each,
@@ -114,7 +143,7 @@ and PR template a project copies in.
 | `skeleton/` | The native projects `rn2native new` starts from |
 | `src/linters/` | swift-format, SwiftLint, ktlint, Konsist, Android Lint, Periphery |
 | `skills/` | The agent workflows (`SKILL.md`), started by `rn2native agent run` |
-| `docs/` | The tooling contract and the parity evaluation design |
+| `docs/` | [Concepts](docs/concepts.md), the [tooling contract](docs/TOOLING_CONTRACT.md), [configuration](docs/configuration.md), [agents](docs/agents.md), [hooks](docs/hooks.md), [init](docs/init.md) and the parity evaluation design |
 | `test/fixture-project/` | A synthetic project the tests run against |
 
 ## Develop

@@ -41,3 +41,26 @@ in `shared/`, generated from the RN app.
 - Bug decisions don't stop the work. Build the plan's proposal, keep going, and collect the pending decisions for the owner (`rn2native status`, `rn2native run`'s result, the PR body).
 
 Work through the gates on the feature branch `rn2native` returns, and open a PR when the feature's checkpoints are done (`rn2native pr open <run-id>`, with the run id of the last checkpoint committed). Only the owner merges PRs, approves decisions and rejects findings: never merge a PR, push to `main`, or run `rn2native finding reject` or `rn2native decision approve`.
+
+## Driving `rn2native run`
+
+When you run `rn2native run <feature>` for the owner, read its result, act on the stop, and run it
+again. It resumes from the branch: committed checkpoints stay committed, and an agent's uncommitted
+work stays in the worktree.
+
+- **`agent-failed` with an empty message**: most often the agent CLI hit a usage limit. Wait, then run
+  it again.
+- **`INFRA`**: a device, a build tool or the network failed, not the code. Read the message, fix the
+  cause (`rn2native doctor`, `rn2native device list`), and run it again.
+- **A reference capture that keeps failing**: run the capture yourself (`rn2native reference capture
+  <feature> <checkpoint> --device <id> --replace`) to see why. `app-unbuilt` on a simulator that is
+  shut down only means it needs booting. A flow that taps the wrong element on the RN app is a flow
+  problem: fix the flow, then `rn2native tests relock` the scope that owns it.
+- **`rn2native tests relock`**: relock only the scope whose files you changed, and check that
+  `data.changed` lists only those files. A relock records its reason in the PR; another scope's earlier
+  change doesn't belong under it.
+- **A stop that needs the owner** (`panel-owner-only`, a `high-risk` escalation, a decision to approve):
+  tell the owner exactly what to do, in one message, with the full command.
+- **A protected file changed on `main`**, such as a hook in `.rn2native/`: the integrity gate compares
+  the feature branch with `origin/main` when the project has a remote, so the change must be pushed
+  there before the run goes on.
