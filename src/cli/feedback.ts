@@ -118,6 +118,17 @@ export const feedbackArgs = (args: string[]): { pr: number; issue: number | null
 /** Whether a PR in `state` can take feedback: an open one, or a merged one when the feedback is an issue (a follow-up). */
 export const feedbackAllowed = (state: string, issue: number | null): boolean => state === "OPEN" || (issue !== null && state === "MERGED");
 
+/**
+ * Writes `text` to the plan at `path` and runs `check`. A plan that fails keeps its old text: left
+ * written, its comments would read as already in the plan, and a second run would add nothing.
+ */
+export const writeChecked = <R extends { status: string }>(path: string, before: string, text: string, check: () => R): R => {
+  writeFileSync(path, text);
+  const checked = check();
+  if (checked.status !== "PASS") writeFileSync(path, before);
+  return checked;
+};
+
 export const prFeedback = (args: string[]): Result => {
   const { pr, issue, platform } = feedbackArgs(args);
   const view = JSON.parse(gh(ROOT, ["pr", "view", String(pr), "--json", "headRefName,state"])) as { headRefName: string; state: string };
@@ -132,11 +143,11 @@ export const prFeedback = (args: string[]): Result => {
   const fresh = (issue ? fetchIssue(root, issue) : fetchComments(root, pr)).filter((c) => !known.has(`${source}#${c.id}`));
   if (!fresh.length) return result("pr feedback", "PASS", [], { feature, checkpoints: [], note: "no new comments" });
 
-  const { text, name } = appendRepair(readFileSync(join(root, planPath(feature)), "utf8"), checkpoints, source, fresh, {
+  const before = readFileSync(join(root, planPath(feature)), "utf8");
+  const { text, name } = appendRepair(before, checkpoints, source, fresh, {
     kind: issue ? "issue" : "pr",
     ...(platform ? { platform } : {}),
   });
-  writeFileSync(join(root, planPath(feature)), text);
   const on = (c: Comment) => platform ?? platformOf(c);
   const platforms = (["ios", "android"] as const).filter((p) => fresh.some((c) => on(c) === "both" || on(c) === p));
   for (const platform of platforms) {
@@ -146,7 +157,7 @@ export const prFeedback = (args: string[]): Result => {
     writeArtifact(join(root, "evidence/.rn2native/feedback", `${feature}__${name}__${platform}.json`), JSON.stringify(forPlatform, null, 2));
   }
   // Re-record the plan hash with the new checkpoint (an Port-Plan commit).
-  const checked = planCheck(feature);
+  const checked = writeChecked(join(root, planPath(feature)), before, text, () => planCheck(feature));
   if (checked.status !== "PASS") return { ...checked, command: "pr feedback" };
   return result("pr feedback", "PASS", [], { feature, plan: planPath(feature), commit: checked.data.commit, checkpoints: [{ name, platforms, comments: fresh.length }] });
 };

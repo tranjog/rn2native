@@ -1,10 +1,13 @@
 // node --test "src/cli/*.test.ts"
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { UsageError } from "./result.ts";
 
-import { TOOL_SIGNATURE, appendRepair, feedbackAllowed, feedbackArgs, feedbackText, platformOf } from "./feedback.ts";
+import { TOOL_SIGNATURE, appendRepair, feedbackAllowed, feedbackArgs, feedbackText, platformOf, writeChecked } from "./feedback.ts";
 import { validateProposals } from "./harvest.ts";
 import { appliesTo, checkPlan, isRepair, parsePlan, refsOf } from "./plan.ts";
 
@@ -83,4 +86,16 @@ test("an issue's feedback is its own repair checkpoint, on the platform asked fo
   assert.deepEqual(repair.lines.map((l) => (l.kind === "feedback" ? l.id : "")), ["213#9001", "213#9002"]);
   // A PR's repair numbering is its own.
   assert.equal(appendRepair(issue.text, parsed.checkpoints, 210, [comment(1, "x")]).name, "pr-210-repair-1");
+});
+
+test("a repair checkpoint whose plan fails its check isn't left in the plan, so running again adds it", () => {
+  const path = join(mkdtempSync(join(tmpdir(), "feedback-")), "plan.md");
+  writeFileSync(path, PLAN);
+  const seen: string[] = [];
+  const failed = writeChecked(path, PLAN, `${PLAN}\n## issue-2-repair-1\n`, () => (seen.push(readFileSync(path, "utf8")), { status: "FAIL" }));
+  assert.equal(failed.status, "FAIL");
+  assert.match(seen[0], /issue-2-repair-1/, "the check reads the new plan");
+  assert.equal(readFileSync(path, "utf8"), PLAN);
+  writeChecked(path, PLAN, `${PLAN}\n## issue-2-repair-1\n`, () => ({ status: "PASS" }));
+  assert.match(readFileSync(path, "utf8"), /issue-2-repair-1/);
 });
