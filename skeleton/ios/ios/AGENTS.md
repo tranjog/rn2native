@@ -2,6 +2,8 @@
 
 SwiftUI app, iOS 17+, bundle ID `__bundle_id__` (the RN app's, so it installs over it).
 
+Screens are SwiftUI only. UIKit appears only inside `DesignSystem`, wrapped once as a SwiftUI component, for what SwiftUI can't do (IOS-ARCH-011).
+
 - `App/`: the app target. `__Project__.xcodeproj` uses synchronized folders: add files on disk, never edit `project.pbxproj` for them.
 - `Modules/Package.swift`: one target per module (`Core`, `DesignSystem`, `Probe`, `AppShell`, `__Prefix__TestSupport`). Features are listed in `features` and live in `Modules/Sources/Features/<Name>`; create them with `rn2native scaffold apply`, which also registers their routes in `AppShell/FeatureRegistry.swift`. The app links `AppShell` alone, which depends on every feature.
 - `AppShell`: the RN navigation by route name, opening on the RN app's launch screen. Features move between screens with `AppEnvironment.navigator` and are shown through `<Name>View(environment:)`.

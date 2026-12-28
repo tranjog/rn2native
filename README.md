@@ -6,6 +6,10 @@ Ports a React Native app to native SwiftUI (iOS) and Jetpack Compose (Android) w
 feature by feature and checkpoint by checkpoint. Every checkpoint is gated on parity with the
 running RN app: locked tests, Maestro journeys compared against RN captures, visual and review gates.
 
+The native targets are SwiftUI and Jetpack Compose only: no UIKit or Android View screens, no
+Kotlin Multiplatform, Flutter or shared native UI. Where SwiftUI or Compose can't match the RN app,
+the design system wraps UIKit or an Android View once, and features use that.
+
 > **Status:** `rn2native init` reads React Native apps of many shapes (see
 > [Tried on open-source apps](#tried-on-open-source-apps)). Full ports, through every checkpoint,
 > have been run on one production app so far.

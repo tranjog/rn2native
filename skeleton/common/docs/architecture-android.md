@@ -26,4 +26,7 @@ Layers: `Route → ViewModel → use case → repository → local, network or S
 
 **AND-ARCH-010.** Work a screen does when it first appears (RN's `useEffect(..., [])`) runs once per screen: the ViewModel's `OnAppear` starts it only the first time (`state.appeared`). Work repeated each time the screen comes back into focus (`useFocusEffect`, a `focus` listener) gets its own action. `LaunchedEffect` runs again each time the destination re-enters composition, while the ViewModel lives as long as its back stack entry. *Review.*
 
+**AND-ARCH-011.** Screens are Compose, with no Android Views (`AndroidView`) and no XML layouts in a feature. When Compose can't do something the RN app does (a platform view such as a map or a web view), wrap it once as a component in `:designsystem` and use that.
+*Why:* One UI framework per platform keeps features alike on both, and keeps the interop in one place, reviewed once. *Lint:* Konsist (Android view types in feature code).
+
 Compose conventions (modifier parameters, remembered state) come from ktlint and Slack's Compose rules for Android Lint.
