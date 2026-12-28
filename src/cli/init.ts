@@ -76,6 +76,7 @@ export const init = (args: string[], root = ROOT): Result => {
     ],
     sign_in: analysis.stack.code?.sign_in ? { kind: analysis.stack.code.sign_in.kind, call: analysis.stack.code.sign_in.call, seedable: analysis.stack.code.sign_in.seedable } : null,
     session_keys: analysis.stack.code?.session_keys.map((k) => `${k.key} (${k.store})`) ?? [],
+    navigation_state_keys: analysis.stack.code?.navigation_state_keys?.map((k) => k.key) ?? [],
     scaffold: { written: scaffolded.map((file) => file.path), kept: scaffold.filter((file) => !scaffolded.includes(file)).map((file) => file.path) },
     written: flags.has("dry-run") ? [] : [`${CONFIG_DIR}/analysis.json`, ...(merge.added.length ? [`${CONFIG_DIR}/config.json`] : []), ...(writesEndpoints ? ["shared/api/endpoints.json"] : []), ...scaffolded.map((file) => file.path)],
   };

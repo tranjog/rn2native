@@ -92,6 +92,12 @@ Like `rn-state`, for what a journey stored: the input is RN's storage dump, and 
 comparable record, with `schema` `rn2native-parity-persisted/1` or the project's
 `parity.persisted_schema`. The native probe writes that record itself.
 
+The one `init` writes leaves out the session's keys and the keys that hold React Navigation's saved
+state (its state-persistence recipe: a constant such as `PERSISTENCE_KEY`, or a key such as
+`NAVIGATION_STATE`). The saved state is the screen stack the app was on, which a native app keeps its
+own way; many apps restore it only in development builds. `init` lists the keys it found as
+`navigation_state_keys`.
+
 ## Example: clearing a cache
 
 An app that keeps a snapshot of its stores under `root` reloads a user's progress only when the
