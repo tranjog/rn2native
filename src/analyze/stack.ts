@@ -30,7 +30,17 @@ export type StackFacts = {
   session_keys: SessionKey[];
   /** Where the app renders React Navigation's NavigationContainer: the probe's route listener goes there. */
   navigation_root: { file: string; line: number } | null;
+  /**
+   * Storage keys that hold React Navigation's saved state (its state-persistence recipe): what screen
+   * stack the app was on, which a native app doesn't store the same way, so journeys don't compare it.
+   */
+  navigation_state_keys: Array<{ key: string; file: string; line: number }>;
 };
+
+/** A constant named for navigation state persistence: `NAVIGATION_PERSISTENCE_KEY`, `PERSISTENCE_KEY`, `NAV_STATE_KEY`. */
+const NAV_STATE_NAME = /^(NAV(IGATION)?_?)?PERSIST(ENCE)?_?KEY$|^NAV(IGATION)?_?(STATE|PERSIST(ENCE)?)(_?KEY)?$/i;
+/** A storage key that reads as navigation state: `NAVIGATION_STATE`, `navigationState_v1`, `nav-state`. */
+const NAV_STATE_KEY = /^nav(igation)?[_-]?state/i;
 
 const at = (file: SourceFile, node: Node) => ({ file: file.path, line: node.loc?.start.line ?? 0 });
 
@@ -116,7 +126,7 @@ const operationDocument = (text: string, start: number): string => {
 };
 
 export const detectStack = (files: SourceFile[], known: Map<string, string>, graphqlFiles: Array<{ path: string; text: string }> = []): StackFacts => {
-  const facts: StackFacts = { stores: [], clients: [], endpoints: [], operations: [], sign_in: null, session_keys: [], navigation_root: null };
+  const facts: StackFacts = { stores: [], clients: [], endpoints: [], operations: [], sign_in: null, session_keys: [], navigation_root: null, navigation_state_keys: [] };
   const signIns: SignIn[] = [];
 
   // Key-value store instances, wherever they're made: `export const storage = new MMKV()` is used from other files.
@@ -172,6 +182,10 @@ export const detectStack = (files: SourceFile[], known: Map<string, string>, gra
 
     walk(file.ast, (node, ancestors) => {
       if (node.type === "JSXOpeningElement" && node.name?.name === "NavigationContainer" && !facts.navigation_root) facts.navigation_root = at(file, node);
+      if (node.type === "VariableDeclarator" && node.id?.type === "Identifier" && NAV_STATE_NAME.test(node.id.name)) {
+        const key = stringOf(node.init, known);
+        if (key) facts.navigation_state_keys.push({ key, ...at(file, node) });
+      }
       if (node.type === "TaggedTemplateExpression" && ["gql", "graphql"].includes(dotted(node.tag) ?? "")) {
         facts.operations.push(...graphqlOperations(node.quasi.quasis.map((q: Node) => q.value.cooked ?? "").join(""), file.path));
         return;
@@ -248,6 +262,7 @@ export const detectStack = (files: SourceFile[], known: Map<string, string>, gra
       if (kvWrite || secureWrite) {
         const key = method === "setGenericPassword" ? "keychain" : stringOf(args[0], known);
         if (key && SESSION_KEY.test(key)) facts.session_keys.push({ key, store: secureWrite ? "secure" : "kv", ...at(file, node) });
+        if (key && NAV_STATE_KEY.test(key)) facts.navigation_state_keys.push({ key, ...at(file, node) });
       }
     });
   }
@@ -265,6 +280,9 @@ export const detectStack = (files: SourceFile[], known: Map<string, string>, gra
   facts.operations = unique(facts.operations, (o) => o.name);
   facts.session_keys = unique(facts.session_keys, (k) => `${k.store}:${k.key}`);
   facts.stores = unique(facts.stores, (s) => `${s.kind}:${s.name}`);
+  // Only an app on React Navigation saves its state; elsewhere such a name is a coincidence.
+  const usesReactNavigation = facts.navigation_root !== null || files.some((file) => [...imports(file).values()].some(([pkg]) => pkg.startsWith("@react-navigation/")));
+  facts.navigation_state_keys = usesReactNavigation ? unique(facts.navigation_state_keys, (k) => k.key) : [];
   return facts;
 };
 
