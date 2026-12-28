@@ -1,10 +1,13 @@
 // node --test "src/cli/*.test.ts"
 import assert from "node:assert/strict";
+import { mkdirSync as mkdirTmp, mkdtempSync as mkdtempTmp, writeFileSync as writeTmp } from "node:fs";
+import { tmpdir as tmpdirOf } from "node:os";
+import { join as joinTmp } from "node:path";
 import { test } from "node:test";
 
 import { parseActions } from "./feature.ts";
 import { declaredTests, junitOutcomes, swiftTestingOutcomes, xctestOutcomes } from "./parse.ts";
-import { checkPlan, coveredBy, parsePlan, writesFor, writesProblem } from "./plan.ts";
+import { checkPlan, coveredBy, parsePlan, reanchor, writesFor, writesProblem } from "./plan.ts";
 import { UsageError } from "./result.ts";
 import { checkFlow, judgeOutcomes, outsideWrite } from "./tests.ts";
 
@@ -282,4 +285,25 @@ test("an empty-is-absent line names a fix decision and Op.variable pairs", () =>
   assert.equal(errors("f.x-bug-2").length, 1);
   // A bare operation (no variable) isn't a valid line.
   assert.equal(parsePlan(text("f.x-bug-1", "ForgottenPassword")).errors.length, 1);
+});
+
+test("a citation the re-pinned RN code moved follows its excerpt; one it can't place stays for the check to report", () => {
+  const root = mkdtempTmp(joinTmp(tmpdirOf(), "reanchor-"));
+  mkdirTmp(joinTmp(root, "reference/rn/app"), { recursive: true });
+  const code = ["import x", "", "// added by the new pin", "// and more", "// and more", "", "export const timeout = 10000", "const a = 1", "const a = 1"];
+  writeTmp(joinTmp(root, "reference/rn/app/api.ts"), code.join("\n"));
+  const plan = [
+    "# shop.cart",
+    "",
+    "## skeleton",
+    "- behavior: a load gives up after 10 seconds | reference/rn/app/api.ts:1 `export const timeout = 10000`",
+    "- edge: the value twice | reference/rn/app/api.ts:1 `const a = 1`",
+    "- edge: still near | reference/rn/app/api.ts:2 `import x`",
+    "",
+  ].join("\n");
+  const { text, moved } = reanchor(root, plan);
+  assert.deepEqual(moved, [{ from: "reference/rn/app/api.ts:1", to: "reference/rn/app/api.ts:7" }]);
+  assert.match(text, /api\.ts:7 `export const timeout = 10000`/);
+  assert.match(text, /api\.ts:1 `const a = 1`/, "on two lines: which one is meant isn't known");
+  assert.match(text, /api\.ts:2 `import x`/, "within 3 lines: unchanged");
 });

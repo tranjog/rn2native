@@ -187,6 +187,7 @@ test("the stack in the code: a Redux store, an axios client, REST endpoints, a R
   assert.deepEqual(code.endpoints.map((e) => `${e.method} ${e.path}`), ["POST /auth/login", "GET /v1/products", "GET /v1/products/:id", "POST /v1/carts/current/items", "GET /v1/categories"]);
   assert.deepEqual([code.sign_in?.kind, code.sign_in?.call, code.sign_in?.variables, code.sign_in?.seedable], ["rest", "POST /auth/login", ["email", "password"], true]);
   assert.deepEqual(strip(code.session_keys), [{ key: "auth_token", store: "kv" }, { key: "refresh_token", store: "kv" }], "an instance made in another file; a key from a constant; not last_screen");
+  assert.deepEqual(code.navigation_state_keys.map((k) => k.key), ["NAVIGATION_STATE_V1"], "React Navigation's persistence recipe; not last_screen");
 });
 
 test("the stack in the code: Zustand stores, Apollo, gql operations, a GraphQL sign-in, a key in secure storage", () => {
@@ -350,8 +351,17 @@ test("the state hooks drop what changes from run to run", () => {
   const run = (hook: string, input: unknown) => JSON.parse(execFileSync(join(project, ".rn2native/hooks", hook), { input: JSON.stringify(input), encoding: "utf8" }));
   const state = { route: { current: "Cart", path: ["Main", "Cart"] }, stores: { redux: { cart: { items: ["b", "a"], updatedAt: 9 }, auth: { token: "t", plan: "pro" } } } };
   assert.deepEqual(run("rn-state", { state }), { schema: "rn2native-parity-state/1", route: "Cart", redux: { auth: { plan: "pro" }, cart: { items: ["a", "b"] } } });
-  const dump = { stores: { "mmkv.default": { auth_token: { type: "string", value: "t" }, cart: { type: "string", value: '{"items":[{"id":3,"sku":"x"}],"savedAt":"2026"}' }, theme: { type: "string", value: "dark" } } } };
-  assert.deepEqual(run("rn-persisted", { dump }), { schema: "rn2native-parity-persisted/1", "mmkv.default": { cart: { items: [{ sku: "x" }] }, theme: "dark" } });
+  const dump = {
+    stores: {
+      "mmkv.default": {
+        auth_token: { type: "string", value: "t" },
+        cart: { type: "string", value: '{"items":[{"id":3,"sku":"x"}],"savedAt":"2026"}' },
+        theme: { type: "string", value: "dark" },
+        NAVIGATION_STATE_V1: { type: "string", value: '{"index":1,"routes":[{"name":"Home"},{"name":"Cart"}]}' },
+      },
+    },
+  };
+  assert.deepEqual(run("rn-persisted", { dump }), { schema: "rn2native-parity-persisted/1", "mmkv.default": { cart: { items: [{ sku: "x" }] }, theme: "dark" } }, "the session and the saved navigation state left out");
 });
 
 test("the RN probe parses and holds what the stack needs; PROBE.md names the files", async () => {

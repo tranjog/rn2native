@@ -1,6 +1,6 @@
 // rn2native plan start|check (TOOLING_CONTRACT §2, plan format §4).
 
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { planDiscard } from "./discard.ts";
@@ -110,6 +110,37 @@ export const excerptNear = (root: string) => (ref: string, excerpt: string): boo
   const code = codeAround(root, ref, 3);
   const squash = (s: string) => s.replace(/\s+/g, " ").trim();
   return !!code && squash(code.lines.join(" ")).includes(squash(excerpt));
+};
+
+/**
+ * The plan with each citation whose excerpt moved pointed at its new line: when \`reference/rn\` is
+ * re-pinned, code above a cited line shifts it. The excerpt is the anchor, so a citation moves only when
+ * its excerpt is no longer within 3 lines of the cited line and is on exactly one line of the same file;
+ * anything else is left for the check to report.
+ */
+export const reanchor = (root: string, text: string, file = "plan"): { text: string; moved: Array<{ from: string; to: string }> } => {
+  const near = excerptNear(root);
+  const squash = (s: string) => s.replace(/\s+/g, " ").trim();
+  const lines = text.split("\n");
+  const moved: Array<{ from: string; to: string }> = [];
+  for (const line of parsePlan(text, file).checkpoints.flatMap((cp) => cp.lines)) {
+    if (!("excerpt" in line) || !line.excerpt || !("ref" in line) || !REF.test(line.ref) || near(line.ref, line.excerpt)) continue;
+    const path = line.ref.slice(0, line.ref.lastIndexOf(":"));
+    let code: string[];
+    try {
+      code = readFileSync(join(root, path), "utf8").split("\n");
+    } catch {
+      continue;
+    }
+    const hits = code.flatMap((source, index) => (squash(source).includes(squash(line.excerpt!)) ? [index + 1] : []));
+    if (hits.length !== 1) continue;
+    const to = `${path}:${hits[0]}`;
+    const at = line.line - 1;
+    if (!lines[at]?.includes(line.ref)) continue;
+    lines[at] = lines[at].replace(line.ref, to);
+    moved.push({ from: line.ref, to });
+  }
+  return { text: lines.join("\n"), moved };
 };
 
 /** True when `ref` (reference/rn/<path>:<line>) names an existing file and a line inside it. */
@@ -321,7 +352,10 @@ export const planCheck = (feature: string): Result => {
   const ids = states(manifest, feature).map((s) => s.id);
   const file = planPath(feature);
   if (!existsSync(join(root, file))) return result("plan check", "FAIL", [{ id: "plan-missing", message: `${file} doesn't exist` }]);
-  const parsed = parsePlan(readFileSync(join(root, file), "utf8"), file);
+  // Citations the pinned RN code has shifted follow their excerpts first; the plan is committed below.
+  const { text: anchored, moved } = reanchor(root, readFileSync(join(root, file), "utf8"), file);
+  if (moved.length) writeFileSync(join(root, file), anchored);
+  const parsed = parsePlan(anchored, file);
   const failures = checkPlan(parsed, feature, ids, refExists(root), file, excerptNear(root));
   const proposed = parsed.checkpoints.flatMap((cp) => cp.lines).flatMap((l) => (l.kind === "decision" ? [{ id: l.id, disposition: l.disposition, text: l.text, ref: l.ref }] : []));
   if (decisionsTampered(root, feature, branchBase(root)))
@@ -353,6 +387,7 @@ export const planCheck = (feature: string): Result => {
   return result("plan check", "PASS", [], {
     plan_sha256: sha,
     commit,
+    ...(moved.length ? { reanchored: moved } : {}),
     checkpoints: parsed.checkpoints.map((cp) => ({
       name: cp.name,
       behaviors: cp.lines.filter((l) => l.kind === "behavior").length,
