@@ -26,8 +26,17 @@ export type ToolSet = "write" | "read-only";
 /** How an adapter keeps a read-only role from writing: by limiting its tools, by an OS sandbox, or not at all (the after-run check alone). */
 export type Enforcement = "tools" | "sandbox" | "none";
 
+/**
+ * How capable a role's model must be, without naming one: each adapter picks the model for a tier
+ * itself (tierModel), so no model version is written anywhere and none goes stale.
+ */
+export type Tier = "strong" | "balanced" | "fast";
+export const TIERS: readonly Tier[] = ["strong", "balanced", "fast"];
+
 export type AdapterInput = {
+  /** The model to ask for, or "" for the agent CLI's own default model. */
   model: string;
+  tier: Tier;
   /** The skill's name and its directory (holding SKILL.md). */
   skill: string;
   skillDir: string;
@@ -73,6 +82,20 @@ export const CLAUDE_TOOLS: Record<ToolSet, string> = { write: "Read,Grep,Glob,Ed
 
 export const PI_TOOLS: Record<ToolSet, string> = { write: "read,bash,edit,write", "read-only": "read,grep,find,ls" };
 
+/**
+ * A tier's model on a built-in adapter, by the CLI's own version-free names: "" is the CLI's default
+ * model, the one its maker recommends now. Strong is that default; the cheaper tiers use a smaller
+ * model where the CLI has an alias for one (Claude Code's sonnet and haiku), else the default at a
+ * lower effort (Codex). pi has no default model: a project maps its tiers (agents.json "tiers").
+ */
+export const BUILT_IN_TIERS: Record<string, Partial<Record<Tier, string>>> = {
+  claude: { strong: "", balanced: "sonnet", fast: "haiku" },
+  codex: { strong: "", balanced: "", fast: "" },
+};
+
+/** Codex's reasoning effort for each tier. */
+export const CODEX_EFFORT: Record<Tier, string> = { strong: "high", balanced: "medium", fast: "low" };
+
 export const BUILT_IN: Record<string, Adapter> = {
   claude: {
     name: "claude",
@@ -81,8 +104,7 @@ export const BUILT_IN: Record<string, Adapter> = {
     command: (input) => [
       "claude",
       "-p",
-      "--model",
-      input.model,
+      ...(input.model ? ["--model", input.model] : []),
       "--tools",
       CLAUDE_TOOLS[input.toolSet],
       // Unattended: the tool list is the limit, so nothing waits on a permission prompt.
@@ -102,8 +124,10 @@ export const BUILT_IN: Record<string, Adapter> = {
     command: (input) => [
       "codex",
       "exec",
-      "--model",
-      input.model,
+      ...(input.model ? ["--model", input.model] : []),
+      // The tier as reasoning effort, on whichever model runs.
+      "-c",
+      `model_reasoning_effort="${CODEX_EFFORT[input.tier]}"`,
       "--sandbox",
       input.toolSet === "write" ? "workspace-write" : "read-only",
       "--skip-git-repo-check",
@@ -156,6 +180,7 @@ export const commandAdapter = (name: string, config: CommandAdapterConfig): Adap
     command: (input) => {
       const values: Record<string, string> = {
         model: input.model,
+        tier: input.tier,
         prompt: inlinePrompt({ ...input, attachments: [] }, false),
         task: inlinePrompt({ ...input, attachments: [] }, true),
         skill: input.skill,

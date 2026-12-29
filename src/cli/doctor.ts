@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { type AgentsConfig, loadAgents } from "./agent.ts";
+import { type AgentsConfig, adapterOf, loadAgents } from "./agent.ts";
 import { type Failure, type Result, result } from "./result.ts";
 import { TOOL } from "../home.ts";
 import { injectedStatus } from "./secrets.ts";
@@ -76,7 +76,7 @@ export const agentTools = (agents?: AgentsConfig): Tool[] => {
   } catch {
     return [];
   }
-  const names = new Set(Object.values(config.roles).flatMap((role) => (role.transport ? [] : [role.adapter ?? config.default_adapter ?? ""])).filter(Boolean));
+  const names = new Set(Object.values(config.roles).flatMap((role) => (role.transport ? [] : [adapterOf(config, role) ?? ""])).filter(Boolean));
   return [...names].map((name) => {
     const program = config.adapters?.[name]?.command[0] ?? name;
     return { name: program, needed_for: `agent roles on the ${name} adapter`, probe: [program, "--version"], version: /(\d+\.\d+(?:\.\d+)?)/, required: null, hint: AGENT_HINTS[name] ?? `install ${program} (agents.json "adapters".${name})` };

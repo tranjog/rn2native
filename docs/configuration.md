@@ -7,7 +7,7 @@ A native project's rn2native settings live in its `.rn2native/` folder. This pag
 |---|---|---|
 | `config.json` | The app's ids and packages, secret names, data layer, the RN checkout, reference devices, where checks run, timeouts and the WIP limit: this page | none: `rn2native init` writes it |
 | `analysis.json` | What `rn2native init` found, each fact with the files it came from ([init.md](init.md)) | written by `init` |
-| `agents.json` | Which agent CLI, model and tool set runs each role ([agents.md](agents.md)) | `defaults/agents.json` (Claude Code) |
+| `agents.json` | Which agent CLI runs each role, at which tier, with which tool set ([agents.md](agents.md)) | `defaults/agents.json` (tiers only: the agent is the one rn2native was started from, or the only one installed) |
 | `checks.json` | The checks `rn2native ci`, the pre-push hook and the GitHub workflow run | `defaults/checks.json` (for the layout `rn2native new` writes) |
 | `visual.json` | Visual gate masks and allowlist | `defaults/visual.json` |
 | `agent-excludes` | RN paths agent worktrees never receive | none: required for worktrees |

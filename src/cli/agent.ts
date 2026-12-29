@@ -11,13 +11,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { accountSecrets, findSecrets } from "./account.ts";
-import { type CommandAdapterConfig, type Enforcement, type ToolSet, adapterFor } from "./adapters.ts";
+import { BUILT_IN_TIERS, type CommandAdapterConfig, type Enforcement, TIERS, type Tier, type ToolSet, adapterFor } from "./adapters.ts";
+import { detectedAgent } from "./harnesses.ts";
 import { HANDOFF_ENV, judge, readLog } from "./handoff.ts";
 import { type Result, Stop, UsageError, result } from "./result.ts";
 import { ROOT, config, parseArgs, run, stamp, writeArtifact } from "./util.ts";
 import { TOOL, configFile } from "../home.ts";
 
-export type Role = { adapter?: string; model?: string; tools?: string; transport?: string };
+/** A role: how capable a model it needs (`tier`), or an exact `model` to pin; its tool set; and optionally its own adapter. */
+export type Role = { adapter?: string; tier?: Tier; model?: string; tools?: string; transport?: string };
 
 export type AgentsConfig = {
   schema: "rn2native-agents/2" | "rn2native-agents/1";
@@ -25,6 +27,8 @@ export type AgentsConfig = {
   default_adapter?: string;
   /** Command adapters for agent CLIs that aren't built in (/2). */
   adapters?: Record<string, CommandAdapterConfig>;
+  /** Each adapter's model per tier, where its own default isn't wanted or it has none (pi, command adapters). */
+  tiers?: Record<string, Partial<Record<Tier, string>>>;
   /** /1 only: one command template for every role, with the tool list per set in `tools`. */
   harness?: { command: string[] };
   tools?: Record<string, string>;
@@ -53,7 +57,49 @@ export const upgradeAgents = (agents: AgentsConfig): AgentsConfig => {
  */
 export const DEFAULT_STALL_MINUTES = 45;
 
-export const loadAgents = (path = process.env.RN2NATIVE_AGENTS_CONFIG ?? configFile("agents.json")): AgentsConfig => upgradeAgents(JSON.parse(readFileSync(path, "utf8")));
+/**
+ * The project's agents.json over rn2native's defaults: a project file names only what it changes
+ * (`rn2native start` writes the adapters it chose), and each of its roles is merged into the default
+ * role of that name. A /1 file stands alone.
+ */
+export const mergeAgents = (defaults: AgentsConfig, own: AgentsConfig): AgentsConfig => {
+  if (own.schema === "rn2native-agents/1") return upgradeAgents(own);
+  const roles: Record<string, Role> = { ...defaults.roles };
+  for (const [name, role] of Object.entries(own.roles ?? {})) roles[name] = { ...defaults.roles[name], ...role };
+  const tiers = { ...defaults.tiers };
+  for (const [adapter, map] of Object.entries(own.tiers ?? {})) tiers[adapter] = { ...tiers[adapter], ...map };
+  return { ...defaults, ...own, schema: "rn2native-agents/2", roles, tiers, skills: { ...defaults.skills, ...own.skills }, adapters: { ...defaults.adapters, ...own.adapters } };
+};
+
+export const loadAgents = (path = process.env.RN2NATIVE_AGENTS_CONFIG ?? configFile("agents.json")): AgentsConfig => {
+  const defaults = JSON.parse(readFileSync(join(TOOL, "defaults/agents.json"), "utf8")) as AgentsConfig;
+  return path === join(TOOL, "defaults/agents.json") ? defaults : mergeAgents(defaults, JSON.parse(readFileSync(path, "utf8")));
+};
+
+/** The adapter a role runs on: its own, the project's default, else the agent rn2native was started from or the only one installed. */
+export const adapterOf = (config: AgentsConfig, role: Role, detect: () => string | null = () => detectedAgent()): string | null =>
+  role.adapter ?? config.default_adapter ?? detect();
+
+/**
+ * The model a role asks its adapter for: a pinned `model`, else the project's model for its tier on
+ * that adapter, else the adapter's own (BUILT_IN_TIERS; "" is the CLI's default model). Null when the
+ * adapter has none for the tier (pi, a command adapter) and the project gives none.
+ */
+export const modelOf = (config: AgentsConfig, role: Role, adapter: string): string | null => {
+  if (!isPlaceholder(role.model)) return role.model!;
+  const tier = role.tier ?? "balanced";
+  const own = config.tiers?.[adapter]?.[tier];
+  if (own !== undefined) return own === "" ? "" : isPlaceholder(own) ? null : own;
+  return BUILT_IN_TIERS[adapter]?.[tier] ?? null;
+};
+
+/** A role's model as a label, for records and cache keys: `claude:sonnet`, `codex:default@strong`. */
+export const modelLabel = (config: AgentsConfig, roleName: string): string => {
+  const role = config.roles[roleName];
+  if (!role) return "";
+  const adapter = adapterOf(config, role) ?? "unset";
+  return `${adapter}:${modelOf(config, role, adapter) || "default"}@${role.tier ?? "balanced"}`;
+};
 
 /** A role is unset while its model is empty or a placeholder such as `<model>` or `TODO`. */
 export const isPlaceholder = (model: string | undefined) => !model || /^<.*>$|TODO|TBD|placeholder/i.test(model);
@@ -77,16 +123,26 @@ export const resolve = (agents: AgentsConfig, skill: string, roleOverride: strin
   const entry = config.roles[role];
   if (!entry) throw new UsageError(`unknown role ${role}`);
   if (entry.transport) throw new UsageError(`role ${role} uses ${entry.transport}, not an agent adapter`);
-  if (isPlaceholder(entry.model)) throw new Stop("BLOCKED", { id: "role-unset", message: `role ${role} has no model yet in .rn2native/agents.json` });
   const tools = entry.tools;
   if (tools !== "write" && tools !== "read-only") throw new UsageError(`role ${role}: "tools" must be "write" or "read-only"`);
-  const adapterName = entry.adapter ?? config.default_adapter;
-  if (!adapterName) throw new UsageError(`role ${role} names no adapter, and agents.json has no "default_adapter"`);
+  if (entry.tier && !TIERS.includes(entry.tier)) throw new UsageError(`role ${role}: "tier" must be ${TIERS.join(", ")}`);
+  const adapterName = adapterOf(config, entry);
+  if (!adapterName)
+    throw new Stop("BLOCKED", {
+      id: "agent-unset",
+      message: `no agent chosen for role ${role}: run rn2native start, or set "default_adapter" (claude, codex, pi or one of "adapters") in .rn2native/agents.json`,
+    });
   const adapter = adapterFor(adapterName, config.adapters);
+  const model = modelOf(config, entry, adapterName);
+  if (model === null)
+    throw new Stop("BLOCKED", {
+      id: "role-unset",
+      message: `${adapterName} has no model for role ${role}'s tier (${entry.tier ?? "balanced"}): set "tiers": { "${adapterName}": { "${entry.tier ?? "balanced"}": "<model>" } } in .rn2native/agents.json`,
+    });
   const skillDir = join(TOOL, "skills", skill);
   if (!existsSync(join(skillDir, "SKILL.md"))) throw new UsageError(`no skill at skills/${skill}/SKILL.md in rn2native`);
-  const command = adapter.command({ model: entry.model!, skill, skillDir, toolSet: tools, prompt, dir: dir ?? "", attachments });
-  return { skill, role, adapter: adapter.name, model: entry.model!, provider: adapter.provider(entry.model!), tools, enforcement: adapter.enforcement, command };
+  const command = adapter.command({ model, tier: entry.tier ?? "balanced", skill, skillDir, toolSet: tools, prompt, dir: dir ?? "", attachments });
+  return { skill, role, adapter: adapter.name, model: model || "default", provider: adapter.provider(model), tools, enforcement: adapter.enforcement, command };
 };
 
 /** The worktree's state a read-only run must leave as it was: HEAD and every changed or untracked path outside evidence/. */

@@ -8,12 +8,47 @@ prompt on its command line.
 `.rn2native/agents.json` decides who runs what:
 
 - `skills` maps each skill to a **role**;
-- `roles` give each role an **adapter** (the agent CLI), a **model** and a **tool set**: `write`
-  (read, edit, run commands) or `read-only` (read and search);
+- `roles` give each role a **tier** (how capable a model it needs), a **tool set** (`write`: read,
+  edit, run commands; `read-only`: read and search) and optionally its own **adapter** (agent CLI);
 - `default_adapter` is the adapter of a role that names none;
+- `tiers` maps an adapter's tiers to models, where its own choice isn't wanted;
 - `adapters` declares agent CLIs that aren't built in.
 
-Without a project file, `defaults/agents.json` applies: Claude Code for every role.
+A project's file names only what it changes: it's merged over `defaults/agents.json`, role by role.
+The defaults set each role's tier and tool set, and name no agent and no model.
+
+## Which agent
+
+rn2native has no favorite. A role runs on:
+
+1. its own `adapter`, if it names one;
+2. else the project's `default_adapter` (`rn2native start` asks and writes it);
+3. else the agent CLI rn2native was started from: ask Codex to run the port, and Codex runs it;
+4. else the only agent CLI installed (`claude`, `codex` or `pi`).
+
+With none of these, the run stops with `BLOCKED agent-unset` and asks you to choose.
+
+## Tiers, not model versions
+
+Model versions change too often to write down, so roles name a tier, and each agent picks the model
+for it by its own version-free names:
+
+| Tier | Roles | Claude Code | Codex | pi, command adapters |
+|---|---|---|---|---|
+| `strong` | planning, tests, high-risk review, the panel's proposer | its default model | its default model, high reasoning effort | `tiers` |
+| `balanced` | implementing, reviewing, vision, a panel voter, the panel's writer | `sonnet` | its default model, medium effort | `tiers` |
+| `fast` | the second panel voter | `haiku` | its default model, low effort | `tiers` |
+
+The agent's default model is the one its maker recommends now, so it moves on with each release
+without anyone editing a config. pi and command adapters have no default, so a project names their
+models once:
+
+```json
+{ "schema": "rn2native-agents/2", "default_adapter": "pi",
+  "tiers": { "pi": { "strong": "openrouter/<vendor>/<model>", "balanced": "…", "fast": "…" } } }
+```
+
+To pin one role to an exact model anyway, give it a `model`: `"roles": { "worker": { "model": "<model id>" } }`.
 
 ## Built-in adapters
 
@@ -39,7 +74,8 @@ Attached screenshots, which the vision role compares, go to each agent its own w
 
 ## Any other agent: a command adapter
 
-Declare it under `adapters` with a command template, then name it in a role:
+Declare it under `adapters` with a command template, give it a model for each tier the roles on it
+use, and name it in a role:
 
 ```json
 {
@@ -51,8 +87,11 @@ Declare it under `adapters` with a command template, then name it in a role:
       "enforcement": "none"
     }
   },
+  "tiers": {
+    "cursor": { "balanced": "<a model your Cursor plan offers>" }
+  },
   "roles": {
-    "reviewer": { "adapter": "cursor", "model": "<a model your Cursor plan offers>", "tools": "read-only" }
+    "reviewer": { "adapter": "cursor" }
   }
 }
 ```
@@ -61,7 +100,8 @@ Placeholders:
 
 | Placeholder | Becomes |
 |---|---|
-| `{model}` | The role's model |
+| `{model}` | The role's model: its pinned `model`, else the adapter's model for its tier in `tiers` |
+| `{tier}` | The role's tier: `strong`, `balanced` or `fast` |
 | `{task}` | The skill's text, then the task: for agents without a way to load a skill |
 | `{prompt}` | The task alone |
 | `{skill}`, `{skill_dir}`, `{skill_file}` | The skill's name, its directory, its `SKILL.md` |
@@ -92,14 +132,14 @@ safely: a review that writes is caught, not trusted.
 
 ## The roles
 
-| Role | Skills | Tools | Wants |
-|---|---|---|---|
-| `worker` | implement, scaffold, device, visual | write | A fast, capable coding model |
-| `reasoner` | plan, tests, harvest | write | The strongest planner you have |
-| `reviewer` | review | read-only | A different model from `worker`, so it doesn't share its blind spots |
-| `reviewer-high-risk` | review of high-risk changes | read-only | The strongest model |
-| `vision` | vision (screenshot comparison) | read-only | A model with image input |
-| `panel-proposer`, `panel-voter-a`, `panel-voter-b`, `panel-writer` | panel (settles an escalation) | read-only; the writer writes | Voters from different vendors where you can: the panel's value is independent opinions |
+| Role | Skills | Tools | Tier | Wants |
+|---|---|---|---|---|
+| `worker` | implement, scaffold, device, visual | write | balanced | A fast, capable coding model |
+| `reasoner` | plan, tests, harvest | write | strong | The strongest planner you have |
+| `reviewer` | review | read-only | balanced | A different model from `worker`, so it doesn't share its blind spots |
+| `reviewer-high-risk` | review of high-risk changes | read-only | strong | The strongest model |
+| `vision` | vision (screenshot comparison) | read-only | balanced | A model with image input |
+| `panel-proposer`, `panel-voter-a`, `panel-voter-b`, `panel-writer` | panel (settles an escalation) | read-only; the writer writes | strong (proposer), balanced (voter a, writer), fast (voter b) | Voters from different vendors where you can: the panel's value is independent opinions |
 
 ## Examples
 
@@ -107,12 +147,12 @@ safely: a review that writes is caught, not trusted.
 
 | File | Setup |
 |---|---|
-| `claude.json` | Claude Code for every role (the default) |
-| `codex.json` | Codex for every role; fill in the models your plan offers |
+| `claude.json` | Claude Code for every role |
+| `codex.json` | Codex for every role |
 | `openrouter-pi.json` | pi with OpenRouter models: the mix the first production port used |
 | `mixed.json` | Claude writes, Codex reviews and votes, an OpenRouter model votes too, and a Cursor command adapter is declared |
 
-Copy one to `.rn2native/agents.json` and adjust the models.
+Copy one to `.rn2native/agents.json`, and fill in any `<placeholder>` models.
 
 ## Older configs
 

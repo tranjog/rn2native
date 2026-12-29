@@ -12,7 +12,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { loadAgents } from "./agent.ts";
+import { loadAgents, modelLabel } from "./agent.ts";
 import { type Result, UsageError, result } from "./result.ts";
 import { ROOT, parseArgs, platformArg, stamp, writeArtifact } from "./util.ts";
 import { type Difference, type Verdict, askVision, loadVisualConfig, magick, maskDraws, readMask, size, triageVerdict, visionPrompt } from "./visual.ts";
@@ -208,7 +208,7 @@ const visualMutate = (options: Record<string, string>, root: string): Result => 
       }
   }
   const summary = summarize(rows);
-  writeArtifact(join(root, out, "report.json"), JSON.stringify({ schema: "rn2native-harness-visual/1", platform, model: loadAgents().roles.vision?.model ?? null, screens: screens.length, repeat, summary, rows }, null, 2));
+  writeArtifact(join(root, out, "report.json"), JSON.stringify({ schema: "rn2native-harness-visual/1", platform, model: modelLabel(loadAgents(), "vision") || null, screens: screens.length, repeat, summary, rows }, null, 2));
   return result("harness mutate", "PASS", [], { gate: "visual", platform, screens: screens.length, repeat, summary, report: join(out, "report.json") }, { artifacts: out });
 };
 
