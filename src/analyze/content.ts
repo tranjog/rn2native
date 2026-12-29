@@ -102,7 +102,7 @@ const commonDir = (dirs: string[]): string => {
 
 const ASSET = /\.(png|jpe?g|ttf|otf|mp3|mp4)$/i;
 const KIND_DIR = /^(images?|img|icons?|fonts?|sounds?|audio|videos?|media|lottie|illustrations)$/i;
-const SKIP_TOP = new Set(["ios", "android", "node_modules", "web", "public", "docs", "e2e", "detox", "__tests__", "fastlane", "patches", "scripts"]);
+const SKIP_TOP = new Set(["ios", "android", "node_modules", "web", "public", "docs", "e2e", "detox", "__tests__", "fastlane", "patches", "scripts", "coverage"]);
 
 /** A folder that is a project of its own (a web service, another package): not the app. */
 export const ownProject = (tree: RnTree, dir: string) => ["package.json", "go.mod", "Cargo.toml", "pyproject.toml"].some((file) => tree.read(dir, file) !== null);
@@ -128,7 +128,17 @@ export const detectAssets = (tree: RnTree): Fact<{ dirs: string[]; strip_prefixe
     prefixes.add(`${top}/`);
   }
   // Longest first: a key drops the most specific prefix it has.
-  const strip_prefixes = [...prefixes].sort((a, b) => b.length - a.length || a.localeCompare(b));
+  let strip_prefixes = [...prefixes].sort((a, b) => b.length - a.length || a.localeCompare(b));
+  // Folders whose files would share keys with another's once the prefix is gone (one per brand of a
+  // white-label app: assets_a/logo.png, assets_b/logo.png) keep their prefix, so every key is one file.
+  const keyOf = (file: string) => {
+    const prefix = strip_prefixes.find((p) => file.startsWith(p)) ?? "";
+    return file.slice(prefix.length).replace(/\.[^./]+$/, "").replace(/\/assets\//g, "/").replace(/@\dx$/, "").toLowerCase().replace(/[^a-z0-9]+/g, "_");
+  };
+  const owners = new Map<string, Set<string>>();
+  for (const file of files) owners.set(keyOf(file), (owners.get(keyOf(file)) ?? new Set()).add(file.split("/")[0]));
+  const clashing = new Set([...owners.values()].filter((tops) => tops.size > 1).flatMap((tops) => [...tops]));
+  if (clashing.size) strip_prefixes = strip_prefixes.filter((p) => !clashing.has(p.split("/")[0]));
   return { value: { dirs, strip_prefixes }, from: files.slice(0, 20) };
 };
 

@@ -271,12 +271,12 @@ const NAVIGATING = new Set(["navigate", "replace", "reset", "push", "dispatch", 
  * wait for the user and don't count. A call made under no session condition, beside calls that
  * are, is taken as the other session's; a session with no call stays on the component's screen.
  */
-export const navigatesTo = (body: Node, code: string, known: Map<string, string>): Array<{ name: string; session: Session | null }> => {
+export const navigatesTo = (body: Node, code: string, known: Map<string, string>, names: Set<string> = NAVIGATING): Array<{ name: string; session: Session | null }> => {
   const out: Array<{ name: string; session: Session | null }> = [];
   walk(body, (node, ancestors) => {
     if (node.type !== "CallExpression" && node.type !== "OptionalCallExpression") return;
     const callee = node.callee?.type === "Identifier" ? node.callee.name : (node.callee?.property?.name ?? "");
-    if (!NAVIGATING.has(callee)) return;
+    if (!names.has(callee)) return;
     // A call in a JSX attribute (onPress, …) waits for the user: it isn't where a session lands.
     if (ancestors.some((a) => a.type === "JSXAttribute")) return;
     let name = stringOf(node.arguments?.[0], known);
@@ -295,6 +295,71 @@ export const navigatesTo = (body: Node, code: string, known: Map<string, string>
 };
 
 
+/**
+ * The navigating calls, with the app's own wrappers: a function that passes its first parameter on
+ * to one (`const navigationReset = (screen) => navigationRef.dispatch(CommonActions.reset({ routes: [{ name: screen }] }))`).
+ */
+export const navigatingNames = (files: SourceFile[]): Set<string> => {
+  const names = new Set(NAVIGATING);
+  for (let round = 0; round < 2; round++)
+    for (const file of files)
+      walk(file.ast, (node) => {
+        const fn = node.type === "FunctionDeclaration" ? node : node.type === "VariableDeclarator" && ["ArrowFunctionExpression", "FunctionExpression"].includes(node.init?.type) ? node.init : null;
+        const name: string | undefined = node.id?.name;
+        const param = fn?.params?.[0];
+        if (!fn || !name || names.has(name) || param?.type !== "Identifier") return;
+        let forwards = false;
+        walk(fn.body, (inner) => {
+          if (forwards || (inner.type !== "CallExpression" && inner.type !== "OptionalCallExpression")) return;
+          const callee = inner.callee?.type === "Identifier" ? inner.callee.name : (inner.callee?.property?.name ?? "");
+          if (!NAVIGATING.has(callee) && !names.has(callee)) return;
+          // As the route's name: the first argument, or a `name:` (reset({ routes: [{ name: screen }] })).
+          const first = inner.arguments?.[0];
+          if (first?.type === "Identifier" && first.name === param.name) forwards = true;
+          walk(inner.arguments, (arg) => {
+            if (arg.type === "ObjectProperty" && (arg.key?.name ?? arg.key?.value) === "name" && arg.value?.type === "Identifier" && arg.value.name === param.name) forwards = true;
+          });
+        });
+        if (forwards) names.add(name);
+      });
+  return names;
+};
+
+const CONDITIONS = new Set(["IfStatement", "ConditionalExpression", "LogicalExpression", "SwitchCase"]);
+
+/**
+ * Where the app sends each session from a launch screen that shows nothing itself: one function,
+ * anywhere in the app (an auth provider, an effect), that navigates under a sign-in condition and,
+ * failing every condition, somewhere else (`if (isAuthenticated) return reset(Unlock); … reset(Intro)`).
+ * Only the root navigator's routes count, and only outside the screens' own files: a screen
+ * navigates after the user acts, the launch is decided before any screen is chosen. Null unless
+ * exactly one answer is found.
+ */
+export const appRedirect = (files: SourceFile[], names: Set<string>, known: Map<string, string>, rootRoutes: Set<string>, screenFiles: Set<string> = new Set()): { "signed-in": string; "signed-out": string; from: string } | null => {
+  const found: Array<{ "signed-in": string; "signed-out": string; from: string }> = [];
+  for (const file of files) {
+    if (/\.web\.[jt]sx?$/.test(file.path) || screenFiles.has(file.path)) continue;
+    walk(file.ast, (node) => {
+      const fn = ["FunctionDeclaration", "ArrowFunctionExpression", "FunctionExpression"].includes(node.type) ? node : null;
+      if (!fn || fn.body?.type !== "BlockStatement") return;
+      const calls: Array<{ name: string; session: Session | null; conditions: number; line: number }> = [];
+      walk(fn.body, (inner, ancestors) => {
+        if (inner.type !== "CallExpression" && inner.type !== "OptionalCallExpression") return;
+        const callee = inner.callee?.type === "Identifier" ? inner.callee.name : (inner.callee?.property?.name ?? "");
+        if (!names.has(callee) || ancestors.some((a) => a.type === "JSXAttribute")) return;
+        const name = stringOf(inner.arguments?.[0], known);
+        if (!name || !rootRoutes.has(name)) return;
+        calls.push({ name, session: sessionAbove(inner, ancestors, file.code), conditions: ancestors.filter((a) => CONDITIONS.has(a.type)).length, line: inner.loc?.start.line ?? 0 });
+      });
+      const signedIn = calls.find((c) => c.session === "signed-in" && c.conditions === 1);
+      const fallback = calls.filter((c) => c.conditions === 0 && c.session !== "signed-in").at(-1);
+      if (signedIn && fallback && signedIn.name !== fallback.name) found.push({ "signed-in": signedIn.name, "signed-out": fallback.name, from: `${file.path}:${signedIn.line}` });
+    });
+  }
+  const distinct = new Set(found.map((f) => `${f["signed-in"]}>${f["signed-out"]}`));
+  return distinct.size === 1 ? found[0] : null;
+};
+
 // --- React Navigation --------------------------------------------------------------------------
 
 const KIND: Array<[RegExp, Route["kind"]]> = [
@@ -311,7 +376,12 @@ const reactNavigation = (files: SourceFile[], tree: RnTree, known: Map<string, s
   const navigators: Navigator[] = [];
   const cache = new Map(files.map((file) => [file.path, file]));
   // Which component renders which navigator, to nest them.
-  const renders = new Map<string, string>();
+  const renders = new Map<string, Navigator>();
+  // One navigator object rendered by several components (`const Stack = createStackNavigator()`,
+  // then <Stack.Navigator> in OnboardingStack, ProfileStack, …) is a navigator per component:
+  // each <X.Navigator> element's own, by the element.
+  const byElement = new Map<Node, Navigator>();
+  const split = new Set<Navigator>();
 
   for (const file of files) {
     const local = new Map<string, Navigator>();
@@ -355,15 +425,24 @@ const reactNavigation = (files: SourceFile[], tree: RnTree, known: Map<string, s
       const navigator = local.get(object) ?? navigators.find((n) => n.id === object);
       if (!navigator) return;
       if (member === "Navigator") {
-        navigator.initial ??= stringOf(attribute(node, "initialRouteName"), known);
         const owner = [...ancestors].reverse().find((a) => ["FunctionDeclaration", "VariableDeclarator", "ClassDeclaration"].includes(a.type));
-        const ownerName = owner?.id?.name;
-        if (ownerName) {
-          renders.set(ownerName, navigator.id);
-          navigator.owner = ownerName;
+        const ownerName: string | undefined = owner?.id?.name;
+        let instance = navigator;
+        if (ownerName && navigator.owner && navigator.owner !== ownerName) {
+          instance = renders.get(ownerName) ?? { id: ownerName, kind: navigator.kind, file: file.path, initial: null, routes: [], owner: ownerName };
+          if (!navigators.includes(instance)) navigators.push(instance);
+          split.add(navigator);
         }
+        instance.initial ??= stringOf(attribute(node, "initialRouteName"), known);
+        if (ownerName) {
+          renders.set(ownerName, instance);
+          instance.owner = ownerName;
+        }
+        byElement.set(node, instance);
       }
       if (member === "Screen") {
+        const element = [...ancestors].reverse().find((a) => a.type === "JSXElement" && byElement.has(a));
+        const navigator = (element && byElement.get(element)) ?? local.get(object) ?? navigators.find((n) => n.id === object)!;
         const routeName = stringOf(attribute(node, "name"), known);
         if (!routeName) return;
         // component={X}, or getComponent={() => X} (loaded on first use).
@@ -378,12 +457,24 @@ const reactNavigation = (files: SourceFile[], tree: RnTree, known: Map<string, s
       }
     });
   }
-  for (const navigator of navigators)
+  // Navigators of the same name in different files (two `const Stack`s): each takes the name of the
+  // component rendering it, so nesting and the root are told apart.
+  const kept = navigators.filter((n) => n.routes.length > 0);
+  const named = (id: string) => kept.filter((n) => n.id === id).length;
+  for (const navigator of kept)
+    if ((named(navigator.id) > 1 || split.has(navigator)) && navigator.owner && !kept.some((n) => n.id === navigator.owner)) {
+      navigator.id = navigator.owner;
+      for (const route of navigator.routes) route.navigator = navigator.id;
+    }
+  for (const navigator of kept)
     for (const route of navigator.routes) {
-      const child = route.component ? (renders.get(route.component) ?? navigators.find((n) => n.id === route.component)?.id) : undefined;
+      // component={Stacks.OnboardingStack}: a namespace import, matched by its last name too.
+      const last = route.component?.split(".").pop();
+      const rendered = route.component ? (renders.get(route.component) ?? (last ? renders.get(last) : undefined)) : undefined;
+      const child = rendered?.id ?? (route.component ? kept.find((n) => n.id === route.component)?.id : undefined);
       if (child && child !== navigator.id) route.child = child;
     }
-  return navigators.filter((n) => n.routes.length > 0);
+  return kept;
 };
 
 // --- Expo Router ---------------------------------------------------------------------------------
@@ -640,18 +731,38 @@ export const detectNavigation = (
     else if (roots.length === 1) route = openingScreen(navigators, roots[0], hasSessions ? session : null);
     if (route) launch[session] = { value: { screen: route.name, test_id: route.test_id }, from: [`${route.file}:${route.line}`] };
   }
+  const names = navigatingNames(files);
+  let suggested: Record<Session, Launch> | null = null;
+  let redirectFrom = "";
   // No screen rendered on a session condition: the launch screen may send each session on itself.
   if (!hasSessions && !bySession && launch["signed-in"]) {
     const start = routes.find((r) => r.name === launch["signed-in"]!.value.screen);
     const file = start ? files.find((f) => f.path === start.file) : undefined;
     const found = start && file ? resolveComponent(file, start.component, tree, new Map(files.map((f) => [f.path, f])), defined) : null;
-    const targets = found ? navigatesTo(found.body, found.code, known) : [];
+    const targets = found ? navigatesTo(found.body, found.code, known, names) : [];
     for (const session of ["signed-in", "signed-out"] as const) {
       const target = targets.find((t) => t.session === session);
       const route = target ? (routes.find((r) => r.name === target.name && r.navigator === start!.navigator) ?? routes.find((r) => r.name === target.name)) : undefined;
       const child = route?.child ? navigators.find((n) => n.id === route.child) : undefined;
       const lands = child ? (openingScreen(navigators, child, null) ?? route) : route;
       if (lands) launch[session] = { value: { screen: lands.name, test_id: lands.test_id }, from: [`${start!.file}:${start!.line}`, `${lands.file}:${lands.line}`] };
+    }
+    // A launch screen that sends no one on, while the app does from elsewhere (an auth provider
+    // resets the navigator once the session is read): a suggestion, for the operator to confirm.
+    if (!targets.length && start && library === "react-navigation") {
+      const rootRoutes = new Set(routes.filter((r) => r.navigator === start.navigator).map((r) => r.name));
+      const screenFiles = new Set(routes.map((r) => r.screen_file).filter((f): f is string => Boolean(f)));
+      const redirect = appRedirect(files, names, known, rootRoutes, screenFiles);
+      if (redirect) {
+        const landing = (name: string): Launch => {
+          const route = routes.find((r) => r.name === name && r.navigator === start.navigator)!;
+          const child = route.child ? navigators.find((n) => n.id === route.child) : undefined;
+          const lands = (child && openingScreen(navigators, child, null)) || route;
+          return { screen: lands.name, test_id: lands.test_id };
+        };
+        suggested = { "signed-in": landing(redirect["signed-in"]), "signed-out": landing(redirect["signed-out"]) };
+        redirectFrom = redirect.from;
+      }
     }
   }
   // No route is signed out, but a component is shown instead of the navigator when signed out
@@ -687,7 +798,23 @@ export const detectNavigation = (
       if (testId && launch["signed-in"]?.value.test_id === testId) launch["signed-in"] = { ...launch["signed-in"], value: { ...launch["signed-in"].value, test_id: null } };
     }
   }
-  const settled = Boolean(launch["signed-in"] && launch["signed-out"]) && launch["signed-in"]?.value.screen !== launch["signed-out"]?.value.screen;
+  // The suggestion replaces the empty launch screen: config gets no launch until it's confirmed.
+  const launchScreen = launch["signed-in"]?.value.screen;
+  if (suggested) {
+    delete launch["signed-in"];
+    delete launch["signed-out"];
+    const compact = Object.fromEntries(Object.entries(suggested).map(([session, l]) => [session, { screen: l.screen, ...(l.test_id ? { test_id: l.test_id } : {}) }]));
+    questions.push({
+      id: "launch-redirect",
+      key: "launch",
+      message: `the launch screen, ${launchScreen}, shows nothing and sends no one on; ${redirectFrom} sends signed-in users to ${suggested["signed-in"].screen} and everyone else to ${suggested["signed-out"].screen}: confirm, or set launch`,
+      suggested: JSON.stringify(compact),
+    });
+    for (const session of ["signed-in", "signed-out"] as const)
+      if (!suggested[session].test_id)
+        questions.push({ id: `launch-test-id-${session}`, key: `launch.${session}.test_id`, message: `the ${session} launch screen, ${suggested[session].screen}, renders no testID rn2native can read: which test ID shows it has loaded?` });
+  }
+  const settled = Boolean(suggested) || (Boolean(launch["signed-in"] && launch["signed-out"]) && launch["signed-in"]?.value.screen !== launch["signed-out"]?.value.screen);
   const pattern = screenTestIdPattern(routes);
 
   if (!library) questions.push({ id: "navigation", key: "launch", message: "no navigation library rn2native reads (React Navigation, Expo Router, Wix Navigation): set launch.signed-in and launch.signed-out" });

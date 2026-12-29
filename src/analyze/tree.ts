@@ -7,7 +7,8 @@ import { join, relative } from "node:path";
 export type Fact<T> = { value: T; from: string[] };
 
 /** Something only the owner can settle: what it's about, why, and the config key that settles it. */
-export type Question = { id: string; key: string; message: string };
+/** `suggested`: a value rn2native read from the source but can't be sure of, offered as the answer. */
+export type Question = { id: string; key: string; message: string; suggested?: string };
 
 export type PackageJson = {
   name?: string;

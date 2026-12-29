@@ -97,7 +97,8 @@ export const constants = (files: SourceFile[]): Map<string, string> => {
     walk(file.ast, (node) => {
       if (node.type === "VariableDeclarator" && node.id?.type === "Identifier") object(node.id.name, node.init);
       if (node.type === "TSEnumDeclaration")
-        for (const member of node.members ?? []) {
+        // Babel 8 puts the members in a TSEnumBody; earlier parsers, on the declaration.
+        for (const member of node.body?.members ?? node.members ?? []) {
           const key = member.id?.name ?? member.id?.value;
           if (key && member.initializer?.type === "StringLiteral") out.set(`${node.id.name}.${key}`, member.initializer.value);
         }
