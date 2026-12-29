@@ -18,6 +18,7 @@ import { parse } from "yaml";
 import { accountSecrets, redact } from "./account.ts";
 import { isCommitted } from "./checkpoint.ts";
 import { ciRun, loadChecks, readRecord, renderChecklist } from "./ci.ts";
+import { WORKFLOW, ciMode, runsLocally } from "./ci-setup.ts";
 import { lastGateResult, summaryPath, writeSummary } from "./commit.ts";
 import { releaseLock } from "./device.ts";
 import { prFeedback } from "./feedback.ts";
@@ -319,6 +320,12 @@ export const issueOf = (checkpoint: string): number[] => {
 export type FollowUpCommit = { sha: string; subject: string; trailers: string[] };
 
 /** A merged feature's follow-up PR body: the commits since main, each with its `Port-` trailers, and the checks. */
+/** The PR body's checks: the local checklist, or where GitHub runs them when nothing runs locally. */
+export const checksSection = (root: string, commit: string): string =>
+  runsLocally(ciMode(root))
+    ? renderChecklist(loadChecks(root), readRecord(root, commit), commit)
+    : `## Checks\n\nGitHub Actions runs \`rn2native ci --tier pr\` on this PR (\`${WORKFLOW}\`).`;
+
 export const renderFollowUpBody = (feature: string, commits: FollowUpCommit[], checklist: string, issues: number[] = []): string =>
   [
     `Follow-up to \`${feature}\`, which main already accepts on iOS and Android: commits made on its branch after its PR merged, such as the owner's bug decisions or a repair checkpoint.`,
@@ -369,15 +376,16 @@ const prFollowUp = (root: string, feature: string, runId: string, flags: Set<str
   // Issues whose repair checkpoints this follow-up adds (not ones an earlier follow-up landed).
   const onMain = new Set(parsePlan(git(root, "show", `${branchBase(root)}:${planPath(feature)}`).stdout).checkpoints.map((cp) => cp.name));
   const issues = [...new Set(checkpointsOf(root, feature).flatMap((cp) => (onMain.has(cp.name) ? [] : issueOf(cp.name))))];
-  const bodyOf = () => redact(renderFollowUpBody(feature, commits, renderChecklist(loadChecks(root), readRecord(root, head()), head()), issues), accountSecrets());
+  const bodyOf = () => redact(renderFollowUpBody(feature, commits, checksSection(root, head()), issues), accountSecrets());
   const title = `${feature}: follow-up`;
   const bodyPath = join("evidence/pr", `${feature}-followup-${stamp()}.md`);
   if (flags.has("dry-run")) {
     writeArtifact(join(root, bodyPath), bodyOf());
     return result("pr open", "PASS", [], { dry_run: true, follow_up: true, title, body_path: bodyPath, url: null }, { run_id: runId, artifacts: bodyPath });
   }
-  const checks = ciRun(root, { tier: "pr" });
-  if (checks.status !== "PASS") return result("pr open", checks.status, checks.failures, { ci: checks.data, url: null }, { run_id: runId, artifacts: checks.artifacts });
+  // With the checks on GitHub only, the workflow runs them on the PR instead.
+  const checks = runsLocally(ciMode(root)) ? ciRun(root, { tier: "pr" }) : null;
+  if (checks && checks.status !== "PASS") return result("pr open", checks.status, checks.failures, { ci: checks.data, url: null }, { run_id: runId, artifacts: checks.artifacts });
   const body = bodyOf();
   writeArtifact(join(root, bodyPath), body);
   const { url, created } = publishPr(root, branchFor(feature), title, body, flags);
@@ -426,7 +434,7 @@ const prOpen = (args: string[]): Result => {
   const bodyWith = (checklist: string) =>
     redact(renderBody({ feature, plan: plannedText, scopes, escalations: escalationsFor(root, feature), choices: readChoices(root, feature), flows, guarded, tests, checklist, outside: commitsOutsideMm(root), approved: new Set(readDecisions(root, feature).keys()) }), accountSecrets());
   const head = () => git(root, "rev-parse", "HEAD").stdout.trim();
-  const checklist = () => renderChecklist(loadChecks(root), readRecord(root, head()), head());
+  const checklist = () => checksSection(root, head());
   const title = `${feature}: native iOS and Android`;
   const bodyPath = join("evidence/pr", `${feature}-${stamp()}.md`);
   const accepted = { feature, flows: flows.map((f) => ({ id: f.flow.id, platforms: f.platforms })) };
@@ -444,8 +452,8 @@ const prOpen = (args: string[]): Result => {
 
   // The local checks replace CI (#64): opening, updating or readying the PR needs them to pass on
   // the commit it pushes. Checks that passed on an earlier commit, with no relevant changes since, aren't rerun.
-  const checks = ciRun(root, { tier: "pr" });
-  if (checks.status !== "PASS") return result("pr open", checks.status, checks.failures, { ci: checks.data, url: null }, { run_id: started.run_id, artifacts: checks.artifacts });
+  const checks = runsLocally(ciMode(root)) ? ciRun(root, { tier: "pr" }) : null;
+  if (checks && checks.status !== "PASS") return result("pr open", checks.status, checks.failures, { ci: checks.data, url: null }, { run_id: started.run_id, artifacts: checks.artifacts });
   const body = bodyWith(checklist());
   writeArtifact(join(root, bodyPath), body);
 

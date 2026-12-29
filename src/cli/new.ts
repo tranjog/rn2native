@@ -11,6 +11,7 @@ import { basename, dirname, join, relative } from "node:path";
 
 import { appIdentity, codePrefix, dataSettings, iosProduct, packagePath, androidAppPackage, secretsSettings } from "../app.ts";
 import { ROOT, TOOL, configFile, tool } from "../home.ts";
+import { applyCiMode, ciMode } from "./ci-setup.ts";
 import { type Result, Stop, UsageError, result } from "./result.ts";
 import { type Run, parseArgs, run } from "./util.ts";
 
@@ -96,7 +97,10 @@ export const newProject = (args: string[]): Result => {
       writeFileSync(target, data.includes(0) ? data : substitute(data.toString("utf8"), values));
       if (statSync(source).mode & 0o111) chmodSync(target, 0o755);
     }
-  const data = { platforms, written, kept, launch_route: values.__launch_route__ || null };
+  // Where the checks run (ci in .rn2native/config.json, local by default): the pre-push hook, a GitHub workflow or both.
+  const checks = applyCiMode(ROOT, ciMode(ROOT), flags.has("dry-run"));
+  written.push(...checks.written);
+  const data = { platforms, written, kept, ci: ciMode(ROOT), launch_route: values.__launch_route__ || null };
   if (flags.has("dry-run")) return result("new", "PASS", [], data);
   // What the generators make from shared/: the copy, test IDs, tokens and config the skeleton's code uses.
   const gen = run(tool("gen"), platforms.map((p) => (p === "ios" ? "swift" : "kotlin")), { cwd: ROOT, timeoutMinutes: 10 });
@@ -108,6 +112,7 @@ export const newProject = (args: string[]): Result => {
     next: [
       ...(values.__launch_route__ ? [] : ["set launch in .rn2native/config.json: the skeleton opens on an empty route"]),
       "rn2native app build --platform <p> --app native --variant e2e, then rn2native scaffold apply feature <feature> --platform both",
+      ...(ciMode(ROOT) === "local" ? ["the checks run locally, in the pre-push hook: to run them on GitHub Actions instead or as well, rn2native ci setup --mode github|both"] : []),
     ],
   });
 };

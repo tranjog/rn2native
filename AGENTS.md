@@ -15,6 +15,7 @@ Read [docs/concepts.md](docs/concepts.md) first, then the part of
 | Run one test file | `cd test/fixture-project && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test ../../src/<path>.test.ts` |
 | See every command | `bin/rn2native --help` |
 | Check the machine | `bin/rn2native doctor` |
+| Pack the npm package | `npm pack` (compiles `src/` to `.js` beside each file, then removes them: `scripts/compile.ts`) |
 
 Tests run from `test/fixture-project`, a synthetic native project. `test/rn-apps/` holds small
 synthetic RN apps for `init`'s analysis; add one when a new app shape needs covering.

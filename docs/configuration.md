@@ -17,6 +17,7 @@ elsewhere:
   "secrets": { "prefix": "APP", "rn_values": "src/config/config.json" },
   "data": { "api": "rest", "android_module": ":data" },
   "rn_checkout": "../example-rn-app",
+  "ci": "local",
   "rn_reference_devices": { "ios": "<simulator UDID>", "android": "<AVD name>" },
   "no_progress_cycles": 2,
   "pr_wip_limit": 2,
@@ -75,6 +76,28 @@ only which keys are set, never their values.
 SDK keys and endpoints. Native must use the same ones. Set real secrets yourself, in the same two
 places; with neither `rn_values` nor `rn_sources.config`, `rn2native config secrets` stops with
 `BLOCKED rn-values-unset`.
+
+## `ci`: where the checks run
+
+The checks `.rn2native/checks.json` lists (`rn2native ci`) run in one of three places. Set it with
+`rn2native ci setup --mode <mode>`, which writes the value here and the files the mode needs, for the
+project to commit. `rn2native new` sets up the mode configured, `local` when unset.
+
+| Mode | The checks run |
+|---|---|
+| `local` (default) | On the developer's Mac: the pre-push hook (`.githooks/pre-push`), and `rn2native pr open` before it pushes. No hosted runners, and no secrets on GitHub. |
+| `github` | On GitHub Actions only: `.github/workflows/rn2native.yml` runs the pr tier on each pull request, on a macOS runner. The hook is turned off, and `pr open` pushes without running them. |
+| `both` | The two. |
+
+The workflow runs the rn2native version it was generated with, from npm, so rerun `ci setup` after
+upgrading. It needs, as repository secrets on GitHub:
+
+- each value `shared/config/production.json` injects, by its environment name (`APP_<KEY>`), which
+  the workflow passes to Gradle and writes into `ios/Config/Secrets.xcconfig`;
+- `RN2NATIVE_CHECKOUT_TOKEN`, a token that can read the RN app's repository, when `reference/rn`
+  points at a private repository other than this one. Without it the workflow uses its own token.
+
+`ci setup` lists what's missing in its `notes`. It removes a workflow only when it generated it.
 
 ## `data`: GraphQL, REST or both
 
