@@ -118,5 +118,6 @@ with `npm test`, against synthetic projects and RN apps in `test/`.
 
 ## License
 
-[MIT](LICENSE). The code rn2native copies into your project (the native skeleton, the feature
-templates, the hooks and the probe) is yours to use and license as you like.
+[MIT](LICENSE). That covers the code rn2native copies into your project too (the native skeleton,
+the feature templates, the hooks and the probe), so your app can use, change and ship it, closed
+source included.
