@@ -290,3 +290,124 @@ export function T() { return <TestStack.Navigator><TestStack.Screen name="X" com
   assert.deepEqual(launch(a), { "signed-in": { screen: "Home", test_id: "home" }, "signed-out": { screen: "SignIn", test_id: "signIn" } });
   assert.deepEqual(a.questions.map((q) => q.id).filter((id) => /navigator|gate|launch/.test(id)), []);
 });
+
+// React Navigation 5/6 apps: route names in a TypeScript string enum, one navigator object
+// rendered by several stack components, screens through a namespace import, and the launch
+// decided by an auth provider resetting the navigator through the app's own helper.
+const V6 = { dependencies: { ...RN.dependencies, "@react-navigation/native": "6.0.10", "@react-navigation/native-stack": "6.6.1", "@react-navigation/bottom-tabs": "6.2.0" } };
+const v6App = () =>
+  app({
+    "package.json": { name: "bank", ...V6 },
+    "app.json": { name: "Bank" },
+    "tsconfig.json": { compilerOptions: { baseUrl: ".", paths: { "@types/*": ["src/types/*"], "@screens/*": ["src/screens/*"], "@navigation/*": ["src/navigation/*"] } } },
+    "src/types/routes.ts": `export enum RootRoute { Splash = 'Splash', Welcome = 'Welcome', Unlock = 'Unlock', Wallet = 'Wallet', Settings = 'Settings' }
+export enum SettingsRoute { Profile = 'Profile', Security = 'Security' }
+export enum WalletRoute { Balance = 'Balance', Send = 'Send' }`,
+    "src/screens/index.ts": `export { Splash } from './Splash'
+export { Welcome } from './Welcome'
+export { Unlock } from './Unlock'
+export { Profile } from './Profile'
+export { Security } from './Security'
+export { Balance } from './Balance'
+export { Send } from './Send'`,
+    "src/screens/Splash.tsx": `export const Splash = () => <Layout />`,
+    "src/screens/Welcome.tsx": `export const Welcome = () => <View testID="welcome-screen" />`,
+    "src/screens/Unlock.tsx": `import { navigationReset } from '@navigation/methods'
+export const Unlock = () => {
+  const onUnlocked = async () => {
+    if (hasPromptedLoginPreference) return navigationReset(RootRoute.Settings)
+    navigationReset(RootRoute.Wallet)
+  }
+  return <View testID="unlock-screen" />
+}`,
+    "src/screens/Profile.tsx": `export const Profile = () => <View testID="profile-screen" />`,
+    "src/screens/Security.tsx": `export const Security = () => <View />`,
+    "src/screens/Balance.tsx": `export const Balance = () => <View testID="balance-screen" />`,
+    "src/screens/Send.tsx": `export const Send = () => <View />`,
+    "src/navigation/methods.ts": `export const navigationRef = createNavigationContainerRef()
+export const navigationReset = (screen: string, params?: object) => {
+  if (navigationRef.isReady()) navigationRef.dispatch(CommonActions.reset({ index: 0, routes: [{ name: screen, params }] }))
+}
+export const openItem = (item: Item) => navigationRef.navigate('Detail', { item })`,
+    "src/navigation/stacks.tsx": `import * as Screens from '@screens/index'
+const Stack = createNativeStackNavigator()
+const WalletStack = () => (
+  <Stack.Navigator><Stack.Screen name={WalletRoute.Balance} component={Screens.Balance} /><Stack.Screen name={WalletRoute.Send} component={Screens.Send} /></Stack.Navigator>
+)
+const SettingsStack = () => (
+  <Stack.Navigator><Stack.Screen name={SettingsRoute.Profile} component={Screens.Profile} /><Stack.Screen name={SettingsRoute.Security} component={Screens.Security} /></Stack.Navigator>
+)
+export { WalletStack, SettingsStack }`,
+    "src/navigation/Navigator.tsx": `import * as Stacks from '@navigation/stacks'
+import * as Screens from '@screens/index'
+export const Navigator = () => {
+  const Stack = createNativeStackNavigator()
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name={RootRoute.Splash} component={Screens.Splash} />
+      <Stack.Screen name={RootRoute.Welcome} component={Screens.Welcome} />
+      <Stack.Screen name={RootRoute.Unlock} component={Screens.Unlock} />
+      <Stack.Screen name={RootRoute.Wallet} component={Stacks.WalletStack} />
+      <Stack.Screen name={RootRoute.Settings} component={Stacks.SettingsStack} />
+    </Stack.Navigator>
+  )
+}`,
+    "src/providers/AuthProvider.tsx": `import { navigationReset } from '@navigation/methods'
+export const AuthProvider = ({ children }) => {
+  const redirectUser = async () => {
+    const { isAuthenticated, onboardingStep } = await getSessionState()
+    if (isAuthenticated) {
+      if (pendingReset) return navigationReset(RootRoute.Settings)
+      return navigationReset(RootRoute.Unlock)
+    }
+    if (onboardingStep) return navigationReset(RootRoute.Wallet)
+    logout().finally(() => navigationReset(RootRoute.Welcome))
+  }
+  useEffect(() => { redirectUser() }, [])
+  return children
+}`,
+    "App.tsx": `export default function App() { return <NavigationContainer ref={navigationRef}><AuthProvider><Navigator /></AuthProvider></NavigationContainer> }`,
+  });
+
+test("React Navigation 6: enum route names, a navigator object shared by several stacks, namespace screens", () => {
+  const a = analyze(v6App(), v6App());
+  const routes = a.navigation?.routes ?? [];
+  const where = Object.fromEntries(routes.map((r) => [r.name, `${r.navigator}${r.child ? ` > ${r.child}` : ""}`]));
+  assert.deepEqual(where, {
+    Splash: "Navigator", Welcome: "Navigator", Unlock: "Navigator", Wallet: "Navigator > WalletStack", Settings: "Navigator > SettingsStack",
+    Balance: "WalletStack", Send: "WalletStack", Profile: "SettingsStack", Security: "SettingsStack",
+  });
+  assert.equal(routes.find((r) => r.name === "Balance")?.test_id, "balance-screen", "the screen found through the namespace import");
+});
+
+test("a launch screen that shows nothing: the auth provider's redirect is suggested, not settled", () => {
+  const root = v6App();
+  const a = analyze(root, root);
+  assert.deepEqual(launch(a), {}, "no launch is written until it's confirmed");
+  const question = a.questions.find((q) => q.id === "launch-redirect");
+  assert.ok(question, JSON.stringify(a.questions));
+  assert.equal(question.key, "launch");
+  assert.match(question.message, /src\/providers\/AuthProvider\.tsx:\d+ sends signed-in users to Unlock and everyone else to Welcome/);
+  assert.deepEqual(JSON.parse(question.suggested!), { "signed-in": { screen: "Unlock", test_id: "unlock-screen" }, "signed-out": { screen: "Welcome", test_id: "welcome-screen" } });
+  assert.ok(!a.questions.some((q) => q.id === "auth-gate"));
+  assert.ok(!a.questions.some((q) => q.id.startsWith("launch-test-id")), "both suggested screens have a test ID");
+});
+
+test("a white-label app: brand asset folders with the same file names keep their prefixes; coverage/ isn't assets", () => {
+  const root = app({
+    "package.json": { name: "brands", ...RN },
+    "app.json": { name: "Brands" },
+    "assets_one/images/logo.png": "1",
+    "assets_two/images/logo.png": "2",
+    "assets_two/images/only-two.png": "3",
+    "coverage/lcov-report/sort-arrow-sprite.png": "4",
+  });
+  const assets = analyze(root, root).content.assets?.value;
+  assert.deepEqual(assets?.dirs, ["assets_one", "assets_two"]);
+  assert.ok(!assets?.strip_prefixes.some((p) => p.startsWith("assets_one/") || p.startsWith("assets_two/")), JSON.stringify(assets));
+});
+
+test("one asset folder: its prefixes are still dropped from keys", () => {
+  const root = app({ "package.json": { name: "one", ...RN }, "app.json": { name: "One" }, "assets/images/logo.png": "1" });
+  assert.ok(analyze(root, root).content.assets?.value.strip_prefixes.includes("assets/images/"));
+});

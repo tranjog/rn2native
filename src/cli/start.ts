@@ -96,6 +96,9 @@ const progressFile = (root: string): string | null => {
   return dir ? join(resolve(root, dir), "rn2native", "start.json") : null;
 };
 
+/** The commit reference/rn is pinned at, from the index. */
+const pinnedCommit = (root: string): string => git(root, ["ls-files", "--stage", "--", "reference/rn"])?.split(/\s+/)[1] ?? "";
+
 export const readState = (root: string): State => {
   const config = readJson(join(root, CONFIG_DIR, "config.json")) ?? {};
   const file = progressFile(root);
@@ -308,7 +311,8 @@ export const startIn = (
     for (const failure of res.failures) {
       const key = (failure.key as string | undefined) ?? /\(set ([\w.-]+)\)$/.exec(failure.message)?.[1];
       if (!key || key.startsWith("--")) return failed("init", failure.message, "BLOCKED");
-      const value = answer({ id: failure.id, prompt: `${failure.message.replace(/ \(set [\w.-]+\)$/, "")}${key === "launch" ? " (a JSON object)" : ""}`, kind: "text", key });
+      const suggested = failure.suggested as string | undefined;
+      const value = answer({ id: failure.id, prompt: `${failure.message.replace(/ \(set [\w.-]+( to .*)?\)$/, "")}${key === "launch" ? " (a JSON object)" : ""}`, kind: "text", key, ...(suggested ? { default: suggested } : {}) });
       if (value === null) continue;
       setConfig(root, key, value);
       answered++;
@@ -321,9 +325,20 @@ export const startIn = (
   if (!readState(root).checkedOut) {
     if (!readState(root).pinned) return failed("reference", "reference/rn isn't pinned: the RN app needs to be a git checkout with an origin remote, or pin it yourself (git submodule add <url> reference/rn), then run rn2native start again", "BLOCKED");
     log("… checking out reference/rn");
-    const out = runner("git", ["submodule", "update", "--init", "reference/rn"], root);
+    let out = runner("git", ["submodule", "update", "--init", "reference/rn"], root);
+    // The origin can't be reached from here (a private repository without credentials, an old one
+    // since moved), but the RN app is on disk: check the pinned commit out from that copy. Only this
+    // clone's .git/config points at it; .gitmodules keeps the origin for everyone else.
+    const local = readState(root).rnPath;
+    let from = "";
+    if (out.status !== 0 && local && runner("git", ["-C", local, "cat-file", "-e", `${pinnedCommit(root)}^{commit}`], root).status === 0) {
+      log(`… the RN app's origin can't be reached; checking reference/rn out from ${local}`);
+      runner("git", ["config", "submodule.reference/rn.url", local], root);
+      out = runner("git", ["-c", "protocol.file.allow=always", "submodule", "update", "--init", "reference/rn"], root);
+      from = `from the local copy at ${relative(root, local) || "."}`;
+    }
     if (out.status !== 0) return failed("reference", `git submodule update --init reference/rn failed (is the pinned commit pushed to the RN app's origin?): ${tail(out)}`, "INFRA");
-    ran("reference");
+    ran("reference", from || undefined);
   }
 
   // 4. shared/, generated from the RN source.
