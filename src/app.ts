@@ -118,7 +118,7 @@ export const injectedGradleName = (key: string, prefix = secretsSettings().prefi
 export type DataSettings = {
   api: "rest" | "graphql" | "both";
   android_module: string;
-  graphql?: { ios_codegen_config: string; ios_output: string };
+  graphql?: { ios_codegen_config: string; ios_output: string; apollo_version?: string };
 };
 
 export const dataSettings = (path = configFile("config.json")): DataSettings => {

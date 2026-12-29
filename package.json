@@ -17,9 +17,6 @@
     "defaults",
     "docs",
     "project-kit",
-    "apollo-ios/Package.swift",
-    "apollo-ios/Package.resolved",
-    "apollo-ios/Sources",
     "AGENTS.md"
   ],
   "scripts": {
