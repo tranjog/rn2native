@@ -15,7 +15,13 @@ import { applyCiMode, ciMode } from "./ci-setup.ts";
 import { type Result, Stop, UsageError, result } from "./result.ts";
 import { type Run, parseArgs, run } from "./util.ts";
 
-const tail = (step: Run) => (step.missing ? "command not found" : step.timedOut ? "timed out" : (step.stderr || step.stdout).trim().split("\n").slice(-3).join(" "));
+/** Why a step failed: its error line when it threw one (a stack trace's last lines say nothing), else its last lines. */
+const tail = (step: Run) => {
+  if (step.missing) return "command not found";
+  if (step.timedOut) return "timed out";
+  const lines = (step.stderr || step.stdout).trim().split("\n");
+  return lines.find((line) => /^\w*Error: /.test(line)) ?? lines.slice(-3).join(" ");
+};
 
 export const SKELETON = join(TOOL, "skeleton");
 type Platform = "ios" | "android";

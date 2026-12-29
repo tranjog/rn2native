@@ -10,6 +10,7 @@ import { visualRun } from "./visual.ts";
 import { appCommand, probe } from "./app.ts";
 import { checkpoint } from "./checkpoint.ts";
 import { ci } from "./ci.ts";
+import { start } from "./start.ts";
 import { evidence } from "./commit.ts";
 import { decision } from "./decision.ts";
 import { device } from "./device.ts";
@@ -37,6 +38,7 @@ type Handler = (args: string[]) => Result;
 
 const COMMANDS: Record<string, Handler> = {
   doctor: () => doctor(),
+  start,
   init: (args) => init(args),
   new: (args) => newProject(args),
   config: configCommand,
@@ -134,6 +136,8 @@ if (import.meta.main) {
   // Inside `rn2native agent run`, every command's result goes to the run's log (handoff.ts), except
   // a usage lookup: `escalate --help` would otherwise read as the skill escalating.
   if (!isHelp(process.argv.slice(2))) logCommand(output);
-  console.log(JSON.stringify(output, null, 2));
+  // `start` at a terminal is for a person: its summary, not the JSON (agents and scripts get the JSON).
+  const summary = output.command === "start" && process.stdout.isTTY ? (output.data as { summary?: string[] }).summary : undefined;
+  console.log(summary ? summary.join("\n") : JSON.stringify(output, null, 2));
   process.exit(exit);
 }

@@ -11,6 +11,9 @@ rn2native init --rn ../my-rn-app --dry-run  # only reports
 Run it from the native project's directory. `--rn` may be the app, or a monorepo holding it: init
 finds the one workspace that depends on `react-native` or `expo`.
 
+`rn2native start` runs init for you, as the first step of the guided setup. It asks each question
+init leaves open and writes your answer to the config key it names.
+
 ## What it finds
 
 | | From |
