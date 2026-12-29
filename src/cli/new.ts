@@ -65,11 +65,14 @@ const filesIn = (dir: string): string[] =>
 
 /** The skeleton's files for `platform`: source → project-relative destination. */
 /** The skeleton files for a platform, or for `common` (the tool pins every project has), with their destinations. */
+/** npm leaves every `.gitignore` out of a package, so the skeleton keeps them as `gitignore` and `new` restores the dot. */
+const GITIGNORE = /(^|\/)gitignore$/;
+
 export const skeletonPlan = (platform: Platform | "common", values: Record<string, string>): Array<[string, string]> => {
   const dir = join(SKELETON, platform);
   return filesIn(dir)
     .filter((path) => basename(path) !== ".DS_Store")
-    .map((source) => [source, substitute(relative(dir, source), values)]);
+    .map((source) => [source, substitute(relative(dir, source), values).replace(GITIGNORE, "$1.gitignore")]);
 };
 
 export const newProject = (args: string[]): Result => {
