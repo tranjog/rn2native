@@ -2,8 +2,8 @@
 
 rn2native doesn't call a model itself. Each step of a port (plan, write tests, implement, review,
 judge screenshots, settle an escalation) is a **skill** in `skills/`, run by an agent CLI you
-already use: Claude Code, Codex, Cursor, opencode, Grok, pi with any OpenRouter model, or any
-other agent that takes a prompt on its command line.
+already use: Claude Code, Codex, OpenCode, Grok, pi with any OpenRouter model, or any other agent
+that takes a prompt on its command line.
 
 `.rn2native/agents.json` decides who runs what:
 
@@ -33,14 +33,14 @@ With none of these, the run stops with `BLOCKED agent-unset` and asks you to cho
 Model versions change too often to write down, so roles name a tier, and each agent picks the model
 for it by its own version-free names:
 
-| Tier | Roles | Claude Code | Codex | Cursor, opencode, Grok | pi, command adapters |
+| Tier | Roles | Claude Code | Codex | OpenCode, Grok | pi, command adapters |
 |---|---|---|---|---|---|
 | `strong` | planning, tests, high-risk review, the panel's proposer | its default model | its default model, high reasoning effort | the model the CLI is set up with | `tiers` |
 | `balanced` | implementing, reviewing, vision, a panel voter, the panel's writer | `sonnet` | its default model, medium effort | the same | `tiers` |
 | `fast` | the second panel voter | `haiku` | its default model, low effort | the same | `tiers` |
 
 The agent's default model is the one its maker recommends now, or the one you set it up with, so it
-moves on with each release without anyone editing a config. To give Cursor, opencode or Grok
+moves on with each release without anyone editing a config. To give OpenCode or Grok
 different models per tier, map them in `tiers`. pi and command adapters have no default, so a
 project names their models once:
 
@@ -57,8 +57,7 @@ To pin one role to an exact model anyway, give it a `model`: `"roles": { "worker
 |---|---|---|---|---|
 | `claude` | Claude Code, `claude -p` | A Claude subscription (Pro, Max, Team, Enterprise) or an Anthropic API key | Its tool list: Read, Grep and Glob only | `npm install -g @anthropic-ai/claude-code`, then run `claude` once to sign in |
 | `codex` | OpenAI Codex, `codex exec` | A ChatGPT plan or an OpenAI API key | Its sandbox (`read-only`) | `brew install codex` or `npm install -g @openai/codex`, then `codex login` |
-| `cursor` | Cursor CLI, `cursor-agent -p` | A Cursor plan | Edits need `--force`, which read-only roles don't get; and the after-run check | Cursor's CLI docs, then `cursor-agent login` |
-| `opencode` | opencode, `opencode run`, on any provider it's set up for (`provider/model`) | That provider's account | The after-run check | opencode's docs, then `opencode auth login` |
+| `opencode` | OpenCode, `opencode run`, on any provider it's set up for (`provider/model`) | That provider's account | The after-run check | OpenCode's docs, then `opencode auth login` |
 | `grok` | Grok Build CLI, `grok -p` | An xAI account | Tools need `--always-approve`, which read-only roles don't get; and the after-run check | xAI's Grok Build docs |
 | `pi` | pi, any model on OpenRouter (`openrouter/<vendor>/<model>`) | An OpenRouter key (`OPENROUTER_API_KEY`) | Its tool list (`read,grep,find,ls`) | See pi's own docs; models are named as OpenRouter lists them |
 
@@ -67,14 +66,14 @@ How each one gets the skill:
 - **`claude`** gets the skill as an appended system prompt and the task as the prompt.
 - **`codex`** has no system-prompt flag, so the prompt is the skill followed by the task.
 - **`pi`** loads the skill and invokes it by name.
-- **`cursor`**, **`opencode`** and **`grok`** get the skill followed by the task as the prompt.
+- **`opencode`** and **`grok`** get the skill followed by the task as the prompt.
 
 Attached screenshots, which the vision role compares, go to each agent its own way:
 
 - **`claude`:** listed as files to read.
 - **`codex`:** passed as `--image`.
 - **`pi`:** passed as `@file`.
-- **`cursor`**, **`opencode`** and **`grok`:** listed as file paths in the prompt; their CLIs
+- **`opencode`** and **`grok`:** listed as file paths in the prompt; their CLIs
   document no image input, so give the `vision` role to Claude Code, Codex or pi when you can.
 
 `rn2native doctor` checks that the CLI of every adapter your roles use is installed.

@@ -67,8 +67,7 @@ const AGENT_HINTS: Record<string, string> = {
   claude: "install Claude Code (docs/agents.md) and sign in with `claude`",
   codex: "install Codex (docs/agents.md) and sign in with `codex login`",
   pi: "install the pi harness (docs/agents.md) and set OPENROUTER_API_KEY",
-  cursor: "install the Cursor CLI (docs/agents.md) and sign in with `cursor-agent login`",
-  opencode: "install opencode (docs/agents.md) and set up a provider with `opencode auth login`",
+  opencode: "install OpenCode (docs/agents.md) and set up a provider with `opencode auth login`",
   grok: "install the Grok Build CLI (docs/agents.md) and sign in",
 };
 
