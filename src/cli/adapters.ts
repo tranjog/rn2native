@@ -91,6 +91,10 @@ export const PI_TOOLS: Record<ToolSet, string> = { write: "read,bash,edit,write"
 export const BUILT_IN_TIERS: Record<string, Partial<Record<Tier, string>>> = {
   claude: { strong: "", balanced: "sonnet", fast: "haiku" },
   codex: { strong: "", balanced: "", fast: "" },
+  // The model each CLI is set up with, for every tier; a project maps tiers to models when it wants them apart.
+  cursor: { strong: "", balanced: "", fast: "" },
+  opencode: { strong: "", balanced: "", fast: "" },
+  grok: { strong: "", balanced: "", fast: "" },
 };
 
 /** Codex's reasoning effort for each tier. */
@@ -135,6 +139,47 @@ export const BUILT_IN: Record<string, Adapter> = {
       join(input.dir, "last-message.txt"),
       ...input.attachments.filter((a) => /\.(png|jpe?g|webp|gif)$/i.test(a)).flatMap((a) => ["--image", a]),
       inlinePrompt(input, true),
+    ],
+  },
+  // Cursor's CLI. In print mode it only proposes edits unless given --force, so a read-only role runs
+  // without it. It has no documented image input: attachments are listed as paths in the prompt.
+  cursor: {
+    name: "cursor",
+    enforcement: "none",
+    provider: () => "cursor",
+    command: (input) => [
+      "cursor-agent",
+      "-p",
+      ...(input.toolSet === "write" ? ["--force"] : []),
+      ...(input.model ? ["--model", input.model] : []),
+      "--output-format",
+      "text",
+      inlinePrompt(input, true),
+    ],
+  },
+  // opencode, on any provider it's set up for (models are `provider/model`). Its read-only agents
+  // can't be picked from the command line, so read-only rests on rn2native's after-run check.
+  opencode: {
+    name: "opencode",
+    enforcement: "none",
+    provider: firstSegment,
+    command: (input) => ["opencode", "run", ...(input.model ? ["--model", input.model] : []), inlinePrompt(input, true)],
+  },
+  // xAI's Grok Build CLI. --always-approve lets a write role edit and run commands; a read-only role
+  // runs without it.
+  grok: {
+    name: "grok",
+    enforcement: "none",
+    provider: () => "xai",
+    command: (input) => [
+      "grok",
+      "-p",
+      inlinePrompt(input, true),
+      ...(input.model ? ["--model", input.model] : []),
+      ...(input.toolSet === "write" ? ["--always-approve"] : []),
+      "--output-format",
+      "plain",
+      "--no-auto-update",
     ],
   },
   pi: {
@@ -204,6 +249,6 @@ export const commandAdapter = (name: string, config: CommandAdapterConfig): Adap
 export const adapterFor = (name: string, custom: Record<string, CommandAdapterConfig> = {}): Adapter => {
   if (custom[name]) return commandAdapter(name, custom[name]);
   const builtIn = BUILT_IN[name];
-  if (!builtIn) throw new UsageError(`unknown adapter ${name}: use claude, codex or pi, or declare it in agents.json "adapters"`);
+  if (!builtIn) throw new UsageError(`unknown adapter ${name}: use ${Object.keys(BUILT_IN).join(", ")}, or declare it in agents.json "adapters"`);
   return builtIn;
 };

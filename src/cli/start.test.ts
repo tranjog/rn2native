@@ -9,6 +9,9 @@ import { test } from "node:test";
 import { tool } from "../home.ts";
 import { checkAnswer, parseStartArgs, setConfig, startIn } from "./start.ts";
 
+/** One agent installed, none launching: the agents step picks it without asking. */
+const oneAgent = { installed: () => ["codex"], launcher: () => null };
+
 const folder = () => mkdtempSync(join(tmpdir(), "start-"));
 const ok = (data: unknown = {}) => ({ status: 0, stdout: JSON.stringify({ schema: "rn2native-result/1", command: "x", status: "PASS", failures: [], data }), stderr: "" });
 const blockedInit = (failures: object[]) => ({ status: 4, stdout: JSON.stringify({ schema: "rn2native-result/1", command: "init", status: "BLOCKED", failures, data: {} }), stderr: "" });
@@ -57,13 +60,13 @@ const checkoutReference = (root: string) => mkdirSync(join(root, "reference/rn/.
 
 test("an agent gets each question, and the command that answers it", () => {
   const dir = folder();
-  const first = startIn(dir, {}, null, fakeRunner(() => dir).runner);
+  const first = startIn(dir, {}, null, fakeRunner(() => dir).runner, undefined, oneAgent);
   assert.equal(first.status, "BLOCKED");
   assert.deepEqual((first.data as any).questions.map((q: any) => q.id), ["git-init"]);
   assert.equal((first.data as any).answer_with, "rn2native start --answer git-init=<yes|no>");
   assert.match((first.data as any).guide, /Never guess an answer/);
 
-  const second = startIn(dir, { "git-init": "yes" }, null, fakeRunner(() => dir).runner);
+  const second = startIn(dir, { "git-init": "yes" }, null, fakeRunner(() => dir).runner, undefined, oneAgent);
   assert.deepEqual((second.data as any).questions.map((q: any) => q.id), ["rn"], "then the RN app's path");
 });
 
@@ -72,11 +75,11 @@ test("init's questions are config keys: the answers go into the config, and init
   mkdirSync(join(dir, "rn"));
   spawnSync("git", ["init", "-q"], { cwd: dir });
   const { runner } = fakeRunner(() => dir, { initAsks: [{ id: "bundle-id", key: "app.ios.bundle_id" }] });
-  const asked = startIn(dir, { rn: "rn" }, null, runner);
+  const asked = startIn(dir, { rn: "rn" }, null, runner, undefined, oneAgent);
   assert.deepEqual((asked.data as any).questions.map((q: any) => [q.id, q.key]), [["bundle-id", "app.ios.bundle_id"]]);
 
   checkoutReference(dir);
-  const done = startIn(dir, { "bundle-id": "com.example.app", ci: "local" }, null, runner);
+  const done = startIn(dir, { "bundle-id": "com.example.app", ci: "local" }, null, runner, undefined, oneAgent);
   assert.equal(JSON.parse(readFileSync(join(dir, ".rn2native/config.json"), "utf8")).app.ios.bundle_id, "com.example.app");
   assert.equal(done.status, "PASS", JSON.stringify(done.failures));
   assert.equal((done.data as any).next, "rn2native run home.index");
@@ -93,7 +96,7 @@ test("at a terminal, the questions are asked there and setup carries on", () => 
     const out = runner(c, a, w);
     if (c === tool("rn2native") && a[0] === "init") checkoutReference(dir);
     return out;
-  });
+  }, undefined, oneAgent);
   assert.equal(result.status, "PASS", JSON.stringify(result.failures));
   assert.deepEqual(asked, ["git-init", "rn", "ci"]);
   assert.deepEqual(calls, ["init --rn", "sync-reference", "ci setup", "new", "manifest"]);
@@ -102,7 +105,7 @@ test("at a terminal, the questions are asked there and setup carries on", () => 
 test("a bad answer is refused with what would do", () => {
   const dir = folder();
   spawnSync("git", ["init", "-q"], { cwd: dir });
-  const res = startIn(dir, { rn: "no/such/app" }, null, fakeRunner(() => dir).runner);
+  const res = startIn(dir, { rn: "no/such/app" }, null, fakeRunner(() => dir).runner, undefined, oneAgent);
   assert.equal(res.status, "INVALID");
   assert.match(res.failures[0].message, /^rn: no\/such\/app doesn't exist/);
   assert.equal(checkAnswer({ id: "ci", prompt: "", kind: "choice", options: [{ value: "local", label: "" }] }, "nightly", dir), "one of local");
@@ -118,10 +121,10 @@ test("a new that failed part-way isn't taken as done because ios/ exists", () =>
     if (c === tool("rn2native") && a[0] === "init") checkoutReference(dir);
     return out;
   };
-  const failed = startIn(dir, { rn: "rn", ci: "local" }, null, wrap);
+  const failed = startIn(dir, { rn: "rn", ci: "local" }, null, wrap, undefined, oneAgent);
   assert.equal(failed.status, "FAIL");
   assert.match(failed.failures[0].message, /font X has no asset/);
-  const again = startIn(dir, {}, null, wrap);
+  const again = startIn(dir, {}, null, wrap, undefined, oneAgent);
   assert.equal(again.status, "FAIL", "new runs again rather than being skipped");
   assert.equal((again.data as any).steps.find((s: any) => s.id === "new").status, "failed");
 });
@@ -136,4 +139,46 @@ test("a config answer that's JSON is stored as JSON", () => {
   setConfig(dir, "launch", '{"signed-in":{"screen":"Home"}}');
   setConfig(dir, "app.name", "Shop");
   assert.deepEqual(JSON.parse(readFileSync(join(dir, ".rn2native/config.json"), "utf8")), { launch: { "signed-in": { screen: "Home" } }, app: { name: "Shop" } });
+});
+
+test("the agents: the installed CLIs, the launching one by default, a second for reviews", () => {
+  const dir = folder();
+  mkdirSync(join(dir, "rn"));
+  spawnSync("git", ["init", "-q"], { cwd: dir });
+  const { runner } = fakeRunner(() => dir);
+  const wrap = (c: string, a: string[], w: string) => {
+    const out = runner(c, a, w);
+    if (c === tool("rn2native") && a[0] === "init") checkoutReference(dir);
+    return out;
+  };
+  const several = { installed: () => ["claude", "codex", "pi"], launcher: () => "codex" };
+  const asked = startIn(dir, { rn: "rn", ci: "local" }, null, wrap, undefined, several);
+  const question = (asked.data as any).questions[0];
+  assert.equal(question.id, "agent");
+  assert.deepEqual(question.options.map((o: any) => o.value), ["claude", "codex", "pi"]);
+  assert.equal(question.default, "codex", "the agent start was launched from");
+
+  const done = startIn(dir, { agent: "codex", "review-agent": "pi", "pi-model": "openrouter/vendor/model" }, null, wrap, undefined, several);
+  assert.equal(done.status, "PASS", JSON.stringify(done.failures));
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, ".rn2native/agents.json"), "utf8")), {
+    schema: "rn2native-agents/2",
+    default_adapter: "codex",
+    roles: { reviewer: { adapter: "pi" }, "reviewer-high-risk": { adapter: "pi" }, "panel-voter-a": { adapter: "pi" } },
+    tiers: { pi: { strong: "openrouter/vendor/model", balanced: "openrouter/vendor/model", fast: "openrouter/vendor/model" } },
+  });
+});
+
+test("no agent CLI installed: setup stops and says how to get one", () => {
+  const dir = folder();
+  mkdirSync(join(dir, "rn"));
+  spawnSync("git", ["init", "-q"], { cwd: dir });
+  const { runner } = fakeRunner(() => dir);
+  const wrap = (c: string, a: string[], w: string) => {
+    const out = runner(c, a, w);
+    if (c === tool("rn2native") && a[0] === "init") checkoutReference(dir);
+    return out;
+  };
+  const res = startIn(dir, { rn: "rn", ci: "local" }, null, wrap, undefined, { installed: () => [], launcher: () => null });
+  assert.equal(res.status, "BLOCKED");
+  assert.match(res.failures[0].message, /no agent CLI found/);
 });

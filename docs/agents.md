@@ -2,8 +2,8 @@
 
 rn2native doesn't call a model itself. Each step of a port (plan, write tests, implement, review,
 judge screenshots, settle an escalation) is a **skill** in `skills/`, run by an agent CLI you
-already use: Claude Code, Codex, pi with any OpenRouter model, or any other agent that takes a
-prompt on its command line.
+already use: Claude Code, Codex, Cursor, opencode, Grok, pi with any OpenRouter model, or any
+other agent that takes a prompt on its command line.
 
 `.rn2native/agents.json` decides who runs what:
 
@@ -24,7 +24,7 @@ rn2native has no favorite. A role runs on:
 1. its own `adapter`, if it names one;
 2. else the project's `default_adapter` (`rn2native start` asks and writes it);
 3. else the agent CLI rn2native was started from: ask Codex to run the port, and Codex runs it;
-4. else the only agent CLI installed (`claude`, `codex` or `pi`).
+4. else the only built-in agent CLI installed.
 
 With none of these, the run stops with `BLOCKED agent-unset` and asks you to choose.
 
@@ -33,15 +33,16 @@ With none of these, the run stops with `BLOCKED agent-unset` and asks you to cho
 Model versions change too often to write down, so roles name a tier, and each agent picks the model
 for it by its own version-free names:
 
-| Tier | Roles | Claude Code | Codex | pi, command adapters |
-|---|---|---|---|---|
-| `strong` | planning, tests, high-risk review, the panel's proposer | its default model | its default model, high reasoning effort | `tiers` |
-| `balanced` | implementing, reviewing, vision, a panel voter, the panel's writer | `sonnet` | its default model, medium effort | `tiers` |
-| `fast` | the second panel voter | `haiku` | its default model, low effort | `tiers` |
+| Tier | Roles | Claude Code | Codex | Cursor, opencode, Grok | pi, command adapters |
+|---|---|---|---|---|---|
+| `strong` | planning, tests, high-risk review, the panel's proposer | its default model | its default model, high reasoning effort | the model the CLI is set up with | `tiers` |
+| `balanced` | implementing, reviewing, vision, a panel voter, the panel's writer | `sonnet` | its default model, medium effort | the same | `tiers` |
+| `fast` | the second panel voter | `haiku` | its default model, low effort | the same | `tiers` |
 
-The agent's default model is the one its maker recommends now, so it moves on with each release
-without anyone editing a config. pi and command adapters have no default, so a project names their
-models once:
+The agent's default model is the one its maker recommends now, or the one you set it up with, so it
+moves on with each release without anyone editing a config. To give Cursor, opencode or Grok
+different models per tier, map them in `tiers`. pi and command adapters have no default, so a
+project names their models once:
 
 ```json
 { "schema": "rn2native-agents/2", "default_adapter": "pi",
@@ -56,6 +57,9 @@ To pin one role to an exact model anyway, give it a `model`: `"roles": { "worker
 |---|---|---|---|---|
 | `claude` | Claude Code, `claude -p` | A Claude subscription (Pro, Max, Team, Enterprise) or an Anthropic API key | Its tool list: Read, Grep and Glob only | `npm install -g @anthropic-ai/claude-code`, then run `claude` once to sign in |
 | `codex` | OpenAI Codex, `codex exec` | A ChatGPT plan or an OpenAI API key | Its sandbox (`read-only`) | `brew install codex` or `npm install -g @openai/codex`, then `codex login` |
+| `cursor` | Cursor CLI, `cursor-agent -p` | A Cursor plan | Edits need `--force`, which read-only roles don't get; and the after-run check | Cursor's CLI docs, then `cursor-agent login` |
+| `opencode` | opencode, `opencode run`, on any provider it's set up for (`provider/model`) | That provider's account | The after-run check | opencode's docs, then `opencode auth login` |
+| `grok` | Grok Build CLI, `grok -p` | An xAI account | Tools need `--always-approve`, which read-only roles don't get; and the after-run check | xAI's Grok Build docs |
 | `pi` | pi, any model on OpenRouter (`openrouter/<vendor>/<model>`) | An OpenRouter key (`OPENROUTER_API_KEY`) | Its tool list (`read,grep,find,ls`) | See pi's own docs; models are named as OpenRouter lists them |
 
 How each one gets the skill:
@@ -63,12 +67,15 @@ How each one gets the skill:
 - **`claude`** gets the skill as an appended system prompt and the task as the prompt.
 - **`codex`** has no system-prompt flag, so the prompt is the skill followed by the task.
 - **`pi`** loads the skill and invokes it by name.
+- **`cursor`**, **`opencode`** and **`grok`** get the skill followed by the task as the prompt.
 
 Attached screenshots, which the vision role compares, go to each agent its own way:
 
 - **`claude`:** listed as files to read.
 - **`codex`:** passed as `--image`.
 - **`pi`:** passed as `@file`.
+- **`cursor`**, **`opencode`** and **`grok`:** listed as file paths in the prompt; their CLIs
+  document no image input, so give the `vision` role to Claude Code, Codex or pi when you can.
 
 `rn2native doctor` checks that the CLI of every adapter your roles use is installed.
 
@@ -82,16 +89,16 @@ use, and name it in a role:
   "schema": "rn2native-agents/2",
   "default_adapter": "claude",
   "adapters": {
-    "cursor": {
-      "command": ["cursor-agent", "-p", "--model", "{model}", "--output-format", "text", "{task}"],
+    "gemini": {
+      "command": ["gemini", "--model", "{model}", "--prompt", "{task}"],
       "enforcement": "none"
     }
   },
   "tiers": {
-    "cursor": { "balanced": "<a model your Cursor plan offers>" }
+    "gemini": { "balanced": "<a Gemini model>" }
   },
   "roles": {
-    "reviewer": { "adapter": "cursor" }
+    "reviewer": { "adapter": "gemini" }
   }
 }
 ```
@@ -117,9 +124,6 @@ CLIs change them between releases.
 
 | Agent | Command template |
 |---|---|
-| Cursor | `["cursor-agent", "-p", "--model", "{model}", "--output-format", "text", "{task}"]` |
-| opencode (any provider it supports, OpenRouter included) | `["opencode", "run", "--model", "{model}", "{task}", "{attachments...}"]` |
-| A Grok CLI | `["grok", "--model", "{model}", "--prompt", "{task}"]` |
 | Gemini CLI | `["gemini", "--model", "{model}", "--prompt", "{task}"]` |
 
 ## Read-only is always checked
@@ -150,7 +154,7 @@ safely: a review that writes is caught, not trusted.
 | `claude.json` | Claude Code for every role |
 | `codex.json` | Codex for every role |
 | `openrouter-pi.json` | pi with OpenRouter models: the mix the first production port used |
-| `mixed.json` | Claude writes, Codex reviews and votes, an OpenRouter model votes too, and a Cursor command adapter is declared |
+| `mixed.json` | Claude writes, Codex reviews and votes, an OpenRouter model votes too, and a Gemini command adapter is declared |
 
 Copy one to `.rn2native/agents.json`, and fill in any `<placeholder>` models.
 
