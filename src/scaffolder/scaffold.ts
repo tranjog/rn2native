@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { dirname, join, relative, resolve } from "node:path";
 
 import { ROOT, TOOL } from "../home.ts";
+import { camel, kotlinName, swiftName } from "../generators/platform/names.ts";
 
 const TEMPLATES = join(TOOL, "templates");
 export const PACKAGE_SWIFT = "ios/Modules/Package.swift";
@@ -54,13 +55,42 @@ export const names = (feature: string, namespace = appIdentity().android.namespa
     // The Gradle module features take their data from (config "data.android_module").
     __data_module__: dataModule,
     __Prefix__: prefix,
+    ...backgrounds(prefix, namespace),
+  };
+};
+
+/**
+ * The color a new screen fills itself with: the RN theme's background token (shared/design/tokens.json),
+ * else the shortest token named for a background (backgroundPrimary, bg, canvas). A theme without one
+ * gets a clear background, which always builds; the port gives the screen its real one.
+ */
+export const backgroundToken = (colors: string[]): string | null => {
+  const exact = colors.find((name) => /^(background|bg)$/i.test(camel(name)));
+  if (exact) return exact;
+  const named = colors.filter((name) => /background|(^|[^a-z])bg|canvas/i.test(name.replace(/([a-z])([A-Z])/g, "$1_$2")) && !/error|warn|danger|success|modal|switch|disabled|splash/i.test(name));
+  return named.sort((a, b) => a.length - b.length || a.localeCompare(b))[0] ?? null;
+};
+
+/** A line a placeholder empties: removed with its newline, so no blank line is left (ktlint's import order). */
+const DROP_LINE = "__rn2native_drop_line__";
+
+export const backgrounds = (prefix: string, namespace: string, root = ROOT) => {
+  const file = join(root, "shared/design/tokens.json");
+  const colors = existsSync(file) ? Object.keys((JSON.parse(readFileSync(file, "utf8")) as { colors?: Record<string, unknown> }).colors ?? {}) : [];
+  const token = backgroundToken(colors);
+  return {
+    __SwiftBackground__: token ? `${prefix}Color.${swiftName(camel(token))}` : "Color.clear",
+    __KotlinBackground__: token ? `${prefix}Colors.${kotlinName(camel(token))}` : "androidx.compose.ui.graphics.Color.Transparent",
+    __KotlinBackgroundImport__: token ? `import ${namespace}.designsystem.generated.${prefix}Colors` : DROP_LINE,
   };
 };
 
 export const FEATURE_ID = /^[a-z][a-z0-9]*(?:[.-][a-z][a-z0-9]*)+$/;
 
-const substitute = (text: string, values: Record<string, string>) =>
-  Object.entries(values).reduce((out, [key, value]) => out.replaceAll(key, value), text);
+export const substitute = (text: string, values: Record<string, string>) =>
+  Object.entries(values)
+    .reduce((out, [key, value]) => out.replaceAll(key, value), text)
+    .replace(new RegExp(`^${DROP_LINE}\\n`, "gm"), "");
 
 const files = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {

@@ -10,7 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import __namespace__.core.AppEnvironment
-import __namespace__.designsystem.generated.__Prefix__Colors
+__KotlinBackgroundImport__
 
 /** Draws a state and reports actions; holds no ViewModel (AND-ARCH-005). Snapshots render this directly. */
 @Composable
@@ -19,7 +19,7 @@ fun __Name__Screen(
     send: (__Name__Action) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxSize().background(__Prefix__Colors.background))
+    Box(modifier.fillMaxSize().background(__KotlinBackground__))
 }
 
 /** How the app shell shows the feature (its FeatureRegistry): one ViewModel per shown screen. */
