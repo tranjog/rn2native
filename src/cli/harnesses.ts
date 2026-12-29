@@ -8,17 +8,16 @@ import { spawnSync } from "node:child_process";
 import { basename } from "node:path";
 
 /** The built-in adapters (adapters.ts), each named after its CLI. */
-export const BUILT_IN_AGENTS = ["claude", "codex", "cursor", "opencode", "grok", "pi"] as const;
+export const BUILT_IN_AGENTS = ["claude", "codex", "opencode", "grok", "pi"] as const;
 
 /** Each agent's program, where it isn't named like its adapter. */
-export const AGENT_PROGRAMS: Record<string, string> = { cursor: "cursor-agent" };
+export const AGENT_PROGRAMS: Record<string, string> = {};
 const programOf = (agent: string) => AGENT_PROGRAMS[agent] ?? agent;
 
 export const AGENT_LABELS: Record<string, string> = {
   claude: "Claude Code",
   codex: "OpenAI Codex",
-  cursor: "Cursor CLI",
-  opencode: "opencode (any provider it's set up for)",
+  opencode: "OpenCode (any provider it's set up for)",
   grok: "Grok Build CLI",
   pi: "pi (any OpenRouter model)",
 };

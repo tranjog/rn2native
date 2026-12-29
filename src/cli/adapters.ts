@@ -10,7 +10,7 @@
 // - pi: the pi harness, which reaches any OpenRouter model (`openrouter/<vendor>/<model>`). Loads the
 //   skill itself and limits tools with `--tools`.
 //
-// Any other agent CLI (Cursor's `cursor-agent`, a Grok CLI, opencode, Gemini CLI, …) is a command
+// Any other agent CLI (Gemini CLI, Cursor's `cursor-agent`, …) is a command
 // adapter declared in agents.json "adapters": a command template with {placeholders}, the tool
 // list it passes per tool set, and whether it enforces read-only itself. docs/agents.md has
 // examples. Read-only is checked after every run whatever the adapter (agent.ts): a run that
@@ -92,7 +92,6 @@ export const BUILT_IN_TIERS: Record<string, Partial<Record<Tier, string>>> = {
   claude: { strong: "", balanced: "sonnet", fast: "haiku" },
   codex: { strong: "", balanced: "", fast: "" },
   // The model each CLI is set up with, for every tier; a project maps tiers to models when it wants them apart.
-  cursor: { strong: "", balanced: "", fast: "" },
   opencode: { strong: "", balanced: "", fast: "" },
   grok: { strong: "", balanced: "", fast: "" },
 };
@@ -141,23 +140,7 @@ export const BUILT_IN: Record<string, Adapter> = {
       inlinePrompt(input, true),
     ],
   },
-  // Cursor's CLI. In print mode it only proposes edits unless given --force, so a read-only role runs
-  // without it. It has no documented image input: attachments are listed as paths in the prompt.
-  cursor: {
-    name: "cursor",
-    enforcement: "none",
-    provider: () => "cursor",
-    command: (input) => [
-      "cursor-agent",
-      "-p",
-      ...(input.toolSet === "write" ? ["--force"] : []),
-      ...(input.model ? ["--model", input.model] : []),
-      "--output-format",
-      "text",
-      inlinePrompt(input, true),
-    ],
-  },
-  // opencode, on any provider it's set up for (models are `provider/model`). Its read-only agents
+  // OpenCode, on any provider it's set up for (models are `provider/model`). Its read-only agents
   // can't be picked from the command line, so read-only rests on rn2native's after-run check.
   opencode: {
     name: "opencode",
@@ -214,7 +197,7 @@ export const BUILT_IN: Record<string, Adapter> = {
  * task (the skill, then the task: for agents without a skill flag), skill (its name), skill_dir,
  * skill_file, tools (the tool list for the role's set), dir and attachments (space-separated). An
  * element that is exactly `{attachments...}` expands to one argument per file, and `{@attachments...}`
- * to one `@<file>` argument per file (pi's and opencode's way of attaching).
+ * to one `@<file>` argument per file (pi's and OpenCode's way of attaching).
  */
 export const commandAdapter = (name: string, config: CommandAdapterConfig): Adapter => {
   if (!Array.isArray(config.command) || !config.command.length) throw new UsageError(`adapter ${name} in agents.json has no "command"`);

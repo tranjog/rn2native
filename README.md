@@ -39,7 +39,7 @@ flowchart LR
   decision for you to approve. A panel of agents settles the routine escalations and lists its
   choices in the PR. You merge.
 - **Any agent, any harness.** rn2native calls no model and prefers no vendor. Every step is a plain
-  skill file that Claude Code, Codex, Cursor, opencode, Grok or pi runs, or any other CLI that takes
+  skill file that Claude Code, Codex, OpenCode, Grok or pi runs, or any other CLI that takes
   a prompt. Mix them: one agent ports, another reviews. Roles ask for a model tier, not a version,
   so nothing goes stale when models change ([agents](docs/agents.md)).
 - **Any app.** Expo or bare, monorepo or not, React Navigation or Expo Router, GraphQL or REST, MMKV
@@ -79,7 +79,7 @@ skipped.
 
 ### Or ask your agent
 
-Open your agent (Claude Code, Codex, Cursor, opencode, Grok or any other) in an empty folder and
+Open your agent (Claude Code, Codex, OpenCode, Grok or any other) in an empty folder and
 tell it:
 
 > Set up an rn2native port of my React Native app: run `rn2native start` and follow what it says.
