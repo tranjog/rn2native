@@ -65,10 +65,12 @@ test("the skeleton's ignore rules keep generated Swift and Kotlin in git, and on
   const repo = mkdtempSync(join(tmpdir(), "rn2native-ignore-"));
   const git = (...args: string[]) => spawnSync("git", args, { cwd: repo, encoding: "utf8" });
   git("init", "-q");
-  const skeleton = join(import.meta.dirname, "../../skeleton");
-  for (const [from, to] of [["common/.gitignore", ".gitignore"], ["ios/ios/.gitignore", "ios/.gitignore"], ["android/android/.gitignore", "android/.gitignore"]]) {
+  // The skeleton keeps them as `gitignore` (npm drops `.gitignore` from a package); `new` restores the dot.
+  const copied = (["common", "ios", "android"] as const).flatMap((platform) => skeletonPlan(platform, {}).filter(([, to]) => to.endsWith("gitignore")));
+  assert.deepEqual(copied.map(([, to]) => to).sort(), [".gitignore", "android/.gitignore", "ios/.gitignore"]);
+  for (const [from, to] of copied) {
     mkdirSync(join(repo, to, ".."), { recursive: true });
-    copyFileSync(join(skeleton, from), join(repo, to));
+    copyFileSync(from, join(repo, to));
   }
   const ignored = (path: string) => git("check-ignore", "-q", "--no-index", path).status === 0;
   assert.equal(ignored("ios/Modules/Sources/Core/Generated/AppStrings.swift"), false);
