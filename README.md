@@ -115,3 +115,9 @@ the config, mostly a launch test ID the RN screen doesn't render.
 
 Start with [AGENTS.md](AGENTS.md) and [docs/architecture.md](docs/architecture.md). The tests run
 with `npm test`, against synthetic projects and RN apps in `test/`.
+
+## License
+
+[MIT](LICENSE). That covers the code rn2native copies into your project too (the native skeleton,
+the feature templates, the hooks and the probe), so your app can use, change and ship it, closed
+source included.
