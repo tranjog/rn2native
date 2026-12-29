@@ -24,6 +24,7 @@ if [[ -n "$(git -C "$ref" status --porcelain --untracked-files=no)" ]]; then
   echo "reference/rn has local changes" >&2; exit 4
 fi
 
-[[ -d "$tool/node_modules" ]] || npm ci --prefix "$tool" --no-audit --no-fund --silent
+# A clone keeps its dependencies in its own node_modules; an npm install puts them beside the package.
+[[ -d "$tool/node_modules/yaml" || -d "$tool/../yaml" ]] || { echo "rn2native: dependencies missing: npm ci --prefix $tool" >&2; exit 3; }
 cd "$root"
 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$(source_of "$tool/src/generators/index.ts")"
