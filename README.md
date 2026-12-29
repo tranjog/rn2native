@@ -1,7 +1,4 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/logo/banner-dark.svg">
-  <img src="assets/logo/banner-light.svg" alt="rn2native: React Native to SwiftUI and Jetpack Compose" width="560">
-</picture>
+<img src="assets/logo/banner.svg" alt="rn2native: React Native to SwiftUI and Jetpack Compose" width="560">
 
 **Port a React Native app to native SwiftUI and Jetpack Compose with AI agents, and prove each
 screen still behaves like the original.**
