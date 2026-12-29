@@ -1,10 +1,11 @@
 // rn2native doctor: the tools rn2native needs, their versions and the versions required.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { type AgentsConfig, loadAgents } from "./agent.ts";
 import { type Failure, type Result, result } from "./result.ts";
+import { TOOL } from "../home.ts";
 import { injectedStatus } from "./secrets.ts";
 import { ROOT, config, run } from "./util.ts";
 
@@ -21,21 +22,34 @@ export type Tool = {
   hint: string;
   /** A speed-up rn2native falls back from when it's missing: reported, but not a failure. */
   optional?: true;
+  /** Only a zero exit counts: mise prints its own version when it can't run a tool. */
+  exitZero?: true;
+};
+
+/**
+ * The project's mise.toml, or before `rn2native new` has written one, the skeleton's: the versions a
+ * new project will pin.
+ */
+export const miseToml = (root = ROOT): string => {
+  const project = join(root, "mise.toml");
+  return readFileSync(existsSync(project) ? project : join(TOOL, "skeleton/common/mise.toml"), "utf8");
 };
 
 /** Versions pinned in mise.toml, e.g. { node: "24", ktlint: "1.8.0" }. */
-export const misePins = (toml = readFileSync(join(ROOT, "mise.toml"), "utf8")): Record<string, string> =>
+export const misePins = (toml = miseToml()): Record<string, string> =>
   Object.fromEntries([...toml.matchAll(/^([\w-]+)\s*=\s*"([^"]+)"/gm)].map(([, name, version]) => [name, version]));
 
-const viaMise = (name: string, ...args: string[]): [string, ...string[]] => ["mise", "exec", "--", name, ...args];
+/** A tool mise manages, run at its pinned version: works with or without a project mise.toml, and never installs it (MISE_EXEC_AUTO_INSTALL in doctor). */
+const viaMise = (name: string, pin: string | undefined, ...args: string[]): [string, ...string[]] => ["mise", "exec", pin ? `${name}@${pin}` : name, "--", name, ...args];
 
-export const tools = (pins = misePins()): Tool[] => [
-  { name: "node", needed_for: "tooling", probe: ["node", "--version"], version: /v(\d+\.\d+\.\d+)/, required: pins.node ?? null, hint: "mise install" },
+export const tools = (pins = misePins(), projectPinned = existsSync(join(ROOT, "mise.toml"))): Tool[] => [
+  // Before `rn2native new` pins the project's Node, rn2native's own requirement (package.json engines).
+  { name: "node", needed_for: "tooling", probe: ["node", "--version"], version: /v(\d+\.\d+\.\d+)/, required: projectPinned ? (pins.node ?? null) : "24+", hint: projectPinned ? "mise install" : "install Node 24 or later" },
   { name: "mise", needed_for: "tool pins", probe: ["mise", "--version"], version: /^(\d+\.\d+\.\d+)/, required: null, hint: "brew install mise" },
   { name: "git", needed_for: "worktrees, PRs", probe: ["git", "--version"], version: /(\d+\.\d+\.\d+)/, required: null, hint: "xcode-select --install" },
   { name: "gh", needed_for: "rn2native pr", probe: ["gh", "--version"], version: /(\d+\.\d+\.\d+)/, required: null, hint: "brew install gh, then gh auth login" },
-  { name: "ktlint", needed_for: "rn2native lint", probe: viaMise("ktlint", "--version"), version: /(\d+\.\d+\.\d+)/, required: pins.ktlint ?? null, hint: "mise install" },
-  { name: "swiftlint", needed_for: "rn2native lint", probe: viaMise("swiftlint", "version"), version: /(\d+\.\d+\.\d+)/, required: pins.swiftlint ?? null, hint: "mise install" },
+  { name: "ktlint", needed_for: "rn2native lint", probe: viaMise("ktlint", pins.ktlint, "--version"), version: /(\d+\.\d+\.\d+)/, required: pins.ktlint ?? null, hint: `mise install ktlint@${pins.ktlint ?? "latest"}`, exitZero: true },
+  { name: "swiftlint", needed_for: "rn2native lint", probe: viaMise("swiftlint", pins.swiftlint, "version"), version: /(\d+\.\d+\.\d+)/, required: pins.swiftlint ?? null, hint: `mise install swiftlint@${pins.swiftlint ?? "latest"}`, exitZero: true },
   // rn2native ci's Swift lint and builds use this toolchain; swift-format comes with it.
   { name: "swift", needed_for: "iOS builds, swift-format", probe: ["swift", "--version"], version: /Swift version (\d+\.\d+(?:\.\d+)?)/, required: "6.4", hint: "install Xcode 27" },
   { name: "xcodebuild", needed_for: "iOS app builds", probe: ["xcodebuild", "-version"], version: /Xcode (\d+\.\d+(?:\.\d+)?)/, required: "27", hint: "install Xcode 27" },
@@ -69,8 +83,10 @@ export const agentTools = (agents?: AgentsConfig): Tool[] => {
   });
 };
 
-/** A version satisfies a required prefix when it equals it or continues it with a dot. */
-export const satisfies = (version: string, required: string | null) => required === null || version === required || version.startsWith(`${required}.`);
+/** A version satisfies a required prefix when it equals it or continues it with a dot; `24+` means major 24 or later. */
+export const satisfies = (version: string, required: string | null) =>
+  required === null ||
+  (required.endsWith("+") ? Number(version.split(".")[0]) >= Number(required.slice(0, -1)) : version === required || version.startsWith(`${required}.`));
 
 /** Free space on the volume holding `path`, in whole GB, or null when df can't tell. */
 export const freeDiskGb = (path: string): number | null => {
@@ -81,9 +97,9 @@ export const freeDiskGb = (path: string): number | null => {
 
 export const doctor = (list = tools()): Result => {
   const report = list.map((tool) => {
-    const probe = run(tool.probe[0], tool.probe.slice(1), { timeoutMinutes: 1 });
+    const probe = run(tool.probe[0], tool.probe.slice(1), { timeoutMinutes: 1, env: { ...process.env, MISE_EXEC_AUTO_INSTALL: "false" } });
     const output = `${probe.stdout}\n${probe.stderr}`.trim();
-    const version = probe.status === 0 || output ? (output.match(tool.version)?.[1] ?? null) : null;
+    const version = probe.status === 0 || (output && !tool.exitZero) ? (output.match(tool.version)?.[1] ?? null) : null;
     const ok = version !== null && satisfies(version, tool.required);
     return { name: tool.name, version, required: tool.required, ok, needed_for: tool.needed_for, ...(tool.optional ? { optional: true } : {}), ...(ok ? {} : { hint: tool.hint }) };
   });
@@ -95,12 +111,15 @@ export const doctor = (list = tools()): Result => {
     }));
   // Injected build values (set or not, never the values) and free disk: a build without the values
   // succeeds but lacks the SDKs those values unlock, and a full disk breaks builds with misleading errors (#40).
-  const injected = { ios: injectedStatus("ios"), android: injectedStatus("android") };
+  // Before `rn2native sync-reference` there's no shared/ config, so nothing to inject yet.
+  const synced = existsSync(join(ROOT, "shared/config/production.json"));
+  const injected = synced ? { ios: injectedStatus("ios"), android: injectedStatus("android") } : { ios: {}, android: {} };
   for (const [platform, keys] of Object.entries(injected))
     for (const [key, set] of Object.entries(keys))
       if (!set) failures.push({ id: "config-missing", message: `${platform} builds lack ${key}: rn2native config secrets` });
   const freeGb = freeDiskGb(ROOT);
-  const minimum = config().min_free_disk_gb ?? 20;
+  // Before `rn2native init` there's no project config: the default minimum.
+  const minimum = (existsSync(join(ROOT, ".rn2native/config.json")) ? config().min_free_disk_gb : undefined) ?? 20;
   if (freeGb !== null && freeGb < minimum) failures.push({ id: "disk-low", message: `${freeGb} GB free, under ${minimum} GB: builds and simulators may fail` });
   return result("doctor", failures.length ? "INFRA" : "PASS", failures, { tools: report, injected, disk: { free_gb: freeGb, min_gb: minimum } });
 };
