@@ -2,6 +2,7 @@
   "name": "rn2native",
   "version": "0.1.0",
   "description": "Ports a React Native app to SwiftUI and Jetpack Compose with AI agents, checkpoint by checkpoint, gated on parity with the running RN app.",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "rn2native": "bin/rn2native"
