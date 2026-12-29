@@ -82,7 +82,7 @@ export const init = (args: string[], root = ROOT): Result => {
   };
   // A question already answered in the config isn't asked.
   const open = analysis.questions.filter((q) => !configured(merge.config, q.key));
-  if (open.length) return result("init", "BLOCKED", open.map((q) => ({ id: q.id, message: `${q.message} (set ${q.key})` })), data);
+  if (open.length) return result("init", "BLOCKED", open.map((q) => ({ id: q.id, message: `${q.message} (set ${q.key})`, key: q.key })), data);
   return result("init", "PASS", [], data);
 };
 

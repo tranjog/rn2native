@@ -76,7 +76,7 @@ flowchart TB
 
 | Job | Files |
 |---|---|
-| Setup | `init.ts`, `new.ts`, `doctor.ts`, `secrets.ts`, `ci-setup.ts` |
+| Setup | `start.ts` (the guided setup, running the others), `init.ts`, `new.ts`, `doctor.ts`, `secrets.ts`, `ci-setup.ts` |
 | Devices and apps | `device.ts`, `app.ts`, `signin.ts`, `flow.ts`, `maestro.ts`, `storage.ts`, `host.ts` |
 | The pipeline | `status.ts` reads where a feature stands from its branch; `run.ts` takes the next step until the PR. The steps: `plan.ts` (and `planreview.ts`), `feature.ts` (scaffold), `tests.ts` (and `testreview.ts`), `reference.ts` and `rnref.ts` (RN captures), `checkpoint.ts`, `gate.ts`, `commit.ts`, `pr.ts` |
 | The gates | `gate.ts` runs them in order: integrity (in `gate.ts`, with `lock.ts`), behavior, `journey.ts`, `visual.ts`, `review.ts` |

@@ -59,15 +59,48 @@ npm ci --prefix rn2native
 export PATH="$PWD/rn2native/bin:$PATH"
 ```
 
-Then, in a new git repository for the native app:
+Then pick how you'd like to set up a port. All three end in the same project.
+
+### Guided setup (recommended)
+
+In an empty folder for the native app:
 
 ```sh
+rn2native start
+```
+
+It walks you through setup in the terminal, asking only what it can't work out itself: where the RN
+app is, anything the analysis couldn't settle, and where checks should run. Then it runs each step
+and ends with the first feature to port. Stop at any point and run it again: finished steps are
+skipped.
+
+### Or ask your agent
+
+Open your agent (Claude Code, Codex or any other) in an empty folder and tell it:
+
+> Set up an rn2native port of my React Native app: run `rn2native start` and follow what it says.
+
+Outside a terminal, `start` returns its questions as JSON, with a short guide for the agent. The
+agent asks you each one and runs `start` again with your answers.
+
+### Or step by step
+
+The same steps by hand, for scripts or full control:
+
+```sh
+git init
 rn2native init --rn ../my-rn-app          # analyze the app, write .rn2native/config.json
 git submodule update --init reference/rn  # the pinned RN source
 rn2native sync-reference                  # shared/: copy, tokens, assets, config, test IDs
+rn2native ci setup --mode local           # where checks run: local, github or both
 rn2native new                             # ios/ and android/, opening on the RN launch screen
 rn2native manifest draft --write          # the features to port, one per RN screen
-rn2native run <feature>                   # port one, from plan to pull request
+```
+
+### Port a feature
+
+```sh
+rn2native run <feature>                   # from plan to pull request, with agents
 ```
 
 `rn2native status <feature>` shows where a feature stands, and `rn2native --help` lists every
