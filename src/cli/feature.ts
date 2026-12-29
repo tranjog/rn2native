@@ -1,4 +1,4 @@
-// rn2native scaffold list|apply|verify and rn2native feature render (TOOLING_CONTRACT §2).
+// rn2native scaffold list|apply|verify and rn2native feature render (tooling-contract.md §2).
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

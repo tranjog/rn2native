@@ -1,4 +1,4 @@
-// The review gate (TOOLING_CONTRACT §6): writes an arch and a parity packet for the checkpoint's
+// The review gate (tooling-contract.md §6): writes an arch and a parity packet for the checkpoint's
 // diff, runs each through `rn2native agent run --skill port-review --role reviewer` in a fresh process, and
 // validates the reviewer's rn2native-review/1 JSON. The reviewer gives findings, never a verdict: any valid
 // finding fails the gate. Output that isn't valid gets one retry, then INVALID reviewer-invalid.

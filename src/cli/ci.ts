@@ -1,4 +1,4 @@
-// rn2native ci [--tier push|pr] [--base <rev>] [--update-pr] (#64, TOOLING_CONTRACT §2).
+// rn2native ci [--tier push|pr] [--base <rev>] [--update-pr] (#64, tooling-contract.md §2).
 //
 // The checks GitHub Actions used to run, run locally. .rn2native/checks.json lists them with the
 // paths each one reads; a check runs only when the branch (merge base with origin/main..HEAD)

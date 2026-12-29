@@ -1,4 +1,4 @@
-// The test review (TOOLING_CONTRACT §6, #39): before a checkpoint's tests are locked, a read-only
+// The test review (tooling-contract.md §6, #39): before a checkpoint's tests are locked, a read-only
 // reviewer checks them against the checkpoint's plan lines and the RN code they cite. Locked tests
 // are the spec and only the owner can change them (`rn2native tests relock`), so this is the last cheap
 // moment to catch a missing, unsupported, weak or misleading test.

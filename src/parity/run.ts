@@ -1,5 +1,5 @@
 // Runs a shared Maestro flow checkpoint by checkpoint and captures the parity probe at each one
-// (docs/PARITY_EVALUATION.md §3.1–3.2). rn2native will dispatch to this (TOOLING_CONTRACT §2).
+// (docs/parity-evaluation.md §3.1–3.2). rn2native will dispatch to this (tooling-contract.md §2).
 //
 // <flow> is an id in shared/e2e/flows/ or a path to a flow file.
 //

@@ -1,4 +1,4 @@
-// Splits a Maestro flow into checkpoint segments (docs/PARITY_EVALUATION.md §3.2).
+// Splits a Maestro flow into checkpoint segments (docs/parity-evaluation.md §3.2).
 //
 // The probe keeps only the latest state, and Maestro can't run a host command mid-flow, so a
 // checkpoint is a segment boundary: the runner runs a segment, pulls the probe's records, then

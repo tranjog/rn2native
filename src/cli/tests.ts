@@ -1,4 +1,4 @@
-// rn2native tests start|check|lock <feature> <checkpoint> <platform> (TOOLING_CONTRACT §2).
+// rn2native tests start|check|lock <feature> <checkpoint> <platform> (tooling-contract.md §2).
 //
 // start: what the test writer reads and may write, and the test names already there (the baseline).
 // check: the tests compile; every new test fails on the stub (the module before this checkpoint);
@@ -150,7 +150,7 @@ export const testsStart = (args: string[]): Result => {
     "PASS",
     [],
     {
-      // No separate test-writer view in the pilot (TOOLING_CONTRACT §7): the feature's worktree.
+      // No separate test-writer view in the pilot (tooling-contract.md §7): the feature's worktree.
       view: scope.root,
       read: unique([planPath(scope.feature), ...refs, ...feature.rn_sources, paths.interface, paths.tests, ...entries, "shared/fixtures/", "shared/e2e/fixtures/", "shared/test-ids/test-ids.json", "shared/test-ids/native-test-ids.json", "AGENTS.md", `${scope.platform}/AGENTS.md`]),
       write: testWritePaths(scope, flowLocked),

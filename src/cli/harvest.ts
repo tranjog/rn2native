@@ -1,4 +1,4 @@
-// rn2native pr harvest <pr> [--open] (TOOLING_CONTRACT §2, script-only; run by the owner after a merge).
+// rn2native pr harvest <pr> [--open] (tooling-contract.md §2, script-only; run by the owner after a merge).
 //
 // Turns a merged PR's review comments into proposed edits to the standing rules: AGENTS.md files,
 // the architecture docs, the architecture lint rules and the skills. A `port-harvest` worker (role

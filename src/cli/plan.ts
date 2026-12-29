@@ -1,4 +1,4 @@
-// rn2native plan start|check (TOOLING_CONTRACT §2, plan format §4).
+// rn2native plan start|check (tooling-contract.md §2, plan format §4).
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -200,7 +200,7 @@ export const dedupedOperations = (root: string, feature: string): string[] => {
 /**
  * The probe state paths the journey leaves out of the state diff: those of every `differs` line
  * whose decision the owner approved as `fix`, the behavior that intentionally differs from RN's
- * (PARITY_EVALUATION §3.3, fixed bugs). A proposed decision changes nothing yet.
+ * (parity-evaluation.md §3.3, fixed bugs). A proposed decision changes nothing yet.
  */
 export const differingStatePaths = (root: string, feature: string): string[] => {
   const approved = readDecisions(root, feature);

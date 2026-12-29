@@ -1,6 +1,6 @@
 // rn2native agent run --skill <name> [--role <role>] --prompt <text>
 //
-// Starts one agent worker for a skill (TOOLING_CONTRACT §2). The role comes from `skills` in
+// Starts one agent worker for a skill (tooling-contract.md §2). The role comes from `skills` in
 // .rn2native/agents.json unless --role overrides it (only the review gate does); its adapter (the
 // agent CLI: adapters.ts), model and tool set come from `roles`. The prompt passes a redaction check
 // first: nothing secret goes to a model (AGENTS.md). A read-only role's run fails if it changed the

@@ -1,4 +1,4 @@
-// rn2native app build|install|seed|launch (sign-in: signin.ts) and rn2native probe pull (TOOLING_CONTRACT §2).
+// rn2native app build|install|seed|launch (sign-in: signin.ts) and rn2native probe pull (tooling-contract.md §2).
 //
 // Native builds go to ios/build/rn2native/ and Android's own build directory; each build is recorded in
 // evidence/.rn2native/builds/ so `app install` knows what to put on the device. The RN reference's E2E

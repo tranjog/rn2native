@@ -146,8 +146,8 @@ the config, mostly a launch test ID the RN screen doesn't render.
 | [Configuration](docs/configuration.md) | `.rn2native/`: the app's ids, secrets, data layer, where checks run |
 | [Agents](docs/agents.md) | Which agent runs each step, at which model tier; adding any other agent CLI |
 | [Hooks](docs/hooks.md), [probe](docs/parity-probe.md), [storage](docs/storage.md), [data layer](docs/data-layer.md) | The app-specific pieces |
-| [Tooling contract](docs/TOOLING_CONTRACT.md) | Every command, its options and its results |
-| [Parity evaluation](docs/PARITY_EVALUATION.md) | The design behind the gates |
+| [Tooling contract](docs/tooling-contract.md) | Every command, its options and its results |
+| [Parity evaluation](docs/parity-evaluation.md) | The design behind the gates |
 | [Architecture](docs/architecture.md) | How rn2native's own code is organized, for contributors |
 
 ## Contributing

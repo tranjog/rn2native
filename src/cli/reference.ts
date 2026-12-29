@@ -5,7 +5,7 @@
 // on a device that holds the RN E2E app (rn2native app build --app rn; rn2native run installs it): `rn2native parity null-test`, so the flow must
 // run the same twice on RN before native is judged against it. The capture goes to the main
 // checkout's evidence/rn-reference/<platform>/checkpoints/<feature>/<checkpoint>/{a,b} or
-// evidence/rn-reference/<platform>/<flow>/{a,b}, where the journey gate reads it. Run by the owner: it needs the RN reference device (TOOLING_CONTRACT §2).
+// evidence/rn-reference/<platform>/<flow>/{a,b}, where the journey gate reads it. Run by the owner: it needs the RN reference device (tooling-contract.md §2).
 // Each run signs the test account in afresh first (`--sign-in`; not for a flow that starts with its
 // app data cleared, startsSignedOut), as the journey gate's native run
 // does, so the capture doesn't depend on what earlier sessions left on the device.

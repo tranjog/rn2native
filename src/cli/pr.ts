@@ -1,5 +1,5 @@
 // rn2native pr open <run-id> [--draft] [--dry-run] and rn2native escalate <run-id> --reason <code> --note "<line>"
-// (TOOLING_CONTRACT §2, §8). These are the only commands that write to GitHub. They push the
+// (tooling-contract.md §2, §8). These are the only commands that write to GitHub. They push the
 // feature branch, never main, and never merge.
 //
 // pr open: every plan checkpoint must be committed on both platforms. It records the feature's

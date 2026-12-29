@@ -1,4 +1,4 @@
-// rn2native evidence summarize <run-id> and rn2native checkpoint commit <run-id> (TOOLING_CONTRACT §2).
+// rn2native evidence summarize <run-id> and rn2native checkpoint commit <run-id> (tooling-contract.md §2).
 //
 // The summary is the one committed piece of a checkpoint's evidence (.gitignore keeps
 // evidence/**/summary.md): the scope, the gate runs and the final gate's result. Everything it

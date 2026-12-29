@@ -1,4 +1,4 @@
-// rn2native checkpoint start <feature> <checkpoint> <platform> --device <id> (TOOLING_CONTRACT §2, §8).
+// rn2native checkpoint start <feature> <checkpoint> <platform> --device <id> (tooling-contract.md §2, §8).
 
 import { ghRun, hasRemote } from "./gh.ts";
 import { existsSync, readFileSync } from "node:fs";

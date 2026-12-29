@@ -5,7 +5,7 @@ Jetpack Compose. To drive a port, work in the native project instead: its `AGENT
 `rn2native new` from [skeleton/common/AGENTS.md](skeleton/common/AGENTS.md), says how.
 
 Read [docs/concepts.md](docs/concepts.md) first, then the part of
-[docs/TOOLING_CONTRACT.md](docs/TOOLING_CONTRACT.md) for the command you change.
+[docs/tooling-contract.md](docs/tooling-contract.md) for the command you change.
 
 ## Commands
 
@@ -27,7 +27,7 @@ synthetic RN apps for `init`'s analysis; add one when a new app shape needs cove
   synthetic.
 - **The contract is the spec.** Each command prints one `rn2native-result/1` object (`status`,
   `failures[]`, `data`) and exits by its status. A change to what a command does changes its row in
-  `docs/TOOLING_CONTRACT.md` in the same commit.
+  `docs/tooling-contract.md` in the same commit.
 - **Skills are prompts.** `skills/<skill>/SKILL.md` tells the agents what to do; keep each in step
   with the commands it calls. A skill never asks an agent to do what rn2native refuses it.
 - **Tests come with the change.** A behavior change has a test; a bug fix has one that failed before.

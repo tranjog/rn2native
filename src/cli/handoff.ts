@@ -1,4 +1,4 @@
-// Skill handoffs (TOOLING_CONTRACT §2, `rn2native agent run`).
+// Skill handoffs (tooling-contract.md §2, `rn2native agent run`).
 //
 // `rn2native agent run` gives its worker RN2NATIVE_AGENT_RUN, the absolute path of the run's evidence folder.
 // Every rn2native command the worker runs appends its result to <that folder>/commands.jsonl

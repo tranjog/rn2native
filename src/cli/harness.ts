@@ -1,6 +1,6 @@
 // rn2native harness mutate --gate visual [--platform ios|android] [--screens <n>] [--repeat <k>] [--mutations <a,b>]
 //
-// Calibrates the visual gate (PARITY_EVALUATION §6, mutation seeding): RN reference screens, each
+// Calibrates the visual gate (parity-evaluation.md §6, mutation seeding): RN reference screens, each
 // paired with a copy carrying one seeded change, go through the gate's own review (askVision, the
 // same prompt and model, no cache), and the result counts how often each change is caught (a
 // blocker or major difference) and located (a difference's box overlaps the change). The unchanged
@@ -21,7 +21,7 @@ import { mainRoot } from "./worktree.ts";
 export const MUTATIONS = ["none", "shift", "shrink", "swap", "drop", "recolor"] as const;
 export type Mutation = (typeof MUTATIONS)[number];
 
-/** What each seeded change stands for (PARITY_EVALUATION §6's list, on a screenshot). */
+/** What each seeded change stands for (parity-evaluation.md §6's list, on a screenshot). */
 const MEANING: Record<Mutation, string> = {
   none: "unchanged (false-alarm check)",
   shift: "content below 40% of the screen moved down 8pt (padding)",

@@ -1,5 +1,5 @@
 // Mutation seeding for the state, trace and persisted-state comparators
-// (docs/PARITY_EVALUATION.md §6). Visual and a11y mutations come with those gates.
+// (docs/parity-evaluation.md §6). Visual and a11y mutations come with those gates.
 //
 //   node src/parity/mutate.ts <reference-run> <candidate-run>
 //

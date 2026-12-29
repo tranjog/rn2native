@@ -1,5 +1,5 @@
 // One worktree per feature: <main>/.worktrees/<feature> on branch feature/<feature>, shared by
-// both platforms (TOOLING_CONTRACT §8). reference/rn is a read-only `git archive` export of the
+// both platforms (tooling-contract.md §8). reference/rn is a read-only `git archive` export of the
 // pinned commit without .rn2native/agent-excludes (§7), made again whenever the pin has moved.
 
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";

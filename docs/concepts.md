@@ -1,8 +1,8 @@
 # Concepts
 
 How rn2native ports an app, and the words its commands and results use. The exact behavior of each
-command is in [TOOLING_CONTRACT.md](TOOLING_CONTRACT.md); the parity design behind the gates is in
-[PARITY_EVALUATION.md](PARITY_EVALUATION.md).
+command is in [tooling-contract.md](tooling-contract.md); the parity design behind the gates is in
+[parity-evaluation.md](parity-evaluation.md).
 
 ## The spec is the running RN app
 

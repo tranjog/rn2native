@@ -1,4 +1,4 @@
-# Paths in reference/rn that agent worktrees never receive (TOOLING_CONTRACT §7). One per line.
+# Paths in reference/rn that agent worktrees never receive (tooling-contract.md §7). One per line.
 # Files holding real secrets or passwords: agents must never read or send them.
 src/config/secrets.json
 android/app/build.gradle

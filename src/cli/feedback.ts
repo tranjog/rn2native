@@ -1,4 +1,4 @@
-// rn2native pr feedback <pr> [--issue <n>] [--platform ios|android] (TOOLING_CONTRACT §2, §8): the owner's
+// rn2native pr feedback <pr> [--issue <n>] [--platform ios|android] (tooling-contract.md §2, §8): the owner's
 // comments on an open feature PR become a repair checkpoint at the end of the feature's plan, one
 // `feedback` line per comment (§4), on the platform the comment points at (or both). With --issue,
 // the issue's body and comments do instead, as `issue-<n>-repair-<k>`, and the PR may be merged: a

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# rn2native: the single entry point for agents and people. Spec: docs/TOOLING_CONTRACT.md.
+# rn2native: the single entry point for agents and people. Spec: docs/tooling-contract.md.
 #
 # Run it from inside the native project (any directory of its checkout, or of a feature worktree):
 # the project is the git top level of the current directory.
