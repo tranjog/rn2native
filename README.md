@@ -132,7 +132,8 @@ in `src/analyze/generic.test.ts`.
 | `parity-ignore.json` | Reviewed exceptions for the parity comparison | `defaults/parity-ignore.json` |
 
 `examples/myapp/.rn2native/` is a complete configuration. `project-kit/` holds the pre-push hook
-and PR template a project copies in.
+and PR template `rn2native new` and `rn2native ci setup` copy in. The checks run on the developer's
+Mac, on GitHub Actions or both: see [configuration.md](docs/configuration.md#ci-where-the-checks-run).
 
 ## Layout
 

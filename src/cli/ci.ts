@@ -22,6 +22,7 @@ import { type Failure, type Result, Stop, UsageError, result } from "./result.ts
 import { type Run, branchBase, parseArgs, run, stamp, writeArtifact } from "./util.ts";
 import { mainRoot } from "./worktree.ts";
 import { configFile, script, tool } from "../home.ts";
+import { ciSetup } from "./ci-setup.ts";
 
 export type Tier = "push" | "pr";
 export const TIERS: Tier[] = ["push", "pr"];
@@ -323,7 +324,8 @@ const updatePr = (root: string, checks: CheckDef[], record: CiRecord): string | 
 };
 
 export const ci = (args: string[]): Result => {
-  const usage = "rn2native ci [--tier push|pr] [--base <rev>] [--update-pr]";
+  if (args[0] === "setup") return ciSetup(args.slice(1));
+  const usage = "rn2native ci [--tier push|pr] [--base <rev>] [--update-pr] | ci setup [--mode local|github|both] [--dry-run]";
   const { options, flags, positional } = parseArgs(args, ["tier", "base"], ["update-pr"]);
   if (positional.length) throw new UsageError(usage);
   const tier = (options.tier ?? "pr") as Tier;

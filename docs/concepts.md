@@ -106,8 +106,9 @@ needs the owner's own action, stop the run with a message saying what's needed.
 
 ## The PR and follow-ups
 
-`rn2native pr open` sets the feature `accepted` in the manifest, runs the local checks, pushes and
-opens the PR. Its body holds the plan, the decisions, the panel's choices, the gates' results and the
+`rn2native pr open` sets the feature `accepted` in the manifest, runs the local checks (unless the
+project runs them on GitHub Actions only: [`ci`](configuration.md#ci-where-the-checks-run)), pushes
+and opens the PR. Its body holds the plan, the decisions, the panel's choices, the gates' results and the
 notes reviewers left. Only the owner merges.
 
 A problem found after merging goes in an issue. `rn2native pr feedback <pr> --issue <n>` turns it into

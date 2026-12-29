@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Pre-push check. Enabled by rn2native's libexec/install-git-hooks (git config core.hooksPath .githooks). There is no CI (#64): this hook and
-# `rn2native ci` run the checks, as .rn2native/checks.json lists them.
+# Pre-push check. Enabled by `rn2native ci setup` (git config core.hooksPath .githooks) in the local
+# and both modes: this hook and `rn2native ci` run the checks, as .rn2native/checks.json lists them.
 #
 # A check runs only when the branch changed a file it reads (a Markdown-only push runs nothing),
 # and not again when it passed on an earlier commit with none of its files changed since.
