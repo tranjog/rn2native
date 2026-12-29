@@ -7,7 +7,7 @@
 #   rn2native doctor
 #   rn2native agent run --skill <name> [--role <role>] --prompt <text>
 #   rn2native scaffold list | apply <template> <feature> --platform <p>|both | verify <feature> --platform <p>|both
-#   rn2native gen | lint | manifest | parity | sync-reference | user-token [args]   (helpers, plain output)
+#   rn2native gen | lint | manifest | parity | sync-reference [args]   (helpers, plain output)
 #
 # Prints one rn2native-result/1 object. Exit 0 PASS, 1 FAIL, 2 INVALID, 3 INFRA, 4 BLOCKED, 64 usage.
 set -euo pipefail
@@ -18,7 +18,7 @@ source_of() { if [[ -f "${1%.ts}.js" ]]; then echo "${1%.ts}.js"; else echo "$1"
 export RN2NATIVE="$tool/bin/rn2native"
 
 case "${1:-}" in
-  gen | lint | manifest | sync-reference | user-token) helper="$1"; shift; exec "$tool/libexec/$helper" "$@" ;;
+  gen | lint | manifest | sync-reference) helper="$1"; shift; exec "$tool/libexec/$helper" "$@" ;;
   parity) shift; exec "$tool/libexec/parity-run" "$@" ;;
 esac
 
