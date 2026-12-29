@@ -1,41 +1,40 @@
 {
   "schema": "rn2native-agents/2",
-  "default_adapter": "claude",
   "roles": {
     "worker": {
-      "model": "claude-sonnet-5-6",
+      "tier": "balanced",
       "tools": "write"
     },
     "reasoner": {
-      "model": "claude-opus-5-6",
+      "tier": "strong",
       "tools": "write"
     },
     "reviewer": {
-      "model": "claude-sonnet-5-6",
+      "tier": "balanced",
       "tools": "read-only"
     },
     "reviewer-high-risk": {
-      "model": "claude-opus-5-6",
+      "tier": "strong",
       "tools": "read-only"
     },
     "vision": {
-      "model": "claude-sonnet-5-6",
+      "tier": "balanced",
       "tools": "read-only"
     },
     "panel-proposer": {
-      "model": "claude-opus-5-6",
+      "tier": "strong",
       "tools": "read-only"
     },
     "panel-voter-a": {
-      "model": "claude-sonnet-5-6",
+      "tier": "balanced",
       "tools": "read-only"
     },
     "panel-voter-b": {
-      "model": "claude-haiku-5-5",
+      "tier": "fast",
       "tools": "read-only"
     },
     "panel-writer": {
-      "model": "claude-sonnet-5-6",
+      "tier": "balanced",
       "tools": "write"
     }
   },

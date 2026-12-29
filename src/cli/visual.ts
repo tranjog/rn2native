@@ -21,7 +21,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { agentRun, loadAgents } from "./agent.ts";
+import { agentRun, loadAgents, modelLabel } from "./agent.ts";
 import { type GateOutcome, type GateScope, latestRun } from "./gate.ts";
 import { journeyFlows } from "./journey.ts";
 import { checkpointsOf } from "./plan.ts";
@@ -175,7 +175,7 @@ const pixels = (path: string): string => {
   return out.status === 0 ? out.stdout.trim() : "";
 };
 
-const visionModel = (): string => loadAgents().roles.vision?.model ?? "";
+const visionModel = (): string => modelLabel(loadAgents(), "vision");
 
 /** The cache key of one review: both images' pixels, the prompt and the model; empty when a signature is missing. */
 export const verdictKey = (signatures: string[], prompt: string, model: string): string =>
