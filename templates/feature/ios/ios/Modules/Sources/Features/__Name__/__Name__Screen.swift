@@ -16,7 +16,7 @@ public struct __Name__Screen: View {
     }
 
     public var body: some View {
-        __Prefix__Color.background
+        __SwiftBackground__
             .ignoresSafeArea()
     }
 }

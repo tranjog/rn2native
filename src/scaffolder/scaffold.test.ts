@@ -1,16 +1,19 @@
 // node --test "src/scaffolder/*.test.ts"
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { tool } from "../home.ts";
+import { TOOL, tool } from "../home.ts";
 import { FIXTURE } from "../testing.ts";
-import { FEATURE_ID, REGISTRY, addRoutes, addSwiftFeature, featureRoutes, names, plan } from "./scaffold.ts";
+import { FEATURE_ID, REGISTRY, addRoutes, addSwiftFeature, backgroundToken, backgrounds, featureRoutes, names, plan, substitute } from "./scaffold.ts";
 
 test("a feature id names the module on both platforms", () => {
-  assert.deepEqual(names("auth.forgot-password", "com.example", ":data", "Shop"), {
+  const { __SwiftBackground__, __KotlinBackground__, __KotlinBackgroundImport__, ...named } = names("auth.forgot-password", "com.example", ":data", "Shop");
+  assert.ok(__SwiftBackground__ && __KotlinBackground__ && __KotlinBackgroundImport__);
+  assert.deepEqual(named, {
     __feature__: "auth.forgot-password",
     __Name__: "AuthForgotPassword",
     __module__: "auth-forgot-password",
@@ -98,4 +101,34 @@ test("a feature's screens are read as a one-line list or a block list; a project
   );
   assert.deepEqual(featureRoutes("login.index", root), ["Login", "SignIn"]);
   assert.deepEqual(featureRoutes("home.index", root), ["Home"]);
+});
+
+test("a new screen fills itself with the theme's background token, whatever the theme calls it", () => {
+  assert.equal(backgroundToken(["accent", "background", "backgroundSecondary"]), "background");
+  assert.equal(backgroundToken(["palette.neutral100", "colors.bg"]), "colors.bg");
+  assert.equal(backgroundToken(["errorBackground", "backgroundSecondary", "backgroundPrimary"]), "backgroundPrimary");
+  assert.equal(backgroundToken(["surface", "canvasDefault", "text"]), "canvasDefault");
+  assert.equal(backgroundToken(["splashBackground", "modalBackgroundWarm", "text"]), null);
+  assert.equal(backgroundToken([]), null);
+});
+
+test("a theme without a background token: both templates build on a clear background, without an unused import", () => {
+  const root = mkdtempSync(join(tmpdir(), "rn2native-bg-"));
+  mkdirSync(join(root, "shared/design"), { recursive: true });
+  const template = (path: string) => readFileSync(join(TOOL, "templates/feature", path), "utf8");
+  const kotlin = template("android/android/feature/__module__/src/main/kotlin/__namespace_path__/feature/__package__/__Name__Screen.kt");
+  const swift = template("ios/ios/Modules/Sources/Features/__Name__/__Name__Screen.swift");
+  const values = (colors: Record<string, unknown>) => {
+    writeFileSync(join(root, "shared/design/tokens.json"), JSON.stringify({ colors }));
+    return { ...names("timeline.index", "com.example", "data", "Ex"), ...backgrounds("Ex", "com.example", root) };
+  };
+  const none = values({ text: {} });
+  assert.match(substitute(swift, none), /^\s+Color\.clear$/m);
+  const k = substitute(kotlin, none);
+  assert.match(k, /background\(androidx\.compose\.ui\.graphics\.Color\.Transparent\)/);
+  assert.doesNotMatch(k, /ExColors|__/);
+  assert.ok(!k.slice(k.indexOf("\nimport "), k.indexOf("\n\n/**")).includes("\n\n"), "no blank line among the imports");
+  const named = values({ "colors.backgroundPrimary": {} });
+  assert.match(substitute(swift, named), /ExColor\.colorsBackgroundPrimary|ExColor\.\w*ackground\w*/);
+  assert.match(substitute(kotlin, named), /^import com\.example\.designsystem\.generated\.ExColors$/m);
 });

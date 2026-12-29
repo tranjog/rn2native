@@ -21,7 +21,7 @@
     "AGENTS.md"
   ],
   "scripts": {
-    "test": "cd test/fixture-project && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --test-reporter=dot \"../../src/**/*.test.ts\"",
+    "test": "cd test/fixture-project && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --test-global-setup=../teardown.ts --test-reporter=dot \"../../src/**/*.test.ts\"",
     "prepack": "node --disable-warning=ExperimentalWarning scripts/compile.ts build",
     "postpack": "node --disable-warning=ExperimentalWarning scripts/compile.ts clean"
   },
