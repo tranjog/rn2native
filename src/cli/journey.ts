@@ -1,4 +1,4 @@
-// The journey gate (TOOLING_CONTRACT §3): builds and installs the native E2E app on the scope's
+// The journey gate (tooling-contract.md §3): builds and installs the native E2E app on the scope's
 // device, runs the checkpoint's flow (and, at the feature's last checkpoint, the manifest flows it
 // completes) with rn2native parity, and compares each run against the cached RN capture of the
 // same flow in evidence/rn-reference/ (state, trace and persisted-state diffs).

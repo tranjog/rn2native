@@ -1,4 +1,4 @@
-// State and trace comparators (docs/PARITY_EVALUATION.md §3.3).
+// State and trace comparators (docs/parity-evaluation.md §3.3).
 //
 //   node src/parity/compare.ts <reference-dir> <candidate-dir>
 //

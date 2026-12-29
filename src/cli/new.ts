@@ -1,4 +1,4 @@
-// rn2native new: the native projects a port starts from (TOOLING_CONTRACT §2), from skeleton/<platform>/,
+// rn2native new: the native projects a port starts from (tooling-contract.md §2), from skeleton/<platform>/,
 // named from .rn2native/config.json "app". After `init` and `sync-reference`:
 //
 //   rn2native new [--platform ios|android|both] [--dry-run]

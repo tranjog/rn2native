@@ -1,4 +1,4 @@
-// rn2native-result/1 (TOOLING_CONTRACT §1): stdout is exactly one JSON object; logs go to `artifacts`.
+// rn2native-result/1 (tooling-contract.md §1): stdout is exactly one JSON object; logs go to `artifacts`.
 
 export type Status = "PASS" | "FAIL" | "INVALID" | "INFRA" | "BLOCKED";
 export const EXIT: Record<Status, number> = { PASS: 0, FAIL: 1, INVALID: 2, INFRA: 3, BLOCKED: 4 };

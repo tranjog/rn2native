@@ -1,4 +1,4 @@
-// Reads docs/parity-manifest.yaml (format: PARITY_EVALUATION.md §2).
+// Reads docs/parity-manifest.yaml (format: parity-evaluation.md §2).
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

@@ -1,4 +1,4 @@
-// rn2native app sign-in (TOOLING_CONTRACT §2): signs the test account in on a device without the
+// rn2native app sign-in (tooling-contract.md §2): signs the test account in on a device without the
 // app's sign-in screens, which the native app doesn't have until they're ported.
 //
 // How an app signs in is the project's: its `sign-in` hook (docs/hooks.md) authenticates the account

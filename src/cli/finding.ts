@@ -1,4 +1,4 @@
-// rn2native finding answer <run-id> <finding-id> --note "<one line>" --ref <path:line> (TOOLING_CONTRACT §6).
+// rn2native finding answer <run-id> <finding-id> --note "<one line>" --ref <path:line> (tooling-contract.md §6).
 // rn2native finding reject <run-id> <finding-id> --reason "<one line>" (the owner's, at a TTY; §2).
 //
 // The porter's reply to a review finding that the reference, the plan or native's own design

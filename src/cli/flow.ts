@@ -1,4 +1,4 @@
-// rn2native flow run <flow> --device <id> --app rn|native [--record] (TOOLING_CONTRACT §2).
+// rn2native flow run <flow> --device <id> --app rn|native [--record] (tooling-contract.md §2).
 //
 // Seeds the flow's fixture (merged, with the parity clock), then runs it with Maestro, its debug
 // output, screenshots and report in the run's own directory. Maestro 2.11 picks the driver port per

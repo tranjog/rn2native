@@ -1,5 +1,5 @@
 {
-  "description": "Reviewed exceptions for src/parity/compare.ts. Extending them needs owner approval (PARITY_EVALUATION \u00a73.3).",
+  "description": "Reviewed exceptions for src/parity/compare.ts. Extending them needs owner approval (parity-evaluation.md \u00a73.3).",
   "state": [],
   "traceVariables": {},
   "traceJsonVariables": {

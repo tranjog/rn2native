@@ -1,4 +1,4 @@
-// The Maestro test account and secret handling (TOOLING_CONTRACT §7). The account's values go to
+// The Maestro test account and secret handling (tooling-contract.md §7). The account's values go to
 // Maestro and nowhere else: prompts holding them are refused, and saved logs are redacted.
 
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";

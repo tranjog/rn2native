@@ -1,4 +1,4 @@
-// rn2native gate <feature> <checkpoint> <ios|android> [--through <gate>] (TOOLING_CONTRACT §3).
+// rn2native gate <feature> <checkpoint> <ios|android> [--through <gate>] (tooling-contract.md §3).
 //
 // Runs integrity → behavior → journey → review for the scope's latest `checkpoint start`, stops at
 // the first gate that doesn't pass, and records each run in evidence/runs/<run-id>/gates.jsonl so
@@ -97,7 +97,7 @@ export const treeState = (root: string, paths: string[]): string => {
 
 // --- integrity ----------------------------------------------------------------------------
 
-/** Paths no implementer may change (TOOLING_CONTRACT §7), generated files included. */
+/** Paths no implementer may change (tooling-contract.md §7), generated files included. */
 export const PROTECTED: RegExp[] = [
   /^reference\/rn(\/|$)/,
   /^\.rn2native\//,
@@ -174,7 +174,7 @@ export const protectedChanges = (root: string, feature: string, changed: string[
     // `rn2native pr open` records the feature's acceptance in the manifest (§8).
     if (path === "docs/parity-manifest.yaml" && !uncommitted.has(path) && onlyMmCommits(root, base, path, /^Port-PR: /m)) continue;
     if (path === "ios/Modules/Package.swift" && scaffoldedOnly(root, base, feature)) continue;
-    failures.push({ id: "protected-path", message: `${path} is protected (TOOLING_CONTRACT §7): escalate protected-change instead`, file: path });
+    failures.push({ id: "protected-path", message: `${path} is protected (tooling-contract.md §7): escalate protected-change instead`, file: path });
   }
   return failures;
 };

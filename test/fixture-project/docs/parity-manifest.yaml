@@ -1,4 +1,4 @@
-# Parity manifest of the fixture project (synthetic). Format: docs/PARITY_EVALUATION.md §2.
+# Parity manifest of the fixture project (synthetic). Format: docs/parity-evaluation.md §2.
 
 schema: rn2native-manifest/1
 reference: rn-reference-freeze (0000000)

@@ -140,7 +140,7 @@ export const writeArtifact = (path: string, content: string) => {
   return path;
 };
 
-// --- no_progress (TOOLING_CONTRACT §2) ----------------------------------------------------
+// --- no_progress (tooling-contract.md §2) ----------------------------------------------------
 // true after `no_progress_cycles` consecutive repair cycles without a lower failures_total.
 
 const PROGRESS_DIR = join(ROOT, "evidence/.rn2native/progress");

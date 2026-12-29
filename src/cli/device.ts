@@ -1,4 +1,4 @@
-// rn2native device list|prepare|doctor|release|hierarchy|screenshot|logs (TOOLING_CONTRACT §2).
+// rn2native device list|prepare|doctor|release|hierarchy|screenshot|logs (tooling-contract.md §2).
 //
 // Devices are named explicitly, never picked: an iOS simulator by UDID, an Android emulator by AVD
 // name (or its emulator-<port> serial once booted). A device lock in the main checkout's

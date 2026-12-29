@@ -1,5 +1,5 @@
 // rn2native scaffold: creates feature modules from templates (#5). `rn2native scaffold list|apply`
-// (TOOLING_CONTRACT §2) runs this; `rn2native scaffold verify` builds and tests the result.
+// (tooling-contract.md §2) runs this; `rn2native scaffold verify` builds and tests the result.
 //
 //   rn2native scaffold list
 //   rn2native scaffold apply <template> <feature> --platform ios|android|both

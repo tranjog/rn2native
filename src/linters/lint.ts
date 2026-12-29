@@ -8,7 +8,7 @@
 //
 // --changed lints only files changed since the merge base with origin/main (committed or not).
 // --fix rewrites files with the formatters instead of reporting.
-// Prints one rn2native-result/1 object (TOOLING_CONTRACT §1): exit 0 PASS, 1 FAIL (findings),
+// Prints one rn2native-result/1 object (tooling-contract.md §1): exit 0 PASS, 1 FAIL (findings),
 // 4 BLOCKED (a tool is missing; the message says how to install it), 64 usage.
 //
 // Generated code is never linted: change shared/ and regenerate instead (AGENTS.md).

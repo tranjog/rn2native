@@ -2,7 +2,7 @@
 
 How rn2native's own code is organized, for people and agents changing it. What a port does, step by
 step, is in [concepts.md](concepts.md). Each command's exact behavior is in the
-[tooling contract](TOOLING_CONTRACT.md).
+[tooling contract](tooling-contract.md).
 
 ## Two roots
 
@@ -44,7 +44,7 @@ Everything rn2native writes goes into `ROOT`:
 Code deep in a command stops it by throwing `Stop(status, failure)`. `main.ts` turns that into the
 result, and a `UsageError` into exit 64. Logs never go to stdout: agents parse it.
 
-`--help` reads the command table in `TOOLING_CONTRACT.md`, so the contract and the help can't drift
+`--help` reads the command table in `tooling-contract.md`, so the contract and the help can't drift
 apart. A new command needs a row there.
 
 ## The modules
@@ -129,7 +129,7 @@ to the run's evidence. rn2native, not the worker, decides whether a checkpoint p
 
 | To add | Touch |
 |---|---|
-| A command | A function in `src/cli/`, its entry in `COMMANDS` in `main.ts`, its row in `TOOLING_CONTRACT.md`, and a test |
+| A command | A function in `src/cli/`, its entry in `COMMANDS` in `main.ts`, its row in `tooling-contract.md`, and a test |
 | Knowledge of an RN library | `defaults/rn-libraries.json`; code in `src/analyze/` only for a new kind of fact |
 | An agent CLI | An adapter in `adapters.ts`, or a command adapter in the project's `agents.json` ([agents.md](agents.md)) |
 | An agent step | A skill in `skills/`, mapped to a role in `defaults/agents.json` |

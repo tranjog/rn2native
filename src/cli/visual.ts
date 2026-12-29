@@ -1,4 +1,4 @@
-// The visual gate and `rn2native visual run <feature> <checkpoint> <ios|android>` (TOOLING_CONTRACT §5).
+// The visual gate and `rn2native visual run <feature> <checkpoint> <ios|android>` (tooling-contract.md §5).
 //
 // For each capture point the journey gate ran, the native screen is paired with the RN reference's
 // screen of the same point (`screen.png`, written by the parity runner, src/parity/screen.ts):

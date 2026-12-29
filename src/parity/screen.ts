@@ -1,4 +1,4 @@
-// The screen at a capture point, for the visual gate (TOOLING_CONTRACT §5): `screen.png`, and
+// The screen at a capture point, for the visual gate (tooling-contract.md §5): `screen.png`, and
 // `mask.json` with the boxes of every on-screen element whose text holds an account secret (the
 // test account's email in a login field), which `rn2native visual` blacks out before any model sees the
 // frame (AGENTS.md: never send a real account to a model). The hierarchy itself is never kept: it

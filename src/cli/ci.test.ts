@@ -14,7 +14,7 @@ const byId = (id: string) => CHECKS.find((c) => c.id === id)!;
 const runs = (files: string[], tier: "push" | "pr" = "pr") => CHECKS.filter((c) => c.tiers.includes(tier) && relevantFiles(c, files).length).map((c) => c.id);
 
 test("a Markdown-only change runs no check", () => {
-  assert.deepEqual(runs(["README.md", "docs/TOOLING_CONTRACT.md", "plans/timeline.index.md", "ios/README.md", "templates/x/README.md"]), []);
+  assert.deepEqual(runs(["README.md", "docs/tooling-contract.md", "plans/timeline.index.md", "ios/README.md", "templates/x/README.md"]), []);
   assert.deepEqual(runs([".github/pull_request_template.md"]), []);
 });
 

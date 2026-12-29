@@ -1,4 +1,4 @@
-// rn2native: the single entry point for agents and people (docs/TOOLING_CONTRACT.md).
+// rn2native: the single entry point for agents and people (docs/tooling-contract.md).
 // Prints exactly one rn2native-result/1 object on stdout and exits with its status code.
 
 import { AppUnset } from "../app.ts";
@@ -77,7 +77,7 @@ const COMMANDS: Record<string, Handler> = {
 const PLANNED = ["upgrade", "nightly"];
 
 /**
- * The contract's signatures for `rn2native <name> [<sub>]`, from TOOLING_CONTRACT.md's command table, for
+ * The contract's signatures for `rn2native <name> [<sub>]`, from tooling-contract.md's command table, for
  * `--help`. Read from the doc rather than running the command, which some run with no arguments.
  */
 export const usageFor = (contract: string, name: string | undefined, sub: string | undefined): string[] => {
@@ -99,10 +99,10 @@ export const main = (argv: string[]): { output: Result; exit: number } => {
   const command = [name, args[0]].filter((part) => part && !part.startsWith("-")).join(" ") || "rn2native";
   if (isHelp(argv)) {
     const sub = args.find((a) => !a.startsWith("-"));
-    const usage = usageFor(readFileSync(join(TOOL, "docs/TOOLING_CONTRACT.md"), "utf8"), name?.startsWith("-") ? undefined : name, sub);
+    const usage = usageFor(readFileSync(join(TOOL, "docs/tooling-contract.md"), "utf8"), name?.startsWith("-") ? undefined : name, sub);
     const output = usage.length
-      ? result(command, "PASS", [], { usage, contract: "docs/TOOLING_CONTRACT.md" })
-      : result(command, "INVALID", [{ id: "usage", message: `no rn2native ${name} in docs/TOOLING_CONTRACT.md` }]);
+      ? result(command, "PASS", [], { usage, contract: "docs/tooling-contract.md" })
+      : result(command, "INVALID", [{ id: "usage", message: `no rn2native ${name} in docs/tooling-contract.md` }]);
     return { output, exit: exitCode(output) };
   }
   try {
@@ -114,7 +114,7 @@ export const main = (argv: string[]): { output: Result; exit: number } => {
       const output = result(command, "BLOCKED", [{ id: "not-implemented", message: `rn2native ${name} isn't implemented yet (#6)` }]);
       return { output, exit: exitCode(output) };
     }
-    throw new UsageError(`usage: rn2native <${Object.keys(COMMANDS).join("|")}> … (docs/TOOLING_CONTRACT.md)`);
+    throw new UsageError(`usage: rn2native <${Object.keys(COMMANDS).join("|")}> … (docs/tooling-contract.md)`);
   } catch (error) {
     if (error instanceof UsageError) return { output: result(command, "INVALID", [{ id: "usage", message: error.message }]), exit: 64 };
     if (error instanceof Stop) {
