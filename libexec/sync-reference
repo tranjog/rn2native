@@ -9,6 +9,8 @@
 set -euo pipefail
 
 tool="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"
+# The compiled .js beside a source when there is one (the npm package: scripts/compile.ts), else the .ts.
+source_of() { if [[ -f "${1%.ts}.js" ]]; then echo "${1%.ts}.js"; else echo "$1"; fi; }
 root="$(git rev-parse --show-toplevel)"
 ref="$root/reference/rn"
 
@@ -24,4 +26,4 @@ fi
 
 [[ -d "$tool/node_modules" ]] || npm ci --prefix "$tool" --no-audit --no-fund --silent
 cd "$root"
-node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$tool/src/generators/index.ts"
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$(source_of "$tool/src/generators/index.ts")"

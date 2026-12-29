@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 
 import { UsageError } from "./result.ts";
 
-import { ROOT, TOOL, configFile, pathWithTool } from "../home.ts";
+import { ROOT, configFile, pathWithTool, script } from "../home.ts";
 
 export { ROOT };
 
@@ -54,7 +54,7 @@ export type Run = { status: number | null; stdout: string; stderr: string; timed
 const REPO_VARS = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY"];
 export const withoutRepoVars = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(env).filter(([key]) => !REPO_VARS.includes(key)));
 
-const WATCHDOG = join(TOOL, "src/cli/watchdog.ts");
+const WATCHDOG = script("src/cli/watchdog.ts");
 const WATCHDOG_TIMED_OUT = 124;
 const WATCHDOG_STALLED = 125;
 const WATCHDOG_NOT_FOUND = 127;
