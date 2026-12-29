@@ -68,3 +68,18 @@ test("the example configs: Claude Code and Codex run every skill as they are; pi
   assert.equal(resolve(mixed, "port-review", undefined, "task").adapter, "codex");
   assert.equal(resolve(mixed, "port-implement", undefined, "task").adapter, "claude");
 });
+
+test("Cursor, opencode and Grok: their own model unless a tier names one; edits only for write roles", () => {
+  const run = (adapter: string, role: string) => resolve({ ...defaults(), default_adapter: adapter }, "port-plan", role, "task").command;
+  const cursorWrite = run("cursor", "worker");
+  assert.deepEqual(cursorWrite.slice(0, 3), ["cursor-agent", "-p", "--force"]);
+  assert.ok(!run("cursor", "reviewer").includes("--force"), "a read-only role only gets proposals");
+  assert.equal(flag(cursorWrite, "--model"), null);
+  assert.deepEqual(run("opencode", "worker").slice(0, 2), ["opencode", "run"]);
+  assert.ok(run("grok", "worker").includes("--always-approve"));
+  assert.ok(!run("grok", "reviewer").includes("--always-approve"));
+  assert.equal(flag(run("grok", "worker"), "--output-format"), "plain");
+  const mapped = mergeAgents(defaults(), { schema: "rn2native-agents/2", default_adapter: "opencode", roles: {}, skills: {}, tiers: { opencode: { balanced: "anthropic/some-model" } } } as AgentsConfig);
+  assert.equal(flag(resolve(mapped, "port-implement", undefined, "task").command, "--model"), "anthropic/some-model");
+  assert.equal(agentOf("/usr/local/bin/cursor-agent -p"), "cursor");
+});

@@ -38,8 +38,10 @@ flowchart LR
 - **You decide only what needs you.** Bug-for-bug or fix it? Each RN bug the planner finds becomes a
   decision for you to approve. A panel of agents settles the routine escalations and lists its
   choices in the PR. You merge.
-- **Any agent.** Claude Code, Codex, pi with any OpenRouter model, or any CLI that takes a prompt
-  ([agents](docs/agents.md)).
+- **Any agent, any harness.** rn2native calls no model and prefers no vendor. Every step is a plain
+  skill file that Claude Code, Codex, Cursor, opencode, Grok or pi runs, or any other CLI that takes
+  a prompt. Mix them: one agent ports, another reviews. Roles ask for a model tier, not a version,
+  so nothing goes stale when models change ([agents](docs/agents.md)).
 - **Any app.** Expo or bare, monorepo or not, React Navigation or Expo Router, GraphQL or REST, MMKV
   or AsyncStorage: rn2native detects what the app uses instead of assuming it. What it can't settle
   from the source, it asks.
@@ -50,8 +52,8 @@ Multiplatform or shared UI layer is left behind.
 
 ## Get started
 
-You need a Mac with Node 24+, Xcode, the Android SDK and [Maestro](https://maestro.dev), and an
-agent CLI. `rn2native doctor` says what's missing.
+You need a Mac with Node 24+, Xcode, the Android SDK and [Maestro](https://maestro.dev), and at
+least one agent CLI you're signed in to. `rn2native doctor` says what's missing.
 
 ```sh
 git clone https://github.com/tranjog/rn2native.git
@@ -70,18 +72,21 @@ rn2native start
 ```
 
 It walks you through setup in the terminal, asking only what it can't work out itself: where the RN
-app is, anything the analysis couldn't settle, and where checks should run. Then it runs each step
+app is, anything the analysis couldn't settle, where checks should run, and which of your installed
+agents ports and which reviews. Then it runs each step
 and ends with the first feature to port. Stop at any point and run it again: finished steps are
 skipped.
 
 ### Or ask your agent
 
-Open your agent (Claude Code, Codex or any other) in an empty folder and tell it:
+Open your agent (Claude Code, Codex, Cursor, opencode, Grok or any other) in an empty folder and
+tell it:
 
 > Set up an rn2native port of my React Native app: run `rn2native start` and follow what it says.
 
 Outside a terminal, `start` returns its questions as JSON, with a short guide for the agent. The
-agent asks you each one and runs `start` again with your answers.
+agent asks you each one and runs `start` again with your answers. The agent you asked is offered as
+the one that ports.
 
 ### Or step by step
 
@@ -96,6 +101,9 @@ rn2native ci setup --mode local           # where checks run: local, github or b
 rn2native new                             # ios/ and android/, opening on the RN launch screen
 rn2native manifest draft --write          # the features to port, one per RN screen
 ```
+
+Without a `.rn2native/agents.json`, each run uses the agent CLI you start it from. To choose per
+step, write one ([agents](docs/agents.md)).
 
 ### Port a feature
 
@@ -136,7 +144,7 @@ the config, mostly a launch test ID the RN screen doesn't render.
 | [Concepts](docs/concepts.md) | How a port runs: features, checkpoints, gates, decisions, the panel |
 | [init](docs/init.md) | What the analysis finds, and the hooks and RN probe it writes |
 | [Configuration](docs/configuration.md) | `.rn2native/`: the app's ids, secrets, data layer, where checks run |
-| [Agents](docs/agents.md) | Choosing the agent and model for each step |
+| [Agents](docs/agents.md) | Which agent runs each step, at which model tier; adding any other agent CLI |
 | [Hooks](docs/hooks.md), [probe](docs/parity-probe.md), [storage](docs/storage.md), [data layer](docs/data-layer.md) | The app-specific pieces |
 | [Tooling contract](docs/TOOLING_CONTRACT.md) | Every command, its options and its results |
 | [Parity evaluation](docs/PARITY_EVALUATION.md) | The design behind the gates |

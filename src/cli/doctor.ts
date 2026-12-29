@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { type AgentsConfig, adapterOf, loadAgents } from "./agent.ts";
+import { AGENT_PROGRAMS } from "./harnesses.ts";
 import { type Failure, type Result, result } from "./result.ts";
 import { TOOL } from "../home.ts";
 import { injectedStatus } from "./secrets.ts";
@@ -66,6 +67,9 @@ const AGENT_HINTS: Record<string, string> = {
   claude: "install Claude Code (docs/agents.md) and sign in with `claude`",
   codex: "install Codex (docs/agents.md) and sign in with `codex login`",
   pi: "install the pi harness (docs/agents.md) and set OPENROUTER_API_KEY",
+  cursor: "install the Cursor CLI (docs/agents.md) and sign in with `cursor-agent login`",
+  opencode: "install opencode (docs/agents.md) and set up a provider with `opencode auth login`",
+  grok: "install the Grok Build CLI (docs/agents.md) and sign in",
 };
 
 /** The agent CLIs the project's roles use (.rn2native/agents.json): each adapter's program. */
@@ -78,7 +82,7 @@ export const agentTools = (agents?: AgentsConfig): Tool[] => {
   }
   const names = new Set(Object.values(config.roles).flatMap((role) => (role.transport ? [] : [adapterOf(config, role) ?? ""])).filter(Boolean));
   return [...names].map((name) => {
-    const program = config.adapters?.[name]?.command[0] ?? name;
+    const program = config.adapters?.[name]?.command[0] ?? AGENT_PROGRAMS[name] ?? name;
     return { name: program, needed_for: `agent roles on the ${name} adapter`, probe: [program, "--version"], version: /(\d+\.\d+(?:\.\d+)?)/, required: null, hint: AGENT_HINTS[name] ?? `install ${program} (agents.json "adapters".${name})` };
   });
 };

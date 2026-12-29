@@ -2,14 +2,12 @@
   "schema": "rn2native-agents/2",
   "default_adapter": "claude",
   "adapters": {
-    "cursor": {
+    "gemini": {
       "command": [
-        "cursor-agent",
-        "-p",
+        "gemini",
         "--model",
         "{model}",
-        "--output-format",
-        "text",
+        "--prompt",
         "{task}"
       ],
       "enforcement": "none"
@@ -19,8 +17,8 @@
     "pi": {
       "fast": "<openrouter/vendor/model>"
     },
-    "cursor": {
-      "balanced": "<a model your Cursor plan offers>"
+    "gemini": {
+      "balanced": "<a Gemini model>"
     }
   },
   "roles": {

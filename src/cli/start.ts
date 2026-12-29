@@ -16,6 +16,7 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 
 import { CONFIG_DIR, tool } from "../home.ts";
 import { nextReachable } from "./entry.ts";
+import { AGENT_LABELS, BUILT_IN_AGENTS, installedAgents, launchedFrom } from "./harnesses.ts";
 import { loadManifest } from "./manifest.ts";
 import { type Failure, type Result, UsageError, result } from "./result.ts";
 import { run } from "./util.ts";
@@ -43,6 +44,8 @@ export type State = {
   checkedOut: boolean;
   synced: boolean;
   ci: string | null;
+  /** The project has chosen its agents (.rn2native/agents.json). */
+  agents: boolean;
   native: boolean;
   manifest: boolean;
 };
@@ -54,6 +57,7 @@ export const STEPS: Array<{ id: string; title: string; done: (s: State) => boole
   { id: "reference", title: "Check out the pinned RN source (reference/rn)", done: (s) => s.checkedOut },
   { id: "sync", title: "Generate shared/ from it (rn2native sync-reference)", done: (s) => s.synced },
   { id: "ci", title: "Choose where checks run (rn2native ci setup)", done: (s) => s.ci !== null },
+  { id: "agents", title: "Choose the agents that port and review (.rn2native/agents.json)", done: (s) => s.agents },
   { id: "new", title: "Create the SwiftUI and Compose projects (rn2native new)", done: (s) => s.native },
   { id: "manifest", title: "List the features to port (rn2native manifest draft)", done: (s) => s.manifest },
 ];
@@ -64,6 +68,7 @@ export const GUIDE = [
   "Never guess an answer: paths, ids and choices are the operator's. Then run the command in data.answer_with with their answers.",
   "When a step fails, show the operator its message; fix it only when they agree, then run rn2native start again.",
   "When status is PASS, setup is done: offer to run data.next, which ports the first feature with agents.",
+  "The agent questions list the agent CLIs installed here; the one you're running in is the default.",
 ].join(" ");
 
 const CI_QUESTION: Question = {
@@ -104,6 +109,7 @@ export const readState = (root: string): State => {
     checkedOut: existsSync(join(root, "reference/rn/.git")),
     synced: existsSync(join(root, "shared/test-ids/test-ids.json")),
     ci: typeof config.ci === "string" ? config.ci : null,
+    agents: existsSync(join(root, CONFIG_DIR, "agents.json")),
     // ios/ or android/, unless start's own `new` failed part-way (it writes the files before generating code).
     native: (existsSync(join(root, "ios")) || existsSync(join(root, "android"))) && progress.new !== "FAIL",
     manifest: existsSync(join(root, "docs/parity-manifest.yaml")),
@@ -190,7 +196,20 @@ const tail = (out: { stdout: string; stderr: string }) => `${out.stderr}\n${out.
  * Runs the setup from `cwd` until it's done or needs an answer. `ask` answers a question at the
  * terminal (null: no terminal, so the question goes into the result).
  */
-export const startIn = (cwd: string, given: Record<string, string>, ask: ((q: Question) => string | null) | null, runner: Runner = defaultRunner, log: (line: string) => void = () => {}): Result => {
+/** What start asks the machine, replaceable in tests. */
+export type StartDeps = { installed?: () => string[]; launcher?: () => string | null };
+
+/** The roles a review agent takes over: the reviews and one panel voter, so the panel hears a second agent too. */
+export const REVIEW_ROLES = ["reviewer", "reviewer-high-risk", "panel-voter-a"];
+
+export const startIn = (
+  cwd: string,
+  given: Record<string, string>,
+  ask: ((q: Question) => string | null) | null,
+  runner: Runner = defaultRunner,
+  log: (line: string) => void = () => {},
+  deps: StartDeps = {},
+): Result => {
   const answers = { ...given };
   const steps: Step[] = [];
   const failures: Failure[] = [];
@@ -324,7 +343,45 @@ export const startIn = (cwd: string, given: Record<string, string>, ask: ((q: Qu
     ran("ci", mode);
   }
 
-  // 6. The native projects.
+  // 6. The agents: whichever CLIs are installed; the one start was launched from is the default.
+  if (!readState(root).agents) {
+    const installed = (deps.installed ?? installedAgents)();
+    if (!installed.length) return failed("agents", `no agent CLI found (${BUILT_IN_AGENTS.join(", ")}): install one (docs/agents.md), or declare your own in .rn2native/agents.json, then run rn2native start again`, "BLOCKED");
+    const launcher = (deps.launcher ?? launchedFrom)();
+    const options = installed.map((value) => ({ value, label: AGENT_LABELS[value] ?? value }));
+    const preferred = launcher && installed.includes(launcher) ? launcher : installed[0];
+    const agent =
+      installed.length === 1 ? installed[0] : answer({ id: "agent", prompt: "Which agent should plan and port the app?", kind: "choice", options, default: preferred });
+    if (agent === null) return blocked("agents");
+    const review =
+      installed.length === 1
+        ? agent
+        : answer({
+            id: "review-agent",
+            prompt: "Which agent should review the port? A different one catches mistakes the porting agent would miss, if you have an account for it.",
+            kind: "choice",
+            options,
+            default: agent,
+          });
+    if (review === null) return blocked("agents");
+    // pi has no default model: it needs one named (any OpenRouter model, `pi --list-models`).
+    let piModel: string | null = null;
+    if (agent === "pi" || review === "pi") {
+      piModel = answer({ id: "pi-model", prompt: "Which model should pi use? (provider/model, as `pi --list-models` lists them)", kind: "text" });
+      if (piModel === null) return blocked("agents");
+    }
+    const agents = {
+      schema: "rn2native-agents/2",
+      default_adapter: agent,
+      ...(review !== agent ? { roles: Object.fromEntries(REVIEW_ROLES.map((role) => [role, { adapter: review }])) } : {}),
+      ...(piModel ? { tiers: { pi: { strong: piModel, balanced: piModel, fast: piModel } } } : {}),
+    };
+    mkdirSync(join(root, CONFIG_DIR), { recursive: true });
+    writeFileSync(join(root, CONFIG_DIR, "agents.json"), `${JSON.stringify(agents, null, 2)}\n`);
+    ran("agents", review === agent ? agent : `${agent}, reviews by ${review}`);
+  }
+
+  // 7. The native projects.
   if (!readState(root).native) {
     log("… creating ios/ and android/ (rn2native new)");
     const res = parsed(rn2native(["new"]));
@@ -333,7 +390,7 @@ export const startIn = (cwd: string, given: Record<string, string>, ask: ((q: Qu
     ran("new");
   }
 
-  // 7. The parity manifest: the features to port.
+  // 8. The parity manifest: the features to port.
   if (!readState(root).manifest) {
     const out = runner(tool("manifest"), ["draft", "--write"], root);
     if (out.status !== 0 || !readState(root).manifest) return failed("manifest", `rn2native manifest draft --write failed: ${tail(out)}`);
