@@ -2,158 +2,116 @@
 
 # rn2native
 
-Ports a React Native app to native SwiftUI (iOS) and Jetpack Compose (Android) with AI agents,
-feature by feature and checkpoint by checkpoint. Every checkpoint is gated on parity with the
-running RN app: locked tests, Maestro journeys compared against RN captures, visual and review gates.
+**Port a React Native app to native SwiftUI and Jetpack Compose with AI agents, and prove each
+screen still behaves like the original.**
 
-The native targets are SwiftUI and Jetpack Compose only: no UIKit or Android View screens, no
-Kotlin Multiplatform, Flutter or shared native UI. Where SwiftUI or Compose can't match the RN app,
-the design system wraps UIKit or an Android View once, and features use that.
+Point rn2native at an RN app. It reads the source to work out what the app is and how it's built,
+then sets up a native iOS and Android project beside it. Agents port the app one feature at a time,
+in small checkpoints. Each checkpoint has to match the running RN app, on the same Maestro journey,
+before it's committed.
 
-> **Status:** `rn2native init` reads React Native apps of many shapes (see
-> [Tried on open-source apps](#tried-on-open-source-apps)). Full ports, through every checkpoint,
-> have been run on one production app and on three screens of an open-source app
-> ([Ported end to end](#ported-end-to-end)).
+> [!NOTE]
+> **Status:** rn2native has ported one production app in full, and three screens of
+> [Ignite](https://github.com/infinitered/ignite)'s open-source boilerplate end to end. Its
+> analysis has been tried on six open-source apps of different shapes ([results](#results)).
 
-## Install
+## How it works
 
-```sh
-npx rn2native doctor            # or: npm install -g rn2native
+```mermaid
+flowchart LR
+    rn[RN app] --> init["init<br/>reads the source"]
+    init --> shared["shared/<br/>copy, tokens, assets, test IDs"]
+    shared --> new["new<br/>SwiftUI + Compose projects"]
+    new --> run
+
+    subgraph run ["rn2native run: each checkpoint"]
+        direction LR
+        plan --> tests["tests<br/>(locked)"] --> ref["RN reference<br/>capture"] --> port --> gates
+        gates -- fail --> port
+    end
+    run --> pr[Pull request]
 ```
 
-To work on rn2native itself, run it from a clone instead:
+- **The RN app is the spec.** Its source is pinned as a submodule. Every plan line cites the RN code
+  it describes, and every journey is compared against a capture of the RN app on a device.
+- **Agents write; rn2native checks.** Agents plan, write the tests and port the code. rn2native locks
+  the tests so the porting agent can't change them, then runs the gates: integrity, unit tests, the
+  Maestro journey (screens, state, network, storage), a visual comparison and code review.
+- **You decide only what needs you.** Bug-for-bug or fix it? Each RN bug the planner finds becomes a
+  decision for you to approve. A panel of agents settles the routine escalations and lists its
+  choices in the PR. You merge.
+- **Any agent.** Claude Code, Codex, pi with any OpenRouter model, or any CLI that takes a prompt
+  ([agents](docs/agents.md)).
+- **Any app.** Expo or bare, monorepo or not, React Navigation or Expo Router, GraphQL or REST, MMKV
+  or AsyncStorage: rn2native detects what the app uses instead of assuming it. What it can't settle
+  from the source, it asks.
+
+The result is native all the way: SwiftUI and Compose screens, with UIKit or an Android View
+wrapped once in the design system where they can't match the RN app. No React Native, Kotlin
+Multiplatform or shared UI layer is left behind.
+
+## Get started
+
+You need a Mac with Node 24+, Xcode, the Android SDK and [Maestro](https://maestro.dev), and an
+agent CLI. `rn2native doctor` says what's missing.
 
 ```sh
-git clone git@github.com:tranjog/rn2native.git
+git clone https://github.com/tranjog/rn2native.git
 npm ci --prefix rn2native
-export PATH="$PWD/rn2native/bin:$PATH"   # or: (cd rn2native && npm link)
+export PATH="$PWD/rn2native/bin:$PATH"
 ```
 
-Requires Node 24+. Device and build commands also need Xcode, the Android SDK and Maestro
-(`rn2native doctor` says what's missing).
-
-## Use
-
-Start by pointing rn2native at the RN app. From the native project's directory (an empty git
-repository is fine):
+Then, in a new git repository for the native app:
 
 ```sh
-rn2native init --rn ../my-rn-app
+rn2native init --rn ../my-rn-app          # analyze the app, write .rn2native/config.json
+git submodule update --init reference/rn  # the pinned RN source
+rn2native sync-reference                  # shared/: copy, tokens, assets, config, test IDs
+rn2native new                             # ios/ and android/, opening on the RN launch screen
+rn2native manifest draft --write          # the features to port, one per RN screen
+rn2native run <feature>                   # port one, from plan to pull request
 ```
 
-It reads the app's source and works out its ids, project kind, libraries and stack, then writes
-`.rn2native/config.json` and `.rn2native/analysis.json`. Whatever it can't settle from the source,
-it asks ([docs/init.md](docs/init.md)). It also pins the app's current commit at `reference/rn`, the
-reference the port is compared against. Then check it out and generate `shared/` from it: the
-copy, design tokens, assets, config and test IDs both native apps use.
+`rn2native status <feature>` shows where a feature stands, and `rn2native --help` lists every
+command. Each command prints one JSON result, so agents and scripts can read it.
 
-```sh
-git submodule update --init reference/rn
-rn2native sync-reference
-```
+## Results
 
-Then make the native projects and a first parity manifest, one feature per RN screen:
+**Ported end to end.** Ignite's Login (7 checkpoints), Welcome (6) and podcast list (10) went from
+plan to merged PR with `rn2native run`, on both platforms. The owner approved six bug decisions
+(one: the RN feed shows `&amp;` literally, and the port decodes it), pushed two small fixes and merged.
+Problems found after merging went into an issue, and `rn2native pr feedback --issue` turned it into
+a follow-up PR. Every problem the trial exposed became a fix in rn2native.
 
-```sh
-rn2native new                       # ios/ and android/, each opening on the RN app's launch screen
-rn2native manifest draft --write    # docs/parity-manifest.yaml
-rn2native scaffold apply feature <feature> --platform both
-```
+**Analysis on open-source apps.** `rn2native init` read each app from a shallow clone, without
+installing or running it:
 
-Run `rn2native` from anywhere inside the native project. The project is the nearest directory with
-a `.rn2native/` folder, up to the git top level (else the top level itself), so a feature worktree
-is its own project.
+| App | Shape | Found on its own | Left to ask |
+|---|---|---|---|
+| [Ignite](https://github.com/infinitered/ignite) | Expo, app in a subfolder | 7 routes and both launch screens; MMKV, theme, i18next | nothing |
+| [Obytes starter](https://github.com/obytes/react-native-template-obytes) | Expo, per-environment ids | Expo Router, 8 routes; Zustand, TanStack Query, axios | launch test IDs |
+| [Bluesky](https://github.com/bluesky-social/social-app) | Expo, web and native roots | 26 native routes, a sign-in gate; TanStack Query, Lingui | one test ID |
+| [Mattermost](https://github.com/mattermost/mattermost-mobile) | Expo prebuild | Expo Router, 127 routes; react-intl, 64 locales | test ID, theme |
+| [New Expensify](https://github.com/Expensify/App) | Expo prebuild, custom configurations | 163 routes, one root per session; its REST sign-in | one test ID |
+| [Happier](https://github.com/happier-dev/happier) | Expo in a monorepo | Expo Router, 178 routes; REST sign-in and its session keys | one test ID |
 
-```sh
-rn2native --help                    # every command, from docs/TOOLING_CONTRACT.md
-rn2native status <feature>          # where a feature stands and the next step
-rn2native run <feature>             # plan, test, port and gate a feature with agents
-rn2native gen | lint | manifest     # helpers: code generation, lint, the parity manifest
-```
+Each run took from under a second to 30 seconds. The questions are the kind you answer once in
+the config, mostly a launch test ID the RN screen doesn't render.
 
-`rn2native run` goes from a feature's plan to its pull request on its own: agents write the plan, the
-tests and the code, and rn2native gates each checkpoint against the RN app. It stops for the owner
-only where the owner decides: approving bug decisions (`rn2native decision approve`, from a terminal),
-an escalation no panel of agents can settle, and merging. [docs/concepts.md](docs/concepts.md)
-explains the steps, gates, decisions and panels.
+## Documentation
 
-## Ported end to end
-
-Three screens of [Ignite](https://github.com/infinitered/ignite)'s boilerplate were ported with
-`rn2native run`, each to SwiftUI and Compose: Login (7 checkpoints), Welcome (6), and the podcast list
-(10). Each checkpoint passed every gate on both platforms, and `rn2native pr open` opened each
-feature's PR in a private trial repository.
-
-- **What the owner did:** approved six bug decisions (among them, the podcast feed's titles show
-  `&amp;` literally on RN, and the port decodes them), pushed two fixes the runs needed on the
-  project's `main` (a hook and a plan citation), and merged the PRs.
-- **What the panel settled:** the escalations a choice could settle, such as locked tests a port
-  showed to be wrong, each listed in the PR for the owner to confirm.
-- **A follow-up:** two problems found after the podcast list merged went in an issue, and
-  `rn2native pr feedback --issue` with `rn2native run` turned it into a follow-up PR.
-- **What it changed in rn2native:** each problem the trial hit became a fix, among them a local
-  sign-in hook for apps without a sign-in server, React Navigation's saved state left out of the
-  stored-data comparison, a hold on features that would duplicate another's shared code, and
-  [platform notes](skills/port-implement/platform-notes.md) for the port agents.
-
-The RN app itself needed one change, made in its E2E build only: the RN probe `init` writes, wired in
-where the `PROBE.md` beside it says ([docs/init.md](docs/init.md#hooks-and-the-rn-probe)).
-
-## Tried on open-source apps
-
-`rn2native init --rn <app>` was run on six open-source apps of different shapes, on a shallow clone of each,
-without installing or running anything from them. The table shows what init found on its own; "asks" lists
-the questions it left for the project to answer. These are init's analysis results, not finished native ports.
-
-| App (commit) | Shape | Identity found | Navigation and launch screens | Stack found | Asks | Time |
-|---|---|---|---|---|---|---|
-| [Ignite](https://github.com/infinitered/ignite) boilerplate (`9433d3e`) | Expo, app in a subfolder | HelloWorld, `com.helloworld` | React Navigation, 7 routes; signed in `Welcome`, signed out `Login`, both with test IDs | MMKV; theme colors and spacing; i18next | nothing | 0.6 s |
-| [Obytes starter](https://github.com/obytes/react-native-template-obytes) (`fd9b358`) | Expo, `app.config.ts` with per-environment ids | ObytesApp, `com.obytes` (the production entry) | Expo Router, 8 routes; signed in `(app)/index`, signed out `login` (a `<Redirect>`) | Zustand, TanStack Query, axios, MMKV; CommonJS colors | both launch test IDs (the screens have none) | 0.4 s |
-| [Bluesky](https://github.com/bluesky-social/social-app) (`946700f`) | Expo, web and native roots | Bluesky, `xyz.blueskyweb.app` | React Navigation, 26 routes, the native root of several; signed in `Home`, signed out `LoggedOut` (a gate in the navigator) | TanStack Query, fetch, MMKV; Lingui catalogs | the signed-in test ID (Home switches implementations) | 7 s |
-| [Mattermost](https://github.com/mattermost/mattermost-mobile) (`0c1c7f3`) | Expo prebuild, routes in `ExpoRoot`'s `require.context` | Mattermost, `com.mattermost.rnbeta` | Expo Router, 127 routes; signed in `(authenticated)/(home)/index`, signed out `(unauthenticated)/server` (`server.screen`) | fetch; react-intl, 64 locale files | the signed-in test ID; the theme (kept outside a theme folder) | 5 s |
-| [New Expensify](https://github.com/Expensify/App) (`63393cd`) | Expo prebuild, Xcode `ReleaseProduction` configurations | New Expensify, `com.chat.expensify.chat` / `com.expensify.chat` | React Navigation, 163 routes, one root per session; signed out shows `SignInPageWrapper` | REST sign-in `POST /login`; theme colors, fonts and spacing | the signed-in test ID | 30 s |
-| [Happier](https://github.com/happier-dev/happier) (`127a5ce`) | Expo in a monorepo, ids from helper functions, routes under `sources/app` | Happier, `dev.happier.app` | Expo Router, 178 routes; signed in `(app)/index`, signed out `NotAuthenticated` (a gate in the index route) | Zustand, MMKV; REST sign-in `POST /v1/auth/mtls` with its session keys | the signed-in test ID | 18 s |
-
-Each question is the kind a person answers once in `.rn2native/config.json`: most are launch test IDs, where
-the screen renders no `testID` to wait on. Runs that found something wrong (a development bundle id, a test
-helper taken for the app's sign-in, a web-only navigator) became fixes in the analysis, each covered by a test
-in `src/analyze/generic.test.ts`.
-
-## Project configuration (`.rn2native/`)
-
-| File | What it holds | Default |
-|---|---|---|
-| `config.json` | The app's ids and packages, secret names, data layer (GraphQL, REST or both: [docs/data-layer.md](docs/data-layer.md)), the RN checkout, reference devices, timeouts and the WIP limit: [docs/configuration.md](docs/configuration.md) | none: required |
-| `agents.json` | Which agent CLI (Claude Code, Codex, pi/OpenRouter or any other), model and tool set runs each role: [docs/agents.md](docs/agents.md) | `defaults/agents.json` (Claude Code) |
-| `checks.json` | The local checks `rn2native ci` and the pre-push hook run | `defaults/checks.json` (for the layout `rn2native new` writes) |
-| `visual.json` | Visual gate masks and allowlist | `defaults/visual.json` |
-| `agent-excludes` | RN paths agent worktrees never receive | none: required for worktrees |
-| `strings.overrides.json` | Copy corrections for the strings generator | none: required for `gen` strings |
-| `parity-ignore.json` | Reviewed exceptions for the parity comparison | `defaults/parity-ignore.json` |
-
-`examples/myapp/.rn2native/` is a complete configuration. `project-kit/` holds the pre-push hook
-and PR template `rn2native new` and `rn2native ci setup` copy in. The checks run on the developer's
-Mac, on GitHub Actions or both: see [configuration.md](docs/configuration.md#ci-where-the-checks-run).
-
-## Layout
-
-| Path | What lives there |
+| Read | For |
 |---|---|
-| `bin/rn2native` | The entry point |
-| `libexec/` | Helpers it dispatches to (`gen`, `lint`, `manifest`, `parity`, `scaffold`, `sync-reference`, `user-token`) |
-| `src/cli/` | Commands (one rn2native-result/1 object per run) |
-| `src/parity/` | Maestro runner, RN/native state and screen comparison, the parity manifest |
-| `src/storage/` | The RN app's MMKV or AsyncStorage store on a device: read, written and detected without the app ([docs/storage.md](docs/storage.md)) |
-| `src/generators/` | `shared/` → Swift and Kotlin (strings, tokens, assets, config, GraphQL) |
-| `src/scaffolder/`, `templates/` | Feature module scaffolding |
-| `skeleton/` | The native projects `rn2native new` starts from |
-| `src/linters/` | swift-format, SwiftLint, ktlint, Konsist, Android Lint, Periphery |
-| `skills/` | The agent workflows (`SKILL.md`), started by `rn2native agent run` |
-| `docs/` | [Concepts](docs/concepts.md), the [tooling contract](docs/TOOLING_CONTRACT.md), [configuration](docs/configuration.md), [agents](docs/agents.md), [hooks](docs/hooks.md), [init](docs/init.md) and the parity evaluation design |
-| `test/fixture-project/` | A synthetic project the tests run against |
+| [Concepts](docs/concepts.md) | How a port runs: features, checkpoints, gates, decisions, the panel |
+| [init](docs/init.md) | What the analysis finds, and the hooks and RN probe it writes |
+| [Configuration](docs/configuration.md) | `.rn2native/`: the app's ids, secrets, data layer, where checks run |
+| [Agents](docs/agents.md) | Choosing the agent and model for each step |
+| [Hooks](docs/hooks.md), [probe](docs/parity-probe.md), [storage](docs/storage.md), [data layer](docs/data-layer.md) | The app-specific pieces |
+| [Tooling contract](docs/TOOLING_CONTRACT.md) | Every command, its options and its results |
+| [Parity evaluation](docs/PARITY_EVALUATION.md) | The design behind the gates |
+| [Architecture](docs/architecture.md) | How rn2native's own code is organized, for contributors |
 
-## Develop
+## Contributing
 
-```sh
-npm test
-```
+Start with [AGENTS.md](AGENTS.md) and [docs/architecture.md](docs/architecture.md). The tests run
+with `npm test`, against synthetic projects and RN apps in `test/`.
