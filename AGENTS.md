@@ -38,4 +38,4 @@ synthetic RN apps for `init`'s analysis; add one when a new app shape needs cove
 
 ## Layout
 
-The [README](README.md#layout) lists what lives where.
+[docs/architecture.md](docs/architecture.md) explains how the code is organized and what lives where.

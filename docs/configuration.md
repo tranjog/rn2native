@@ -1,10 +1,21 @@
 # Configuration: `.rn2native/config.json`
 
-A native project's rn2native settings, in its `.rn2native/` folder. Other files there are covered
-elsewhere:
+A native project's rn2native settings live in its `.rn2native/` folder. This page covers
+`config.json`. The other files:
 
-- `agents.json`: [agents.md](agents.md).
-- `checks.json`, `visual.json` and the rest: the README's table.
+| File | What it holds | Default |
+|---|---|---|
+| `config.json` | The app's ids and packages, secret names, data layer, the RN checkout, reference devices, where checks run, timeouts and the WIP limit: this page | none: `rn2native init` writes it |
+| `analysis.json` | What `rn2native init` found, each fact with the files it came from ([init.md](init.md)) | written by `init` |
+| `agents.json` | Which agent CLI, model and tool set runs each role ([agents.md](agents.md)) | `defaults/agents.json` (Claude Code) |
+| `checks.json` | The checks `rn2native ci`, the pre-push hook and the GitHub workflow run | `defaults/checks.json` (for the layout `rn2native new` writes) |
+| `visual.json` | Visual gate masks and allowlist | `defaults/visual.json` |
+| `agent-excludes` | RN paths agent worktrees never receive | none: required for worktrees |
+| `strings.overrides.json` | Copy corrections for the strings generator | none: required for `gen` strings |
+| `parity-ignore.json` | Reviewed exceptions for the parity comparison | `defaults/parity-ignore.json` |
+| `hooks/` | The project's hooks: sign-in, RN state and storage dumps ([hooks.md](hooks.md)) | written by `init`, for review |
+
+`examples/myapp/.rn2native/` is a complete configuration.
 
 ```json
 {
