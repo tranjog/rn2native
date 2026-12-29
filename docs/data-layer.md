@@ -26,6 +26,7 @@ names each request. Set it in `.rn2native/config.json` ([configuration.md](confi
 | `api` | `rest` (default), `graphql`, or `both` for an app that uses each |
 | `android_module` | The Gradle module every feature module depends on for its data; the feature template's `__data_module__` (default `:data`) |
 | `graphql.ios_codegen_config` | Apollo iOS codegen's config. `rn2native gen apollo-ios` runs it, and `ci` checks the output is current |
+| `graphql.apollo_version` | The Apollo iOS version to generate for. Default: the `apollo-ios` pin in the iOS package's `Package.resolved`. The codegen is built at that version on first use, in rn2native's cache (`RN2NATIVE_CACHE`, default `~/Library/Caches/rn2native`), so a REST app never fetches Apollo |
 | `graphql.ios_output` | Where that codegen writes. It is generated code: never hand-edited, linted or reviewed, and the gate rejects edits to it |
 
 ## Native counterparts
