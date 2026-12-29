@@ -70,5 +70,5 @@ export const toolVersion = (): string => {
 export const pathWithTool = (path = process.env.PATH ?? ""): string => [join(TOOL, "bin"), ...path.split(":").filter((dir) => dir && dir !== join(TOOL, "bin"))].join(":");
 
 /** rn2native's own executables: `rn2native` itself, or one of its helpers in libexec/. */
-export const tool = (name: "rn2native" | "gen" | "lint" | "scaffold" | "manifest" | "parity-run" | "sync-reference" | "user-token"): string =>
+export const tool = (name: "rn2native" | "gen" | "lint" | "scaffold" | "manifest" | "parity-run" | "sync-reference"): string =>
   name === "rn2native" ? join(TOOL, "bin/rn2native") : join(TOOL, "libexec", name);
