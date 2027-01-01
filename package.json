@@ -1,6 +1,6 @@
 {
   "name": "rn2native",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Migrate a React Native or Expo app to native Swift (SwiftUI) and Kotlin (Jetpack Compose) with AI agents, checkpoint by checkpoint, gated on parity with the running RN app.",
   "keywords": [
     "react-native",
