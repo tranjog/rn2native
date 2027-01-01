@@ -1,7 +1,7 @@
 <img src="assets/logo/banner.svg" alt="rn2native: React Native to SwiftUI and Jetpack Compose" width="560">
 
-**Port a React Native app to native SwiftUI and Jetpack Compose with AI agents, and prove each
-screen still behaves like the original.**
+**Migrate a React Native or Expo app to native Swift (SwiftUI) and Kotlin (Jetpack Compose) with AI
+agents, and check each screen against the original.**
 
 Point rn2native at an RN app. It reads the source to work out what the app is and how it's built,
 then sets up a native iOS and Android project beside it. Agents port the app one feature at a time,
@@ -136,6 +136,44 @@ installing or running it:
 
 Each run took from under a second to 30 seconds. The questions are the kind you answer once in
 the config, mostly a launch test ID the RN screen doesn't render.
+
+## FAQ
+
+### How do I convert a React Native app to SwiftUI and Jetpack Compose?
+
+Run `rn2native start` in an empty folder and point it at the RN app ([get started](#get-started)).
+It analyzes the source, creates an iOS and an Android project, and lists the features to port. Then
+`rn2native run <feature>` takes one feature at a time from plan to pull request.
+
+### Does it work with Expo?
+
+Yes. It reads Expo and bare React Native apps, with Expo Router or React Navigation. The
+[results](#results) list the Expo apps its analysis has been tried on.
+
+### Is it an automatic code converter?
+
+No. A converter translates source files one by one. With rn2native, AI agents write the Swift and
+Kotlin, and each checkpoint is compared with the running RN app before it's committed. You approve
+the bug decisions and merge the pull requests.
+
+### How is it different from asking a coding agent to rewrite the app?
+
+It uses your coding agent, and adds what a prompt alone doesn't: a plan that cites the RN code,
+tests the porting agent can't change, and gates that compare screens, state, network requests and
+stored data with the RN app.
+
+### Can I migrate one screen at a time?
+
+Yes, the port goes feature by feature, and a feature is usually one screen. The native app is a
+separate project beside the RN app; rn2native doesn't embed native screens in the RN app.
+
+### Does the migrated app still need React Native?
+
+No. The result is a SwiftUI app and a Compose app, with no React Native or shared UI layer.
+
+### Which AI agents does it work with?
+
+Claude Code, Codex, OpenCode, Grok, pi, or any other CLI that takes a prompt ([agents](docs/agents.md)).
 
 ## Documentation
 

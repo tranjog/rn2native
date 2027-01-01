@@ -1,7 +1,30 @@
 {
   "name": "rn2native",
   "version": "0.1.0",
-  "description": "Ports a React Native app to SwiftUI and Jetpack Compose with AI agents, checkpoint by checkpoint, gated on parity with the running RN app.",
+  "description": "Migrate a React Native or Expo app to native Swift (SwiftUI) and Kotlin (Jetpack Compose) with AI agents, checkpoint by checkpoint, gated on parity with the running RN app.",
+  "keywords": [
+    "react-native",
+    "expo",
+    "swiftui",
+    "swift",
+    "jetpack-compose",
+    "kotlin",
+    "ios",
+    "android",
+    "migration",
+    "code-migration",
+    "ai-agents",
+    "coding-agents",
+    "claude-code",
+    "codex",
+    "maestro"
+  ],
+  "homepage": "https://github.com/tranjog/rn2native#readme",
+  "bugs": "https://github.com/tranjog/rn2native/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tranjog/rn2native.git"
+  },
   "license": "MIT",
   "type": "module",
   "bin": {
