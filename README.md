@@ -56,9 +56,7 @@ You need a Mac with Node 24+, Xcode, the Android SDK and [Maestro](https://maest
 least one agent CLI you're signed in to. `rn2native doctor` says what's missing.
 
 ```sh
-git clone https://github.com/tranjog/rn2native.git
-npm ci --prefix rn2native
-export PATH="$PWD/rn2native/bin:$PATH"
+npm install -g rn2native
 ```
 
 Then pick how you'd like to set up a port. All three end in the same project.
@@ -82,7 +80,8 @@ skipped.
 Open your agent (Claude Code, Codex, OpenCode, Grok or any other) in an empty folder and
 tell it:
 
-> Set up an rn2native port of my React Native app: run `rn2native start` and follow what it says.
+> Set up an rn2native port of my React Native app: install it with `npm install -g rn2native`, then
+> run `rn2native start` and follow what it says.
 
 Outside a terminal, `start` returns its questions as JSON, with a short guide for the agent. The
 agent asks you each one and runs `start` again with your answers. The agent you asked is offered as
@@ -189,6 +188,14 @@ Claude Code, Codex, OpenCode, Grok, pi, or any other CLI that takes a prompt ([a
 | [Architecture](docs/architecture.md) | How rn2native's own code is organized, for contributors |
 
 ## Contributing
+
+To run rn2native from source, clone it and put its `bin/` first on your `PATH`:
+
+```sh
+git clone https://github.com/tranjog/rn2native.git
+npm ci --prefix rn2native
+export PATH="$PWD/rn2native/bin:$PATH"
+```
 
 Start with [AGENTS.md](https://github.com/tranjog/rn2native/blob/main/AGENTS.md) and [docs/architecture.md](docs/architecture.md). The tests run
 with `npm test`, against synthetic projects and RN apps in `test/`.
