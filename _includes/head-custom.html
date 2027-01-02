@@ -1,0 +1,29 @@
+<!-- The theme includes this in <head>. It renders what GitHub does and Pages doesn't. -->
+<!-- The theme is always light, so the banner must not switch to its dark-mode colors. -->
+<style>img { color-scheme: only light; }</style>
+<script type="module">
+  // `> [!NOTE]` callouts: show the kind as a bold label.
+  for (const p of document.querySelectorAll("blockquote > p:first-child")) {
+    const text = p.firstChild;
+    const match = text?.nodeType === Node.TEXT_NODE && text.data.match(/^\s*\[!(\w+)\]\s*/);
+    if (!match) continue;
+    text.data = text.data.slice(match[0].length);
+    const label = document.createElement("strong");
+    label.textContent = match[1][0] + match[1].slice(1).toLowerCase();
+    p.prepend(label, document.createElement("br"));
+  }
+
+  // ```mermaid blocks: draw them.
+  const diagrams = document.querySelectorAll("pre > code.language-mermaid");
+  if (diagrams.length) {
+    const { default: mermaid } = await import("https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.esm.min.mjs");
+    for (const code of diagrams) {
+      const diagram = document.createElement("pre");
+      diagram.className = "mermaid";
+      diagram.textContent = code.textContent;
+      code.parentElement.replaceWith(diagram);
+    }
+    mermaid.initialize({ startOnLoad: false });
+    await mermaid.run();
+  }
+</script>

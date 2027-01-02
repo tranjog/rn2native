@@ -23,7 +23,7 @@ init leaves open and writes your answer to the config key it names.
 | Display name, iOS bundle id, Android application id, version | Expo's `app.json` (or literal values in `app.config.js/ts`); `app.json`'s `displayName`; the Xcode project's Release configuration of the app target, with `$(PRODUCT_NAME:rfc1034identifier)` and the like resolved; `android/app/build.gradle(.kts)` |
 | The RN app's iOS scheme | the one `ios/*.xcworkspace` |
 | Android build types | `android/app/build.gradle(.kts)` |
-| Libraries, by category: navigation, storage, state, data, auth, purchases, push, analytics, crash reporting, media, camera, maps, location, i18n, styling, UI, device | `package.json`, read against [`defaults/rn-libraries.json`](../defaults/rn-libraries.json) |
+| Libraries, by category: navigation, storage, state, data, auth, purchases, push, analytics, crash reporting, media, camera, maps, location, i18n, styling, UI, device | `package.json`, read against [`defaults/rn-libraries.json`](https://github.com/tranjog/rn2native/blob/main/defaults/rn-libraries.json) |
 | Storage rn2native reads and seeds on devices (MMKV, AsyncStorage) | `package.json`, `android/gradle.properties` |
 | Source folders | top-level folders holding JS or TS sources |
 | Navigation: the routes, the navigator holding each, which are behind sign-in, each screen's root test ID | React Navigation (JSX `<N.Screen>` in `<N.Navigator>`/`<N.Group>`, and the static `screens`/`groups` config), Expo Router (the files under `app/`, `<Stack.Protected guard>`, `<Redirect>`), Wix Navigation (`registerComponent`, `setRoot`). Route names given as constants (`Routes.Home`, enums) are resolved |

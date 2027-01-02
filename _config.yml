@@ -1,0 +1,30 @@
+# The docs site, built by GitHub Pages: https://tranjog.github.io/rn2native/
+title: rn2native
+description: Migrate a React Native or Expo app to native Swift (SwiftUI) and Kotlin (Jetpack Compose) with AI agents
+url: https://tranjog.github.io
+baseurl: /rn2native
+repository: tranjog/rn2native
+remote_theme: pages-themes/primer@v0.6.0
+plugins:
+  - jekyll-remote-theme
+  - jekyll-seo-tag
+  - jekyll-sitemap
+# Only README.md and docs/ are pages.
+exclude:
+  - AGENTS.md
+  - CLAUDE.md
+  - bin
+  - defaults
+  - examples
+  - libexec
+  - node_modules
+  - package.json
+  - package-lock.json
+  - project-kit
+  - reference
+  - scripts
+  - skeleton
+  - skills
+  - src
+  - templates
+  - test
