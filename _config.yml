@@ -4,6 +4,9 @@ description: Migrate a React Native or Expo app to native Swift (SwiftUI) and Ko
 url: https://tranjog.github.io
 baseurl: /rn2native
 repository: tranjog/rn2native
+# Proves to Google Search Console that we own the site. Public by design; keep it, or access lapses.
+webmaster_verifications:
+  google: j5VxedaVwvJVHUR-CsjtUhENJ8-c2pSsdfif_LIT6aw
 remote_theme: pages-themes/primer@v0.6.0
 plugins:
   - jekyll-remote-theme
