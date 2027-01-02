@@ -190,11 +190,11 @@ Claude Code, Codex, OpenCode, Grok, pi, or any other CLI that takes a prompt ([a
 
 ## Contributing
 
-Start with [AGENTS.md](AGENTS.md) and [docs/architecture.md](docs/architecture.md). The tests run
+Start with [AGENTS.md](https://github.com/tranjog/rn2native/blob/main/AGENTS.md) and [docs/architecture.md](docs/architecture.md). The tests run
 with `npm test`, against synthetic projects and RN apps in `test/`.
 
 ## License
 
-[MIT](LICENSE). That covers the code rn2native copies into your project too (the native skeleton,
+[MIT](https://github.com/tranjog/rn2native/blob/main/LICENSE). That covers the code rn2native copies into your project too (the native skeleton,
 the feature templates, the hooks and the probe), so your app can use, change and ship it, closed
 source included.

@@ -131,7 +131,7 @@ key is optional.
 |---|---|---|
 | `source_dirs` | The app's own code. Strings are extracted from its `.ts`/`.tsx` files | `src` and `app`, those that exist |
 | `strings.exclude` | Path prefixes left out of string extraction: data files, test IDs, the theme. Tests, `.d.ts` files and `__generated__/` are always left out | `<first source dir>/theme/` |
-| `strings.locale` | An i18n library's base locale: a module (`export default { login: { title: "Log In" } }`, spread-in parts read too) or a JSON file. Its entries are the copy, keyed by their path (`login.title`), with `{{name}}` placeholders made positional (`{0}`, names in `args`). Its folder is left out of extraction, and literals that are its keys (`tx="login:title"`) aren't copy | none |
+| `strings.locale` | An i18n library's base locale: a module (`export default { login: { title: "Log In" } }`, spread-in parts read too) or a JSON file. Its entries are the copy, keyed by their path (`login.title`), with <code>&#123;&#123;name}}</code> placeholders made positional (`{0}`, names in `args`). Its folder is left out of extraction, and literals that are its keys (`tx="login:title"`) aren't copy | none |
 | `assets.dirs` | Folders searched for images, fonts, sounds and videos | the source dirs and `assets` |
 | `assets.strip_prefixes` | Path prefixes dropped from an asset's key; the first that matches is used | `<dir>/components/`, `assets/fonts/`, `assets/images/`, `assets/` |
 | `assets.native` | Files RN keeps in its native projects (a sound in the iOS project), each with an optional `same_as` copy that must be identical | none |
